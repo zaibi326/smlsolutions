@@ -91,7 +91,7 @@ function EditContact({ contact }: { contact: any }) {
       await fn({ data: {
         id: contact.id, name: name || null, email: email || null, qualification: qualification as any,
         lead_score: Number(score), notes: notes || null,
-        tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+        tags: tags.split(",").map((t: string) => t.trim()).filter(Boolean),
       }});
       qc.invalidateQueries({ queryKey: ["contacts"] });
       setOpen(false);

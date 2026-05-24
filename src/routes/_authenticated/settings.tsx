@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 
 function SettingsPage() {
   const { data } = useSuspenseQuery(opts);
-  const s = data.settings;
+  const s = data.settings as any ?? {};
   const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "twilio");
   const [twilioPhone, setTwilioPhone] = useState(s.twilio_phone_number ?? "");
   const [metaPhoneId, setMetaPhoneId] = useState(s.meta_phone_number_id ?? "");
