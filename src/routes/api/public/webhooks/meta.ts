@@ -185,9 +185,8 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
                   mediaType = m.document.mime_type ?? "application/pdf";
                   text = m.document.caption ?? text;
                 }
-                processInbound(settings, from, text, mediaUrl, mediaType).catch((e) =>
-                  console.error("Meta process error:", e),
-                );
+                try { await processInbound(settings, from, text, mediaUrl, mediaType); }
+                catch (e) { console.error("Meta process error:", e); }
               }
             }
           }
