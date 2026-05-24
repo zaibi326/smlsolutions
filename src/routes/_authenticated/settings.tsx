@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings() });
+const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
 const logsOpts = queryOptions({ queryKey: ["provider-logs"], queryFn: () => getLogs(), refetchInterval: 5000 });
 
 export const Route = createFileRoute("/_authenticated/settings")({
