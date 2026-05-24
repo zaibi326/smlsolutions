@@ -54,9 +54,9 @@ function RemindersPage() {
       </header>
 
       <div className="scrollbar-thin flex-1 space-y-6 overflow-auto p-6">
-        <Section title="Overdue" tone="destructive" items={overdue} onDone={(id) => handle(doneFn, id, "Marked done")} onDel={(id) => handle(delFn, id, "Deleted")} />
-        <Section title="Upcoming" tone="primary" items={upcoming} onDone={(id) => handle(doneFn, id, "Marked done")} onDel={(id) => handle(delFn, id, "Deleted")} />
-        <Section title="Completed" tone="muted" items={done} onDel={(id) => handle(delFn, id, "Deleted")} />
+        <Section title="Overdue" tone="destructive" items={overdue} onDone={(id: string) => handle(doneFn, id, "Marked done")} onDel={(id: string) => handle(delFn, id, "Deleted")} />
+        <Section title="Upcoming" tone="primary" items={upcoming} onDone={(id: string) => handle(doneFn, id, "Marked done")} onDel={(id: string) => handle(delFn, id, "Deleted")} />
+        <Section title="Completed" tone="muted" items={done} onDel={(id: string) => handle(delFn, id, "Deleted")} />
       </div>
     </div>
   );
