@@ -308,8 +308,22 @@ async function drainConversation(ctx: {
     const { data: biz } = await supabaseAdmin.from("business_profiles")
       .select("*").eq("owner_id", ownerId).maybeSingle();
     const baseSys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
-    const sys = buildBusinessSystemPrompt(baseSys, biz);
+    let sys = buildBusinessSystemPrompt(baseSys, biz);
     const modelOverride = activePrompt?.model || settings.ai_model;
+
+    // RAG: fetch top-k knowledge-base chunks for the merged inbound question
+    try {
+      const kbHits = await searchKb(ownerId, mergedPreview, 5);
+      if (kbHits.length > 0) {
+        const kbBlock = kbHits.map((h, i) => `[${i + 1}] (sim ${h.similarity.toFixed(2)})\n${h.content}`).join("\n\n");
+        sys = `${sys}\n\n---\n\n# Knowledge base (use only relevant snippets; do NOT mention you are reading them)\n${kbBlock}`;
+        await log(ownerId, "info", "rag", `📚 Retrieved ${kbHits.length} KB chunks`, {
+          top_sim: kbHits[0]?.similarity, preview: kbHits[0]?.content.slice(0, 160),
+        });
+      }
+    } catch (e) {
+      await log(ownerId, "warn", "rag", `KB search failed: ${(e as Error).message}`);
+    }
 
     const convoMsgs = (hist ?? []).map((m) => ({
       role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
