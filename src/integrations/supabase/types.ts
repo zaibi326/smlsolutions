@@ -279,11 +279,15 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          deal_value: number | null
           email: string | null
           id: string
+          last_contacted_at: string | null
           last_seen_at: string | null
           lead_score: number | null
+          lead_stage: string
           name: string | null
+          next_followup_at: string | null
           notes: string | null
           owner_id: string
           phone: string
@@ -294,11 +298,15 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          deal_value?: number | null
           email?: string | null
           id?: string
+          last_contacted_at?: string | null
           last_seen_at?: string | null
           lead_score?: number | null
+          lead_stage?: string
           name?: string | null
+          next_followup_at?: string | null
           notes?: string | null
           owner_id: string
           phone: string
@@ -309,11 +317,15 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          deal_value?: number | null
           email?: string | null
           id?: string
+          last_contacted_at?: string | null
           last_seen_at?: string | null
           lead_score?: number | null
+          lead_stage?: string
           name?: string | null
+          next_followup_at?: string | null
           notes?: string | null
           owner_id?: string
           phone?: string
@@ -496,6 +508,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      lead_reminders: {
+        Row: {
+          completed_at: string | null
+          contact_id: string
+          conversation_id: string | null
+          created_at: string
+          due_at: string
+          id: string
+          note: string | null
+          owner_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          contact_id: string
+          conversation_id?: string | null
+          created_at?: string
+          due_at: string
+          id?: string
+          note?: string | null
+          owner_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          contact_id?: string
+          conversation_id?: string | null
+          created_at?: string
+          due_at?: string
+          id?: string
+          note?: string | null
+          owner_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       messages: {
         Row: {
