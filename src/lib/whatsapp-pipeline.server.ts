@@ -421,9 +421,8 @@ async function drainConversation(ctx: {
       // Auto-advance pipeline stage based on AI qualification
       const currentStage = (contact.lead_stage as string) || "new";
       if (currentStage === "new" || currentStage === "contacted") {
-        if (q.qualification === "customer") updates.lead_stage = "won";
-        else if (q.is_hot_lead || q.qualification === "qualified") updates.lead_stage = "qualified";
-        else updates.lead_stage = "contacted";
+        if (q.is_hot_lead || q.qualification === "hot" || q.qualification === "qualified") updates.lead_stage = "qualified";
+        else if (q.qualification === "warm") updates.lead_stage = "contacted";
       }
       await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
       await supabaseAdmin.from("lead_activities").insert({
