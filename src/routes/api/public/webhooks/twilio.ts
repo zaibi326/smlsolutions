@@ -160,10 +160,13 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
           const settings = await findSettingsForTwilioNumber(to);
           if (!settings) return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
 
-          // Respond to Twilio immediately, process async
-          processInbound(settings, from, body, mediaUrl, mediaType).catch((e) =>
-            console.error("Twilio process error:", e),
-          );
+          // Await full pipeline so the Worker doesn't terminate before AI reply finishes
+          try {
+            await processInbound(settings, from, body, mediaUrl, mediaType);
+          } catch (e) {
+            console.error("Twilio process error:", e);
+            await log(settings.owner_id, "error", "twilio", `Pipeline error: ${(e as Error).message}`);
+          }
           return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
         } catch (e) {
           console.error("Twilio webhook error:", e);
