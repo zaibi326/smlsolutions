@@ -92,6 +92,87 @@ export type Database = {
         }
         Relationships: []
       }
+      business_profiles: {
+        Row: {
+          ai_extra_instructions: string | null
+          ai_forbidden_topics: string | null
+          ai_greeting: string | null
+          ai_language: string
+          ai_response_style: string
+          ai_sales_style: string
+          ai_tone: string
+          business_name: string | null
+          created_at: string
+          description: string | null
+          faqs: string | null
+          id: string
+          industry: string | null
+          owner_id: string
+          phone: string | null
+          pricing: string | null
+          services: string | null
+          social_links: Json
+          support_email: string | null
+          tagline: string | null
+          timezone: string | null
+          updated_at: string
+          website: string | null
+          working_hours: string | null
+        }
+        Insert: {
+          ai_extra_instructions?: string | null
+          ai_forbidden_topics?: string | null
+          ai_greeting?: string | null
+          ai_language?: string
+          ai_response_style?: string
+          ai_sales_style?: string
+          ai_tone?: string
+          business_name?: string | null
+          created_at?: string
+          description?: string | null
+          faqs?: string | null
+          id?: string
+          industry?: string | null
+          owner_id: string
+          phone?: string | null
+          pricing?: string | null
+          services?: string | null
+          social_links?: Json
+          support_email?: string | null
+          tagline?: string | null
+          timezone?: string | null
+          updated_at?: string
+          website?: string | null
+          working_hours?: string | null
+        }
+        Update: {
+          ai_extra_instructions?: string | null
+          ai_forbidden_topics?: string | null
+          ai_greeting?: string | null
+          ai_language?: string
+          ai_response_style?: string
+          ai_sales_style?: string
+          ai_tone?: string
+          business_name?: string | null
+          created_at?: string
+          description?: string | null
+          faqs?: string | null
+          id?: string
+          industry?: string | null
+          owner_id?: string
+          phone?: string | null
+          pricing?: string | null
+          services?: string | null
+          social_links?: Json
+          support_email?: string | null
+          tagline?: string | null
+          timezone?: string | null
+          updated_at?: string
+          website?: string | null
+          working_hours?: string | null
+        }
+        Relationships: []
+      }
       contacts: {
         Row: {
           avatar_url: string | null
