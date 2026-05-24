@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
           const numMedia = Number(formData.get("NumMedia") ?? 0);
           const mediaUrl = numMedia > 0 ? String(formData.get("MediaUrl0") ?? "") : undefined;
           const mediaType = numMedia > 0 ? String(formData.get("MediaContentType0") ?? "") : undefined;
+          const providerMessageId = String(formData.get("MessageSid") ?? "") || undefined;
 
           if (!from) return new Response("Missing From", { status: 400 });
           const settings = await findSettingsForTwilioNumber(to);
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
             .eq("owner_id", settings.owner_id);
 
           try {
-            await enqueueInbound({ provider: "twilio", settings, fromPhone: from, body, mediaUrl, mediaType });
+            await enqueueInbound({ provider: "twilio", settings, fromPhone: from, body, mediaUrl, mediaType, providerMessageId });
           } catch (e) {
             console.error("Twilio enqueue error:", e);
             await log(settings.owner_id, "error", "twilio", `Pipeline error: ${(e as Error).message}`);

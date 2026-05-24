@@ -68,18 +68,18 @@ export type EnqueueArgs = {
   body: string;
   mediaUrl?: string;
   mediaType?: string;
+  providerMessageId?: string;
 };
 
 /** Public entrypoint — call once per incoming webhook message. */
 export async function enqueueInbound(args: EnqueueArgs) {
-  const { settings, fromPhone, body, mediaUrl, mediaType, provider } = args;
+  const { settings, fromPhone, body, mediaUrl, mediaType, provider, providerMessageId } = args;
   const ownerId = settings.owner_id;
   const phone = fromPhone.replace("whatsapp:", "");
 
   const contact = await getOrCreateContact(ownerId, phone);
   const convo = await getOrCreateConversation(ownerId, contact.id);
 
-  // Resolve content (image OCR / media stub)
   let content = body || "";
   let type = "text";
   if (mediaUrl && mediaType?.startsWith("image")) {
@@ -91,11 +91,20 @@ export async function enqueueInbound(args: EnqueueArgs) {
     content = body || `[${type} received]`;
   }
 
-  // Persist inbound
-  await supabaseAdmin.from("messages").insert({
+  // Persist inbound (idempotent via provider_message_id unique index)
+  const { error: insertErr } = await supabaseAdmin.from("messages").insert({
     conversation_id: convo.id, owner_id: ownerId, direction: "inbound", sender: "contact",
     type, content, media_url: mediaUrl ?? null, status: "delivered",
+    provider_message_id: providerMessageId ?? null,
   });
+  if (insertErr) {
+    if ((insertErr as any).code === "23505") {
+      await log(ownerId, "info", provider, `↩️ Duplicate webhook ignored`, { providerMessageId });
+      return;
+    }
+    throw insertErr;
+  }
+
   await supabaseAdmin.from("conversations").update({
     last_message_at: new Date().toISOString(),
     last_message_preview: content.slice(0, 120),
@@ -109,21 +118,102 @@ export async function enqueueInbound(args: EnqueueArgs) {
     return;
   }
 
-  // Try to take the lock. If another worker already holds it, that worker
-  // will pick up this new message via its drain loop (debounce was bumped above).
+  // Enqueue a persistent job (one active job per conversation max).
+  const { data: existingJob } = await supabaseAdmin.from("ai_jobs")
+    .select("id").eq("conversation_id", convo.id)
+    .in("status", ["queued", "processing"]).maybeSingle();
+  const nextRun = new Date(Date.now() + DEBOUNCE_MS).toISOString();
+  if (!existingJob) {
+    await supabaseAdmin.from("ai_jobs").insert({
+      owner_id: ownerId, conversation_id: convo.id, provider, next_run_at: nextRun,
+    });
+  } else {
+    await supabaseAdmin.from("ai_jobs").update({ next_run_at: nextRun }).eq("id", existingJob.id);
+  }
+
   const acquired = await tryAcquireLock(convo.id);
   if (!acquired) {
-    await log(ownerId, "info", "queue", `🔒 Locked — message queued for active worker`, { phone });
+    await log(ownerId, "info", "queue", `🔒 Locked — message queued (job persisted)`, { phone });
     return;
   }
 
   try {
     await drainConversation({ convoId: convo.id, contactId: contact.id, ownerId, settings, provider, phone });
+    await supabaseAdmin.from("ai_jobs")
+      .update({ status: "done", locked_until: null })
+      .eq("conversation_id", convo.id).in("status", ["queued", "processing"]);
   } catch (e) {
-    await log(ownerId, "error", "queue", `Drain error: ${(e as Error).message}`);
+    const msg = (e as Error).message;
+    await log(ownerId, "error", "queue", `Drain error: ${msg}`);
+    await supabaseAdmin.from("ai_jobs")
+      .update({ status: "queued", last_error: msg, next_run_at: new Date(Date.now() + 5000).toISOString() })
+      .eq("conversation_id", convo.id).in("status", ["queued", "processing"]);
   } finally {
     await releaseLock(convo.id);
   }
+}
+
+/** Recovery loop — picks up stuck/failed jobs (called by cron). */
+export async function processDueJobs(limit = 10) {
+  const nowIso = new Date().toISOString();
+  const { data: jobs } = await supabaseAdmin.from("ai_jobs").select("*")
+    .in("status", ["queued", "processing"])
+    .lte("next_run_at", nowIso)
+    .or(`locked_until.is.null,locked_until.lt.${nowIso}`)
+    .order("next_run_at", { ascending: true }).limit(limit);
+
+  const results: any[] = [];
+  for (const job of jobs ?? []) {
+    const lockUntil = new Date(Date.now() + LOCK_TTL_MS).toISOString();
+    const { data: claimed } = await supabaseAdmin.from("ai_jobs")
+      .update({ status: "processing", locked_until: lockUntil, attempts: job.attempts + 1 })
+      .eq("id", job.id)
+      .or(`locked_until.is.null,locked_until.lt.${nowIso}`)
+      .select("id");
+    if (!claimed || claimed.length === 0) continue;
+
+    const { data: convo } = await supabaseAdmin.from("conversations").select("*").eq("id", job.conversation_id).maybeSingle();
+    const { data: settings } = await supabaseAdmin.from("whatsapp_settings").select("*").eq("owner_id", job.owner_id).maybeSingle();
+    if (!convo || !settings) {
+      await supabaseAdmin.from("ai_jobs").update({ status: "failed", last_error: "missing convo/settings", locked_until: null }).eq("id", job.id);
+      continue;
+    }
+    const { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("id", convo.contact_id).maybeSingle();
+    if (!contact) {
+      await supabaseAdmin.from("ai_jobs").update({ status: "failed", last_error: "missing contact", locked_until: null }).eq("id", job.id);
+      continue;
+    }
+
+    const lockOk = await tryAcquireLock(convo.id);
+    if (!lockOk) {
+      await supabaseAdmin.from("ai_jobs").update({
+        status: "queued", locked_until: null,
+        next_run_at: new Date(Date.now() + 5000).toISOString(),
+      }).eq("id", job.id);
+      continue;
+    }
+    try {
+      await drainConversation({
+        convoId: convo.id, contactId: contact.id, ownerId: job.owner_id,
+        settings, provider: job.provider as Provider, phone: contact.phone,
+      });
+      await supabaseAdmin.from("ai_jobs").update({ status: "done", locked_until: null }).eq("id", job.id);
+      results.push({ id: job.id, ok: true });
+    } catch (e) {
+      const msg = (e as Error).message;
+      const failed = job.attempts + 1 >= job.max_attempts;
+      const backoff = Math.min(60_000, 2000 * Math.pow(2, job.attempts));
+      await supabaseAdmin.from("ai_jobs").update({
+        status: failed ? "failed" : "queued", locked_until: null, last_error: msg,
+        next_run_at: new Date(Date.now() + backoff).toISOString(),
+      }).eq("id", job.id);
+      await log(job.owner_id, failed ? "error" : "warn", "queue", `Job ${job.id} ${failed ? "failed" : "retry"}: ${msg}`);
+      results.push({ id: job.id, ok: false, error: msg });
+    } finally {
+      await releaseLock(convo.id);
+    }
+  }
+  return { picked: jobs?.length ?? 0, results };
 }
 
 async function drainConversation(ctx: {

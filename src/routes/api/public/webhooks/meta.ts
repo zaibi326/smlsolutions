@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
                   text = m.document.caption ?? text;
                 }
                 try {
-                  await enqueueInbound({ provider: "meta", settings, fromPhone: from, body: text, mediaUrl, mediaType });
+                  await enqueueInbound({ provider: "meta", settings, fromPhone: from, body: text, mediaUrl, mediaType, providerMessageId: m.id });
                 } catch (e) {
                   console.error("Meta enqueue error:", e);
                   await log(settings.owner_id, "error", "meta", `Pipeline error: ${(e as Error).message}`);
