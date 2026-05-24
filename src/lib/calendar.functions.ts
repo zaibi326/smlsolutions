@@ -1,0 +1,92 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const getCalendarSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("calendar_settings").select("*")
+      .eq("owner_id", context.userId).maybeSingle();
+    return { settings: data };
+  });
+
+const calSchema = z.object({
+  provider: z.enum(["calendly", "cal.com", "google", "other"]),
+  booking_url: z.string().trim().url().max(500).optional().nullable().or(z.literal("")),
+  slot_minutes: z.number().int().min(5).max(480),
+  booking_instructions: z.string().max(2000).optional().nullable(),
+  ask_for_fields: z.string().max(500),
+  auto_offer: z.boolean(),
+});
+
+export const saveCalendarSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => calSchema.parse(i))
+  .handler(async ({ data, context }) => {
+    const payload = { ...data, owner_id: context.userId, booking_url: data.booking_url || null };
+    const { data: existing } = await context.supabase.from("calendar_settings")
+      .select("id").eq("owner_id", context.userId).maybeSingle();
+    if (existing) {
+      await context.supabase.from("calendar_settings").update(payload).eq("id", existing.id);
+    } else {
+      await context.supabase.from("calendar_settings").insert(payload);
+    }
+    return { ok: true };
+  });
+
+export const listAppointments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase.from("appointments").select("*")
+      .eq("owner_id", context.userId)
+      .order("scheduled_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false }).limit(200);
+    return { appointments: data ?? [] };
+  });
+
+const apptSchema = z.object({
+  id: z.string().uuid().optional(),
+  customer_name: z.string().max(200).optional().nullable(),
+  customer_email: z.string().trim().email().max(255).optional().nullable().or(z.literal("")),
+  customer_phone: z.string().max(40).optional().nullable(),
+  title: z.string().max(200).optional().nullable(),
+  notes: z.string().max(4000).optional().nullable(),
+  scheduled_at: z.string().datetime().optional().nullable().or(z.literal("")),
+  duration_minutes: z.number().int().min(5).max(480).default(30),
+  status: z.enum(["requested", "confirmed", "completed", "cancelled", "no_show"]).default("requested"),
+  source: z.string().max(40).default("manual"),
+  external_url: z.string().url().max(500).optional().nullable().or(z.literal("")),
+  contact_id: z.string().uuid().optional().nullable(),
+  conversation_id: z.string().uuid().optional().nullable(),
+});
+
+export const saveAppointment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => apptSchema.parse(i))
+  .handler(async ({ data, context }) => {
+    const { id, ...rest } = data;
+    const row = {
+      ...rest,
+      owner_id: context.userId,
+      customer_email: rest.customer_email || null,
+      external_url: rest.external_url || null,
+      scheduled_at: rest.scheduled_at || null,
+    };
+    if (id) {
+      const { data: updated } = await context.supabase.from("appointments")
+        .update(row).eq("id", id).select("*").single();
+      return { appointment: updated };
+    }
+    const { data: inserted } = await context.supabase.from("appointments")
+      .insert(row).select("*").single();
+    return { appointment: inserted };
+  });
+
+export const deleteAppointment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await context.supabase.from("appointments").delete().eq("id", data.id);
+    return { ok: true };
+  });

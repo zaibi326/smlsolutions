@@ -92,6 +92,69 @@ export type Database = {
         }
         Relationships: []
       }
+      appointments: {
+        Row: {
+          contact_id: string | null
+          conversation_id: string | null
+          created_at: string
+          customer_email: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          duration_minutes: number
+          external_event_id: string | null
+          external_url: string | null
+          id: string
+          metadata: Json
+          notes: string | null
+          owner_id: string
+          scheduled_at: string | null
+          source: string
+          status: string
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          contact_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          duration_minutes?: number
+          external_event_id?: string | null
+          external_url?: string | null
+          id?: string
+          metadata?: Json
+          notes?: string | null
+          owner_id: string
+          scheduled_at?: string | null
+          source?: string
+          status?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          contact_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          duration_minutes?: number
+          external_event_id?: string | null
+          external_url?: string | null
+          id?: string
+          metadata?: Json
+          notes?: string | null
+          owner_id?: string
+          scheduled_at?: string | null
+          source?: string
+          status?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       business_profiles: {
         Row: {
           ai_extra_instructions: string | null
@@ -170,6 +233,45 @@ export type Database = {
           updated_at?: string
           website?: string | null
           working_hours?: string | null
+        }
+        Relationships: []
+      }
+      calendar_settings: {
+        Row: {
+          ask_for_fields: string
+          auto_offer: boolean
+          booking_instructions: string | null
+          booking_url: string | null
+          created_at: string
+          id: string
+          owner_id: string
+          provider: string
+          slot_minutes: number
+          updated_at: string
+        }
+        Insert: {
+          ask_for_fields?: string
+          auto_offer?: boolean
+          booking_instructions?: string | null
+          booking_url?: string | null
+          created_at?: string
+          id?: string
+          owner_id: string
+          provider?: string
+          slot_minutes?: number
+          updated_at?: string
+        }
+        Update: {
+          ask_for_fields?: string
+          auto_offer?: boolean
+          booking_instructions?: string | null
+          booking_url?: string | null
+          created_at?: string
+          id?: string
+          owner_id?: string
+          provider?: string
+          slot_minutes?: number
+          updated_at?: string
         }
         Relationships: []
       }
