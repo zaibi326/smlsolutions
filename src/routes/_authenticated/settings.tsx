@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
-  Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight,
+  Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
