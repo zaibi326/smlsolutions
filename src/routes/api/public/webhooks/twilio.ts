@@ -1,25 +1,28 @@
 // Twilio WhatsApp inbound webhook
-// Twilio sends application/x-www-form-urlencoded with fields like From, To, Body, NumMedia, MediaUrl0, MediaContentType0.
 // Configure URL: https://<host>/api/public/webhooks/twilio
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { callAI, analyzeImage, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
+import { callAI, analyzeImage, qualifyLead, sendTwilioWhatsApp, typingDelayMs, FALLBACK_REPLY, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
 
-async function findOwnerForTwilioNumber(toNumber: string): Promise<string | null> {
+async function findSettingsForTwilioNumber(toNumber: string) {
   const cleaned = toNumber.replace("whatsapp:", "");
   const { data } = await supabaseAdmin.from("whatsapp_settings")
-    .select("owner_id, twilio_phone_number").eq("provider", "twilio");
+    .select("*").eq("provider", "twilio");
   for (const row of data ?? []) {
-    if ((row.twilio_phone_number ?? "").replace("whatsapp:", "") === cleaned) return row.owner_id;
+    if ((row.twilio_phone_number ?? "").replace("whatsapp:", "") === cleaned) return row;
   }
-  // Fallback: first user (single-tenant) — useful in demo
-  const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("owner_id").limit(1).maybeSingle();
-  return first?.owner_id ?? null;
+  const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(1).maybeSingle();
+  return first;
 }
 
-async function processInbound(ownerId: string, from: string, body: string, mediaUrl?: string, mediaType?: string) {
-  // Upsert contact
+async function log(ownerId: string, level: string, source: string, message: string, metadata: Record<string, unknown> = {}) {
+  try { await supabaseAdmin.from("provider_logs").insert({ owner_id: ownerId, level, source, message, metadata }); } catch {}
+}
+
+async function processInbound(settings: any, from: string, body: string, mediaUrl?: string, mediaType?: string) {
+  const ownerId = settings.owner_id;
   const phone = from.replace("whatsapp:", "");
+
   let { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("owner_id", ownerId).eq("phone", phone).maybeSingle();
   if (!contact) {
     const { data: created } = await supabaseAdmin.from("contacts").insert({ owner_id: ownerId, phone }).select("*").single();
@@ -31,7 +34,6 @@ async function processInbound(ownerId: string, from: string, body: string, media
     convo = created;
   }
 
-  // Media analysis (image)
   let content = body || "";
   let type = "text";
   if (mediaUrl && mediaType?.startsWith("image/")) {
@@ -51,37 +53,82 @@ async function processInbound(ownerId: string, from: string, body: string, media
     last_message_at: new Date().toISOString(), last_message_preview: content.slice(0, 120),
     unread_count: (convo!.unread_count ?? 0) + 1,
   }).eq("id", convo!.id);
+  await log(ownerId, "info", "twilio", `Inbound from ${phone}`, { preview: content.slice(0, 100) });
 
-  // AI reply
-  if (convo!.mode === "ai") {
-    const { data: hist } = await supabaseAdmin.from("messages")
-      .select("direction, content, transcription").eq("conversation_id", convo!.id)
-      .order("created_at", { ascending: false }).limit(10);
-    const { data: activePrompt } = await supabaseAdmin.from("ai_prompts").select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
-    const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
-    const model = activePrompt?.model ?? "google/gemini-3-flash-preview";
+  if (convo!.mode !== "ai") return;
 
-    const msgs = [
-      { role: "system" as const, content: sys },
-      ...(hist ?? []).reverse().map((m) => ({
-        role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
-        content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
-      })),
-    ];
+  // Build full conversation history
+  const { data: hist } = await supabaseAdmin.from("messages")
+    .select("direction, content, transcription").eq("conversation_id", convo!.id)
+    .order("created_at", { ascending: true }).limit(40);
+  const { data: activePrompt } = await supabaseAdmin.from("ai_prompts").select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
+  const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+  const model = activePrompt?.model ?? "google/gemini-3-flash-preview";
 
-    try {
-      const reply = await callAI(msgs, model);
-      await supabaseAdmin.from("messages").insert({
-        conversation_id: convo!.id, owner_id: ownerId, direction: "outbound", sender: "ai",
-        type: "text", content: reply, status: "sent",
-      });
-      await supabaseAdmin.from("conversations").update({
-        last_message_at: new Date().toISOString(), last_message_preview: reply.slice(0, 120),
-      }).eq("id", convo!.id);
-      // TODO: send back through Twilio API (requires connector). Persisted reply will show in inbox.
-    } catch (e) {
-      console.error("AI reply failed", e);
+  const convoMsgs = (hist ?? []).map((m) => ({
+    role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
+    content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
+  }));
+
+  let replyText = "";
+  try {
+    replyText = await callAI([{ role: "system", content: sys }, ...convoMsgs], model);
+  } catch (e) {
+    await log(ownerId, "error", "ai", `AI failed: ${(e as Error).message}`);
+    replyText = FALLBACK_REPLY;
+  }
+  if (!replyText.trim()) replyText = FALLBACK_REPLY;
+
+  // Lead qualification (parallel-style, but await so we can update contact)
+  const q = await qualifyLead(convoMsgs);
+  if (q) {
+    const updates: Record<string, any> = {
+      qualification: q.qualification,
+      lead_score: q.lead_score,
+    };
+    if (q.extracted.name && !contact!.name) updates.name = q.extracted.name;
+    if (q.extracted.email && !contact!.email) updates.email = q.extracted.email;
+    const existingTags = new Set((contact!.tags as string[] | null) ?? []);
+    if (q.is_hot_lead) existingTags.add("hot");
+    if (q.needs_human) existingTags.add("needs-human");
+    if (q.extracted.industry) existingTags.add(q.extracted.industry.toLowerCase().slice(0, 30));
+    updates.tags = Array.from(existingTags);
+    await supabaseAdmin.from("contacts").update(updates).eq("id", contact!.id);
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: ownerId, contact_id: contact!.id, activity_type: "qualification",
+      description: q.summary, metadata: q as any,
+    });
+    if (q.is_hot_lead || q.needs_human) {
+      await supabaseAdmin.from("conversations").update({ mode: q.needs_human ? "human" : "ai", status: "open" }).eq("id", convo!.id);
+      await log(ownerId, "warn", "lead", `🔥 HOT LEAD: ${phone} — ${q.summary}`, q as any);
     }
+  }
+
+  // Typing delay simulation
+  await new Promise((r) => setTimeout(r, typingDelayMs(replyText)));
+
+  // Persist outbound message
+  await supabaseAdmin.from("messages").insert({
+    conversation_id: convo!.id, owner_id: ownerId, direction: "outbound", sender: "ai",
+    type: "text", content: replyText, status: "sent",
+  });
+  await supabaseAdmin.from("conversations").update({
+    last_message_at: new Date().toISOString(), last_message_preview: replyText.slice(0, 120),
+  }).eq("id", convo!.id);
+
+  // Actually send via Twilio
+  if (settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
+    const r = await sendTwilioWhatsApp({
+      accountSid: settings.twilio_account_sid,
+      authToken: settings.twilio_auth_token,
+      fromNumber: settings.twilio_phone_number,
+      to: phone,
+      body: replyText,
+    });
+    if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`);
+    else await log(ownerId, "info", "twilio", `Sent reply (${r.sid})`);
+  } else {
+    await log(ownerId, "warn", "twilio", "Twilio credentials missing — reply only saved in inbox");
   }
 }
 
@@ -99,10 +146,13 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
           const mediaType = numMedia > 0 ? String(formData.get("MediaContentType0") ?? "") : undefined;
 
           if (!from) return new Response("Missing From", { status: 400 });
-          const ownerId = await findOwnerForTwilioNumber(to);
-          if (!ownerId) return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
+          const settings = await findSettingsForTwilioNumber(to);
+          if (!settings) return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
 
-          await processInbound(ownerId, from, body, mediaUrl, mediaType);
+          // Respond to Twilio immediately, process async
+          processInbound(settings, from, body, mediaUrl, mediaType).catch((e) =>
+            console.error("Twilio process error:", e),
+          );
           return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
         } catch (e) {
           console.error("Twilio webhook error:", e);
