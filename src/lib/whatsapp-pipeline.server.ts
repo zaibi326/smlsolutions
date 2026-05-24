@@ -266,7 +266,10 @@ async function drainConversation(ctx: {
       .order("created_at", { ascending: true }).limit(40);
     const { data: activePrompt } = await supabaseAdmin.from("ai_prompts")
       .select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
-    const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+    const { data: biz } = await supabaseAdmin.from("business_profiles")
+      .select("*").eq("owner_id", ownerId).maybeSingle();
+    const baseSys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+    const sys = buildBusinessSystemPrompt(baseSys, biz);
     const modelOverride = activePrompt?.model || settings.ai_model;
 
     const convoMsgs = (hist ?? []).map((m) => ({
