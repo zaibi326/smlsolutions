@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect, Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles, Building2, BookOpen } from "lucide-react";
+import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles, Building2, BookOpen, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
