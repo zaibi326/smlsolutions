@@ -17,6 +17,8 @@ import { Route as AuthenticatedPromptsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedContactsRouteImport } from './routes/_authenticated/contacts'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
+import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -57,6 +59,16 @@ const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
+  id: '/api/public/webhooks/twilio',
+  path: '/api/public/webhooks/twilio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
+  id: '/api/public/webhooks/meta',
+  path: '/api/public/webhooks/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,6 +78,8 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof AuthenticatedInboxRoute
   '/prompts': typeof AuthenticatedPromptsRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
+  '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -75,6 +89,8 @@ export interface FileRoutesByTo {
   '/inbox': typeof AuthenticatedInboxRoute
   '/prompts': typeof AuthenticatedPromptsRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
+  '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,6 +102,8 @@ export interface FileRoutesById {
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/prompts': typeof AuthenticatedPromptsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
+  '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,6 +115,8 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/prompts'
     | '/settings'
+    | '/api/public/webhooks/meta'
+    | '/api/public/webhooks/twilio'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -106,6 +126,8 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/prompts'
     | '/settings'
+    | '/api/public/webhooks/meta'
+    | '/api/public/webhooks/twilio'
   id:
     | '__root__'
     | '/'
@@ -116,12 +138,16 @@ export interface FileRouteTypes {
     | '/_authenticated/inbox'
     | '/_authenticated/prompts'
     | '/_authenticated/settings'
+    | '/api/public/webhooks/meta'
+    | '/api/public/webhooks/twilio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
+  ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -182,6 +208,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/public/webhooks/twilio': {
+      id: '/api/public/webhooks/twilio'
+      path: '/api/public/webhooks/twilio'
+      fullPath: '/api/public/webhooks/twilio'
+      preLoaderRoute: typeof ApiPublicWebhooksTwilioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/meta': {
+      id: '/api/public/webhooks/meta'
+      path: '/api/public/webhooks/meta'
+      fullPath: '/api/public/webhooks/meta'
+      preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -209,7 +249,19 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
+  ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
+  ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
