@@ -311,6 +311,10 @@ async function drainConversation(ctx: {
       .select("*").eq("owner_id", ownerId).maybeSingle();
     const baseSys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
     let sys = buildBusinessSystemPrompt(baseSys, biz);
+    if (cal?.auto_offer && cal?.booking_url) {
+      const fields = (cal.ask_for_fields || "name,email,phone,preferred_time").split(",").map((s) => s.trim()).filter(Boolean).join(", ");
+      sys += `\n\n---\n\n# Booking / appointments\n- When the user wants a meeting, demo, call or appointment, offer this booking link: ${cal.booking_url} (provider: ${cal.provider}, slot ${cal.slot_minutes} min).\n- Politely collect: ${fields}.\n${cal.booking_instructions ? `- Extra instructions: ${cal.booking_instructions}\n` : ""}- Never invent times; always direct them to the link to pick a slot.`;
+    }
     const modelOverride = activePrompt?.model || settings.ai_model;
 
     // RAG: fetch top-k knowledge-base chunks for the merged inbound question
