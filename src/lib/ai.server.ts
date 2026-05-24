@@ -3,6 +3,12 @@ const LOVABLE_AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 export type ChatMsg = { role: "system" | "user" | "assistant"; content: string };
 
+export type AISettings = {
+  ai_provider?: string | null;
+  ai_api_key?: string | null;
+  ai_model?: string | null;
+};
+
 export async function callAI(messages: ChatMsg[], model = "google/gemini-3-flash-preview"): Promise<string> {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) throw new Error("LOVABLE_API_KEY missing");
@@ -18,6 +24,61 @@ export async function callAI(messages: ChatMsg[], model = "google/gemini-3-flash
   }
   const data = await res.json();
   return data.choices?.[0]?.message?.content ?? "";
+}
+
+/** Route to the user's connected AI provider. Falls back to Lovable AI Gateway when no key is set. */
+export async function generateAIResponse(messages: ChatMsg[], settings: AISettings): Promise<string> {
+  const provider = (settings.ai_provider || "lovable").toLowerCase();
+  const model = settings.ai_model || "google/gemini-3-flash-preview";
+  const key = settings.ai_api_key || undefined;
+  if (provider === "lovable" || !key) return await callAI(messages, model);
+  if (provider === "openai") return await openaiCompat("https://api.openai.com/v1/chat/completions", key, model, messages);
+  if (provider === "openrouter") return await openaiCompat("https://openrouter.ai/api/v1/chat/completions", key, model, messages);
+  if (provider === "anthropic") return await anthropicChat(key, model, messages);
+  if (provider === "google") return await googleGeminiChat(key, model, messages);
+  return await callAI(messages, model);
+}
+
+async function openaiCompat(url: string, key: string, model: string, messages: ChatMsg[]): Promise<string> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`AI ${res.status}: ${text.slice(0, 300)}`);
+  return JSON.parse(text).choices?.[0]?.message?.content ?? "";
+}
+
+async function anthropicChat(key: string, model: string, messages: ChatMsg[]): Promise<string> {
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const convo = messages.filter((m) => m.role !== "system");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+    body: JSON.stringify({ model, system, max_tokens: 1024, messages: convo }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Anthropic ${res.status}: ${text.slice(0, 300)}`);
+  return JSON.parse(text).content?.[0]?.text ?? "";
+}
+
+async function googleGeminiChat(key: string, model: string, messages: ChatMsg[]): Promise<string> {
+  const m = model.replace(/^google\//, "");
+  const system = messages.filter((x) => x.role === "system").map((x) => x.content).join("\n\n");
+  const contents = messages.filter((x) => x.role !== "system").map((x) => ({
+    role: x.role === "assistant" ? "model" : "user",
+    parts: [{ text: x.content }],
+  }));
+  const body: any = { contents };
+  if (system) body.systemInstruction = { parts: [{ text: system }] };
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${text.slice(0, 300)}`);
+  return JSON.parse(text).candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "";
 }
 
 export async function analyzeImage(imageUrl: string, prompt: string): Promise<string> {
