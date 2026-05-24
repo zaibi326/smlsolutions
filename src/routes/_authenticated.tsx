@@ -20,6 +20,7 @@ const NAV = [
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
   { to: "/contacts", icon: Users, label: "Contacts" },
   { to: "/analytics", icon: BarChart3, label: "Analytics" },
+  { to: "/business", icon: Building2, label: "Business" },
   { to: "/prompts", icon: Bot, label: "AI Prompts" },
   { to: "/settings", icon: SettingsIcon, label: "Settings" },
 ] as const;
