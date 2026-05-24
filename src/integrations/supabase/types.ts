@@ -97,9 +97,12 @@ export type Database = {
       }
       conversations: {
         Row: {
+          ai_debounce_until: string | null
+          ai_lock_until: string | null
           contact_id: string
           created_at: string
           id: string
+          last_ai_processed_at: string | null
           last_message_at: string | null
           last_message_preview: string | null
           mode: string
@@ -109,9 +112,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ai_debounce_until?: string | null
+          ai_lock_until?: string | null
           contact_id: string
           created_at?: string
           id?: string
+          last_ai_processed_at?: string | null
           last_message_at?: string | null
           last_message_preview?: string | null
           mode?: string
@@ -121,9 +127,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_debounce_until?: string | null
+          ai_lock_until?: string | null
           contact_id?: string
           created_at?: string
           id?: string
+          last_ai_processed_at?: string | null
           last_message_at?: string | null
           last_message_preview?: string | null
           mode?: string
