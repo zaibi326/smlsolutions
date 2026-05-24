@@ -61,31 +61,42 @@ async function processInbound(settings: any, from: string, body: string, mediaUr
   const { data: hist } = await supabaseAdmin.from("messages")
     .select("direction, content, transcription").eq("conversation_id", convo!.id)
     .order("created_at", { ascending: true }).limit(40);
-  const { data: activePrompt } = await supabaseAdmin.from("ai_prompts").select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
+  const { data: activePrompt } = await supabaseAdmin.from("ai_prompts")
+    .select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
   const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
-  const model = activePrompt?.model ?? "google/gemini-3-flash-preview";
+  const modelOverride = activePrompt?.model || settings.ai_model;
 
   const convoMsgs = (hist ?? []).map((m) => ({
     role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
     content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
   }));
+  const aiMessages = [{ role: "system" as const, content: sys }, ...convoMsgs];
+
+  await log(ownerId, "info", "ai", `AI request → ${settings.ai_provider || "lovable"}/${modelOverride}`, {
+    msg_count: aiMessages.length, preview: convoMsgs[convoMsgs.length - 1]?.content?.slice(0, 200),
+  });
 
   let replyText = "";
   try {
-    replyText = await callAI([{ role: "system", content: sys }, ...convoMsgs], model);
+    replyText = await generateAIResponse(aiMessages, {
+      ai_provider: settings.ai_provider,
+      ai_api_key: settings.ai_api_key,
+      ai_model: modelOverride,
+    });
+    await log(ownerId, "info", "ai", `AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 300) });
   } catch (e) {
     await log(ownerId, "error", "ai", `AI failed: ${(e as Error).message}`);
-    replyText = FALLBACK_REPLY;
+    return; // no fallback — leave inbox untouched, surfaced in logs
   }
-  if (!replyText.trim()) replyText = FALLBACK_REPLY;
+  if (!replyText.trim()) {
+    await log(ownerId, "warn", "ai", "AI returned empty response — not sending");
+    return;
+  }
 
-  // Lead qualification (parallel-style, but await so we can update contact)
-  const q = await qualifyLead(convoMsgs);
-  if (q) {
-    const updates: Record<string, any> = {
-      qualification: q.qualification,
-      lead_score: q.lead_score,
-    };
+  // Lead qualification (best-effort, don't block reply)
+  qualifyLead(convoMsgs).then(async (q) => {
+    if (!q) return;
+    const updates: Record<string, any> = { qualification: q.qualification, lead_score: q.lead_score };
     if (q.extracted.name && !contact!.name) updates.name = q.extracted.name;
     if (q.extracted.email && !contact!.email) updates.email = q.extracted.email;
     const existingTags = new Set((contact!.tags as string[] | null) ?? []);
@@ -102,10 +113,10 @@ async function processInbound(settings: any, from: string, body: string, mediaUr
       await supabaseAdmin.from("conversations").update({ mode: q.needs_human ? "human" : "ai", status: "open" }).eq("id", convo!.id);
       await log(ownerId, "warn", "lead", `🔥 HOT LEAD: ${phone} — ${q.summary}`, q as any);
     }
-  }
+  }).catch(() => {});
 
-  // Typing delay simulation
-  await new Promise((r) => setTimeout(r, typingDelayMs(replyText)));
+  // Typing delay simulation (small, doesn't block Twilio response since we await everything anyway)
+  await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 1500)));
 
   // Persist outbound message
   await supabaseAdmin.from("messages").insert({
@@ -126,7 +137,7 @@ async function processInbound(settings: any, from: string, body: string, mediaUr
       body: replyText,
     });
     if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`);
-    else await log(ownerId, "info", "twilio", `Sent reply (${r.sid})`);
+    else await log(ownerId, "info", "twilio", `Sent reply (${r.sid})`, { to: phone });
   } else {
     await log(ownerId, "warn", "twilio", "Twilio credentials missing — reply only saved in inbox");
   }
