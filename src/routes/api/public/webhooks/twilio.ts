@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
             .eq("owner_id", settings.owner_id);
 
           try {
-            await enqueueInbound({ provider: "twilio", settings, fromPhone: from, body, mediaUrl, mediaType });
+            await enqueueInbound({ provider: "twilio", settings, fromPhone: from, body, mediaUrl, mediaType, providerMessageId });
           } catch (e) {
             console.error("Twilio enqueue error:", e);
             await log(settings.owner_id, "error", "twilio", `Pipeline error: ${(e as Error).message}`);
