@@ -189,10 +189,12 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         {data.messages.map((m: any) => {
           const outgoing = m.direction === "outbound";
           return (
-            <div key={m.id} className={cn("flex flex-col gap-1", outgoing ? "items-end" : "items-start")}>
+            <div key={m.id} className={cn("flex w-full flex-col gap-1", outgoing ? "items-end" : "items-start")}>
               <div className={cn(
-                "max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-soft",
-                outgoing ? (m.sender === "ai" ? "gradient-brand text-white" : "bg-primary text-primary-foreground") : "bg-card",
+                "inline-block max-w-[78%] break-words rounded-2xl px-4 py-2 text-sm shadow-soft",
+                outgoing
+                  ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
+                  : "rounded-bl-sm bg-card",
               )}>
                 {m.type === "image" && m.media_url && (
                   <img src={m.media_url} alt="" className="mb-2 max-h-64 rounded-lg" />
@@ -201,7 +203,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
                   <div className="mb-1 text-xs opacity-80">🎙️ Voice note</div>
                 )}
                 {m.transcription && <div className="mb-1 text-xs italic opacity-80">"{m.transcription}"</div>}
-                <div className="whitespace-pre-wrap">{m.content}</div>
+                <div className="whitespace-pre-wrap break-words">{m.content}</div>
               </div>
               <div className="flex items-center gap-1.5 px-1 text-[10px] text-muted-foreground">
                 {m.sender === "ai" && <Bot className="h-2.5 w-2.5" />}
