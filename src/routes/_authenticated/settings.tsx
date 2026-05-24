@@ -1,104 +1,464 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { getSettings, saveSettings } from "@/lib/settings.functions";
+import { useMemo, useState } from "react";
+import {
+  getSettings, saveSettings, disconnectProvider,
+  testTwilio, testMeta, testAI, sendTestMessage, getLogs, clearLogs,
+} from "@/lib/settings.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import {
+  CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
+  Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
-const opts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings() });
+const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings() });
+const logsOpts = queryOptions({ queryKey: ["provider-logs"], queryFn: () => getLogs(), refetchInterval: 5000 });
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — Inboxly" }] }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(opts),
+  loader: ({ context }) => context.queryClient.ensureQueryData(settingsOpts),
   component: SettingsPage,
 });
 
-function SettingsPage() {
-  const { data } = useSuspenseQuery(opts);
-  const s = data.settings as any ?? {};
-  const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "twilio");
-  const [twilioPhone, setTwilioPhone] = useState(s.twilio_phone_number ?? "");
-  const [metaPhoneId, setMetaPhoneId] = useState(s.meta_phone_number_id ?? "");
-  const [metaBaId, setMetaBaId] = useState(s.meta_business_account_id ?? "");
-  const [verifyToken, setVerifyToken] = useState(s.webhook_verify_token ?? "");
-  const [voice, setVoice] = useState(!!s.ai_voice_replies);
-  const save = useServerFn(saveSettings);
-  const qc = useQueryClient();
+const AI_PROVIDERS = [
+  { value: "lovable", label: "Lovable AI (built-in, no key)" },
+  { value: "openai", label: "OpenAI" },
+  { value: "openrouter", label: "OpenRouter" },
+  { value: "anthropic", label: "Anthropic Claude" },
+  { value: "google", label: "Google Gemini (via Lovable)" },
+];
 
-  const onSave = async () => {
-    try {
-      await save({ data: {
-        provider, twilio_phone_number: twilioPhone || null,
-        meta_phone_number_id: metaPhoneId || null, meta_business_account_id: metaBaId || null,
-        webhook_verify_token: verifyToken || null, ai_voice_replies: voice,
-        is_connected: provider === "twilio" ? !!twilioPhone : !!metaPhoneId,
-      }});
-      qc.invalidateQueries({ queryKey: ["settings"] });
-      toast.success("Settings saved");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Save failed"); }
-  };
+const MODELS_BY_PROVIDER: Record<string, { value: string; label: string }[]> = {
+  lovable: [
+    { value: "google/gemini-3-flash-preview", label: "Gemini 3 Flash (fast, default)" },
+    { value: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+    { value: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+    { value: "openai/gpt-5", label: "GPT-5" },
+    { value: "openai/gpt-5-mini", label: "GPT-5 Mini" },
+    { value: "openai/gpt-5-nano", label: "GPT-5 Nano" },
+  ],
+  openai: [
+    { value: "gpt-4.1-mini", label: "gpt-4.1-mini" },
+    { value: "gpt-4o-mini", label: "gpt-4o-mini" },
+    { value: "gpt-4o", label: "gpt-4o" },
+    { value: "gpt-4.1", label: "gpt-4.1" },
+  ],
+  openrouter: [
+    { value: "openai/gpt-4o-mini", label: "OpenRouter · GPT-4o mini" },
+    { value: "anthropic/claude-3.5-sonnet", label: "OpenRouter · Claude 3.5 Sonnet" },
+    { value: "google/gemini-2.0-flash-exp", label: "OpenRouter · Gemini 2.0 Flash" },
+    { value: "meta-llama/llama-3.1-70b-instruct", label: "OpenRouter · Llama 3.1 70B" },
+  ],
+  anthropic: [
+    { value: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet" },
+    { value: "claude-3-5-haiku-20241022", label: "Claude 3.5 Haiku" },
+  ],
+  google: [
+    { value: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+    { value: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+  ],
+};
+
+function StatusBadge({ status }: { status?: string | null }) {
+  const map = {
+    connected: { cls: "bg-success/15 text-success border-success/30", icon: CheckCircle2, label: "Connected" },
+    invalid: { cls: "bg-destructive/15 text-destructive border-destructive/30", icon: XCircle, label: "Invalid" },
+    pending: { cls: "bg-amber-500/15 text-amber-600 border-amber-500/30", icon: AlertCircle, label: "Pending" },
+  } as const;
+  const k = (status ?? "pending") as keyof typeof map;
+  const v = map[k] ?? map.pending;
+  const Icon = v.icon;
+  return (
+    <Badge variant="outline" className={cn("gap-1 font-medium", v.cls)}>
+      <Icon className="h-3 w-3" />{v.label}
+    </Badge>
+  );
+}
+
+function SettingsPage() {
+  const { data } = useSuspenseQuery(settingsOpts);
+  const s = (data.settings ?? {}) as any;
+  const qc = useQueryClient();
+  const save = useServerFn(saveSettings);
+  const testT = useServerFn(testTwilio);
+  const testM = useServerFn(testMeta);
+  const testA = useServerFn(testAI);
+  const disconnect = useServerFn(disconnectProvider);
+  const sendTest = useServerFn(sendTestMessage);
+
+  const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "twilio");
+  // Twilio
+  const [tSid, setTSid] = useState(s.twilio_account_sid ?? "");
+  const [tToken, setTToken] = useState("");
+  const [tPhone, setTPhone] = useState(s.twilio_phone_number ?? "");
+  // Meta
+  const [mPhoneId, setMPhoneId] = useState(s.meta_phone_number_id ?? "");
+  const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
+  const [mToken, setMToken] = useState("");
+  const [mVerify, setMVerify] = useState(s.webhook_verify_token ?? "");
+  // AI
+  const [aiProvider, setAiProvider] = useState<string>(s.ai_provider ?? "lovable");
+  const [aiKey, setAiKey] = useState("");
+  const [aiModel, setAiModel] = useState(s.ai_model ?? "google/gemini-3-flash-preview");
+  const [voice, setVoice] = useState(!!s.ai_voice_replies);
+
+  const [busy, setBusy] = useState<string | null>(null);
+  const [testTo, setTestTo] = useState("");
+  const [testBody, setTestBody] = useState("Hi from Inboxly 👋");
 
   const webhookUrl = typeof window !== "undefined"
     ? `${window.location.origin}/api/public/webhooks/${provider}`
     : "";
 
+  const refresh = () => qc.invalidateQueries({ queryKey: ["settings"] });
+
+  const handleSave = async (extra: any = {}) => {
+    setBusy("save");
+    try {
+      await save({ data: {
+        provider,
+        twilio_account_sid: tSid || null,
+        twilio_auth_token: tToken || undefined,
+        twilio_phone_number: tPhone || null,
+        meta_phone_number_id: mPhoneId || null,
+        meta_business_account_id: mBaId || null,
+        meta_access_token: mToken || undefined,
+        webhook_verify_token: mVerify || null,
+        ai_provider: aiProvider as any,
+        ai_api_key: aiKey || undefined,
+        ai_model: aiModel,
+        ai_voice_replies: voice,
+        ...extra,
+      }});
+      setTToken(""); setMToken(""); setAiKey("");
+      refresh();
+      toast.success("Settings saved");
+    } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
+    finally { setBusy(null); }
+  };
+
+  const runTest = async (which: "twilio" | "meta" | "ai") => {
+    setBusy(which);
+    try {
+      // Save pending values first so the test sees the latest creds
+      await handleSave();
+      const fn = which === "twilio" ? testT : which === "meta" ? testM : testA;
+      const r: any = await fn({});
+      r?.ok ? toast.success(`${which.toUpperCase()} connection OK`) : toast.error(r?.error ?? `${which} test failed`);
+      refresh();
+    } catch (e: any) { toast.error(e?.message ?? "Test failed"); }
+    finally { setBusy(null); }
+  };
+
+  const handleDisconnect = async (p: "twilio" | "meta" | "ai") => {
+    setBusy(`dc-${p}`);
+    try { await disconnect({ data: { provider: p } }); refresh(); toast.success(`${p} disconnected`); }
+    catch (e: any) { toast.error(e?.message); }
+    finally { setBusy(null); }
+  };
+
+  const handleSendTest = async () => {
+    if (!testTo) return toast.error("Enter a destination number");
+    setBusy("send");
+    try { await sendTest({ data: { to: testTo, body: testBody } }); toast.success("Test message sent ✅"); }
+    catch (e: any) { toast.error(e?.message ?? "Send failed"); }
+    finally { setBusy(null); }
+  };
+
+  const copy = (t: string) => { navigator.clipboard.writeText(t); toast.success("Copied"); };
+
+  // Wizard step calc
+  const step = useMemo(() => {
+    const waOk = s.twilio_status === "connected" || s.meta_status === "connected";
+    const aiOk = s.ai_status === "connected" || aiProvider === "lovable";
+    if (!waOk) return 1;
+    if (!aiOk) return 2;
+    if (!s.onboarding_step || s.onboarding_step < 3) return 3;
+    return 4;
+  }, [s, aiProvider]);
+
   return (
-    <div className="mx-auto h-full max-w-3xl overflow-auto p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-semibold">Settings</h1>
-          <p className="text-sm text-muted-foreground">Connect your WhatsApp provider</p>
-        </div>
-        <Badge className={s.is_connected ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}>
-          {s.is_connected ? "Connected" : "Not connected"}
-        </Badge>
-      </div>
-
-      <Tabs value={provider} onValueChange={(v) => setProvider(v as any)} className="mt-6">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="twilio">Twilio WhatsApp</TabsTrigger>
-          <TabsTrigger value="meta">Meta Cloud API</TabsTrigger>
-        </TabsList>
-        <TabsContent value="twilio" className="space-y-4 rounded-lg border border-border bg-card p-6">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto max-w-5xl space-y-6 p-6">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <Label>Twilio WhatsApp phone number</Label>
-            <Input value={twilioPhone} onChange={(e) => setTwilioPhone(e.target.value)} placeholder="whatsapp:+14155238886" />
+            <h1 className="font-display text-2xl font-semibold">Provider control panel</h1>
+            <p className="text-sm text-muted-foreground">Connect WhatsApp, configure AI, and monitor live logs — all in one place.</p>
           </div>
-          <div className="rounded-md bg-secondary/60 p-3 text-xs">
-            <div className="font-medium">Webhook URL (set in Twilio console):</div>
-            <code className="mt-1 block break-all">{webhookUrl}</code>
+          <div className="flex items-center gap-2">
+            <StatusBadge status={s.is_connected ? "connected" : "pending"} />
           </div>
-          <p className="text-xs text-muted-foreground">Add your Twilio Account SID, Auth Token, and API key by connecting the Twilio connector — or store as secrets.</p>
-        </TabsContent>
-        <TabsContent value="meta" className="space-y-4 rounded-lg border border-border bg-card p-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div><Label>Phone Number ID</Label><Input value={metaPhoneId} onChange={(e) => setMetaPhoneId(e.target.value)} placeholder="123456789012345" /></div>
-            <div><Label>Business Account ID</Label><Input value={metaBaId} onChange={(e) => setMetaBaId(e.target.value)} /></div>
-          </div>
-          <div><Label>Webhook verify token</Label><Input value={verifyToken} onChange={(e) => setVerifyToken(e.target.value)} placeholder="my-secret-token" /></div>
-          <div className="rounded-md bg-secondary/60 p-3 text-xs">
-            <div className="font-medium">Webhook URL (set in Meta App Dashboard):</div>
-            <code className="mt-1 block break-all">{webhookUrl}</code>
-          </div>
-          <p className="text-xs text-muted-foreground">Add your Meta access token as a secret (META_WHATSAPP_TOKEN) so the server can send replies.</p>
-        </TabsContent>
-      </Tabs>
-
-      <div className="mt-6 flex items-center justify-between rounded-lg border border-border bg-card p-4">
-        <div>
-          <div className="text-sm font-medium">AI voice replies</div>
-          <div className="text-xs text-muted-foreground">Reply to voice notes with AI-generated audio (requires ElevenLabs key)</div>
         </div>
-        <Switch checked={voice} onCheckedChange={setVoice} />
-      </div>
 
-      <Button onClick={onSave} className="mt-6 gradient-brand border-0 text-white">Save settings</Button>
+        {/* Wizard */}
+        <Wizard step={step} />
+
+        <Tabs defaultValue="providers">
+          <TabsList>
+            <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
+            <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />AI engine</TabsTrigger>
+            <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
+            <TabsTrigger value="logs"><Webhook className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
+          </TabsList>
+
+          {/* Providers */}
+          <TabsContent value="providers" className="space-y-4">
+            <div className="rounded-xl border bg-card p-1">
+              <Tabs value={provider} onValueChange={(v) => setProvider(v as any)}>
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="twilio">Twilio WhatsApp</TabsTrigger>
+                  <TabsTrigger value="meta">Meta Cloud API</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="twilio" className="space-y-4 p-5">
+                  <ProviderHeader title="Twilio WhatsApp" status={s.twilio_status} lastError={s.twilio_last_error} lastTestedAt={s.twilio_last_tested_at} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Account SID"><Input value={tSid} onChange={(e) => setTSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
+                    <Field label="Auth Token" hint={s.twilio_auth_token_set ? "Saved — leave blank to keep" : "Required"}>
+                      <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? s.twilio_auth_token ?? "••••" : "Enter auth token"} />
+                    </Field>
+                    <Field label="WhatsApp number"><Input value={tPhone} onChange={(e) => setTPhone(e.target.value)} placeholder="whatsapp:+14155238886" /></Field>
+                  </div>
+                  <WebhookPanel url={webhookUrl} onCopy={copy} />
+                  <ActionsRow
+                    onTest={() => runTest("twilio")} testing={busy === "twilio"}
+                    onSave={() => handleSave()} saving={busy === "save"}
+                    onDisconnect={() => handleDisconnect("twilio")} disconnecting={busy === "dc-twilio"}
+                    connected={s.twilio_status === "connected"}
+                  />
+                </TabsContent>
+
+                <TabsContent value="meta" className="space-y-4 p-5">
+                  <ProviderHeader title="Meta WhatsApp Cloud API" status={s.meta_status} lastError={s.meta_last_error} lastTestedAt={s.meta_last_tested_at} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Phone Number ID"><Input value={mPhoneId} onChange={(e) => setMPhoneId(e.target.value)} placeholder="123456789012345" /></Field>
+                    <Field label="Business Account ID"><Input value={mBaId} onChange={(e) => setMBaId(e.target.value)} /></Field>
+                    <Field label="Access Token" hint={s.meta_access_token_set ? "Saved — leave blank to keep" : "Required"}>
+                      <Input type="password" value={mToken} onChange={(e) => setMToken(e.target.value)} placeholder={s.meta_access_token_set ? s.meta_access_token ?? "••••" : "EAAG..."} />
+                    </Field>
+                    <Field label="Webhook verify token"><Input value={mVerify} onChange={(e) => setMVerify(e.target.value)} placeholder="my-secret-token" /></Field>
+                  </div>
+                  <WebhookPanel url={webhookUrl} onCopy={copy} />
+                  <ActionsRow
+                    onTest={() => runTest("meta")} testing={busy === "meta"}
+                    onSave={() => handleSave()} saving={busy === "save"}
+                    onDisconnect={() => handleDisconnect("meta")} disconnecting={busy === "dc-meta"}
+                    connected={s.meta_status === "connected"}
+                  />
+                </TabsContent>
+              </Tabs>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border bg-card p-4">
+              <div>
+                <div className="text-sm font-medium">AI voice replies</div>
+                <div className="text-xs text-muted-foreground">Reply to voice notes with AI-generated audio.</div>
+              </div>
+              <Switch checked={voice} onCheckedChange={(v) => { setVoice(v); }} />
+            </div>
+          </TabsContent>
+
+          {/* AI */}
+          <TabsContent value="ai" className="space-y-4 rounded-xl border bg-card p-6">
+            <ProviderHeader title="AI engine" status={s.ai_status} lastError={s.ai_last_error} lastTestedAt={s.ai_last_tested_at} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Provider">
+                <Select value={aiProvider} onValueChange={(v) => { setAiProvider(v); setAiModel(MODELS_BY_PROVIDER[v]?.[0]?.value ?? aiModel); }}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {AI_PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Model">
+                <Select value={aiModel} onValueChange={setAiModel}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(MODELS_BY_PROVIDER[aiProvider] ?? []).map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+              {aiProvider !== "lovable" && aiProvider !== "google" && (
+                <Field label={`${aiProvider === "openai" ? "OpenAI" : aiProvider === "openrouter" ? "OpenRouter" : "Anthropic"} API Key`} hint={s.ai_api_key_set ? "Saved — leave blank to keep" : "Required"} className="sm:col-span-2">
+                  <div className="relative">
+                    <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input type="password" value={aiKey} onChange={(e) => setAiKey(e.target.value)}
+                      placeholder={s.ai_api_key_set ? s.ai_api_key ?? "••••" : "sk-..."} className="pl-9" />
+                  </div>
+                </Field>
+              )}
+            </div>
+            <p className="flex items-center gap-2 rounded-md bg-secondary/50 p-3 text-xs text-muted-foreground">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              Credentials are stored encrypted in your database and protected by row-level security. They are never returned to the browser.
+            </p>
+            <ActionsRow
+              onTest={() => runTest("ai")} testing={busy === "ai"}
+              onSave={() => handleSave()} saving={busy === "save"}
+              onDisconnect={() => handleDisconnect("ai")} disconnecting={busy === "dc-ai"}
+              connected={s.ai_status === "connected"}
+            />
+          </TabsContent>
+
+          {/* Test message */}
+          <TabsContent value="test" className="space-y-4 rounded-xl border bg-card p-6">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-primary" />
+              <h2 className="font-display text-lg font-semibold">Send a test WhatsApp message</h2>
+            </div>
+            <p className="text-sm text-muted-foreground">Uses your active provider ({provider}). The recipient must have opted in (sandbox or template).</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="To"><Input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="+923001234567" /></Field>
+              <Field label="Message"><Input value={testBody} onChange={(e) => setTestBody(e.target.value)} /></Field>
+            </div>
+            <Button onClick={handleSendTest} disabled={busy === "send"} className="gradient-brand border-0 text-white">
+              {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Send test
+            </Button>
+          </TabsContent>
+
+          {/* Logs */}
+          <TabsContent value="logs"><LogsPanel /></TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <div className="mb-1 flex items-center justify-between">
+        <Label className="text-xs font-medium text-foreground/80">{label}</Label>
+        {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ProviderHeader({ title, status, lastError, lastTestedAt }: { title: string; status?: string; lastError?: string | null; lastTestedAt?: string | null }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
+      <div>
+        <div className="flex items-center gap-2"><h3 className="font-display text-base font-semibold">{title}</h3><StatusBadge status={status} /></div>
+        {lastTestedAt && <p className="mt-1 text-xs text-muted-foreground">Last tested {new Date(lastTestedAt).toLocaleString()}</p>}
+        {lastError && <p className="mt-1 text-xs text-destructive">{lastError}</p>}
+      </div>
+    </div>
+  );
+}
+
+function WebhookPanel({ url, onCopy }: { url: string; onCopy: (s: string) => void }) {
+  return (
+    <div className="rounded-md border border-dashed border-border bg-secondary/40 p-3">
+      <div className="mb-1 flex items-center justify-between">
+        <div className="text-xs font-medium">Webhook URL</div>
+        <Button variant="ghost" size="sm" onClick={() => onCopy(url)}><Copy className="h-3 w-3" />Copy</Button>
+      </div>
+      <code className="block break-all text-xs text-muted-foreground">{url}</code>
+    </div>
+  );
+}
+
+function ActionsRow({ onTest, testing, onSave, saving, onDisconnect, disconnecting, connected }: any) {
+  return (
+    <div className="flex flex-wrap gap-2 pt-2">
+      <Button onClick={onSave} disabled={saving} className="gradient-brand border-0 text-white">
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
+        Save
+      </Button>
+      <Button variant="outline" onClick={onTest} disabled={testing}>
+        {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+        Test connection
+      </Button>
+      {connected && (
+        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={onDisconnect} disabled={disconnecting}>
+          {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+          Disconnect
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Wizard({ step }: { step: number }) {
+  const steps = [
+    { n: 1, label: "Connect WhatsApp" },
+    { n: 2, label: "Connect AI" },
+    { n: 3, label: "Test chatbot" },
+    { n: 4, label: "Go live" },
+  ];
+  return (
+    <div className="flex items-center gap-2 overflow-x-auto rounded-xl border bg-card p-3">
+      {steps.map((st, i) => {
+        const done = step > st.n;
+        const active = step === st.n;
+        return (
+          <div key={st.n} className="flex items-center gap-2">
+            <div className={cn(
+              "flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition",
+              done ? "bg-success/15 text-success" : active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+            )}>
+              <span className={cn("grid h-5 w-5 place-items-center rounded-full text-[10px]",
+                done ? "bg-success text-white" : active ? "bg-primary text-white" : "bg-background border border-border")}>
+                {done ? <CheckCircle2 className="h-3 w-3" /> : st.n}
+              </span>
+              {st.label}
+            </div>
+            {i < steps.length - 1 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function LogsPanel() {
+  const { data, refetch, isFetching } = useQuery(logsOpts);
+  const clear = useServerFn(clearLogs);
+  const qc = useQueryClient();
+  const handleClear = async () => { await clear({}); qc.invalidateQueries({ queryKey: ["provider-logs"] }); toast.success("Logs cleared"); };
+  const logs = data?.logs ?? [];
+  return (
+    <div className="rounded-xl border bg-card">
+      <div className="flex items-center justify-between border-b p-4">
+        <div>
+          <h2 className="font-display text-lg font-semibold">Live logs</h2>
+          <p className="text-xs text-muted-foreground">Auto-refreshes every 5s · webhooks, AI responses, errors</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            {isFetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCw className="h-3 w-3" />} Refresh
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleClear}><Trash2 className="h-3 w-3" /> Clear</Button>
+        </div>
+      </div>
+      <div className="max-h-[420px] overflow-auto p-2 font-mono text-xs">
+        {logs.length === 0 && <div className="p-6 text-center text-muted-foreground">No logs yet. Test a connection or send a message.</div>}
+        {logs.map((l: any) => (
+          <div key={l.id} className="flex items-start gap-3 border-b border-border/60 px-2 py-1.5 last:border-0">
+            <span className="shrink-0 text-muted-foreground">{new Date(l.created_at).toLocaleTimeString()}</span>
+            <Badge variant="outline" className={cn("shrink-0 uppercase",
+              l.level === "error" ? "border-destructive/40 text-destructive"
+              : l.level === "warn" ? "border-amber-500/40 text-amber-600"
+              : "border-success/40 text-success")}>
+              {l.source}
+            </Badge>
+            <span className="break-all">{l.message}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
