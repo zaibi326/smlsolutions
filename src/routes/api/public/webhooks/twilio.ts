@@ -30,12 +30,17 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
           const settings = await findSettingsForTwilioNumber(to);
           if (!settings) return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
 
+          await supabaseAdmin.from("whatsapp_settings")
+            .update({ twilio_last_inbound_at: new Date().toISOString() })
+            .eq("owner_id", settings.owner_id);
+
           try {
             await enqueueInbound({ provider: "twilio", settings, fromPhone: from, body, mediaUrl, mediaType });
           } catch (e) {
             console.error("Twilio enqueue error:", e);
             await log(settings.owner_id, "error", "twilio", `Pipeline error: ${(e as Error).message}`);
           }
+
           return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
         } catch (e) {
           console.error("Twilio webhook error:", e);

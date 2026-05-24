@@ -335,15 +335,18 @@ export type Database = {
           meta_access_token: string | null
           meta_business_account_id: string | null
           meta_last_error: string | null
+          meta_last_inbound_at: string | null
           meta_last_tested_at: string | null
           meta_phone_number_id: string | null
           meta_status: string | null
+          meta_webhook_verified_at: string | null
           onboarding_step: number
           owner_id: string
           provider: string
           twilio_account_sid: string | null
           twilio_auth_token: string | null
           twilio_last_error: string | null
+          twilio_last_inbound_at: string | null
           twilio_last_tested_at: string | null
           twilio_phone_number: string | null
           twilio_status: string | null
@@ -364,15 +367,18 @@ export type Database = {
           meta_access_token?: string | null
           meta_business_account_id?: string | null
           meta_last_error?: string | null
+          meta_last_inbound_at?: string | null
           meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
           meta_status?: string | null
+          meta_webhook_verified_at?: string | null
           onboarding_step?: number
           owner_id: string
           provider?: string
           twilio_account_sid?: string | null
           twilio_auth_token?: string | null
           twilio_last_error?: string | null
+          twilio_last_inbound_at?: string | null
           twilio_last_tested_at?: string | null
           twilio_phone_number?: string | null
           twilio_status?: string | null
@@ -393,15 +399,18 @@ export type Database = {
           meta_access_token?: string | null
           meta_business_account_id?: string | null
           meta_last_error?: string | null
+          meta_last_inbound_at?: string | null
           meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
           meta_status?: string | null
+          meta_webhook_verified_at?: string | null
           onboarding_step?: number
           owner_id?: string
           provider?: string
           twilio_account_sid?: string | null
           twilio_auth_token?: string | null
           twilio_last_error?: string | null
+          twilio_last_inbound_at?: string | null
           twilio_last_tested_at?: string | null
           twilio_phone_number?: string | null
           twilio_status?: string | null
