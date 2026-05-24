@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect, Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles, Building2, BookOpen, Calendar } from "lucide-react";
+import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles, Building2, BookOpen, Calendar, Kanban, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -19,6 +19,8 @@ export const Route = createFileRoute("/_authenticated")({
 const NAV = [
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
   { to: "/contacts", icon: Users, label: "Contacts" },
+  { to: "/pipeline", icon: Kanban, label: "Pipeline" },
+  { to: "/reminders", icon: Bell, label: "Reminders" },
   { to: "/analytics", icon: BarChart3, label: "Analytics" },
   { to: "/business", icon: Building2, label: "Business" },
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },

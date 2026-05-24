@@ -406,7 +406,11 @@ async function drainConversation(ctx: {
       if (!q) return;
       const { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("id", contactId).single();
       if (!contact) return;
-      const updates: Record<string, any> = { qualification: q.qualification, lead_score: q.lead_score };
+      const updates: Record<string, any> = {
+        qualification: q.qualification,
+        lead_score: q.lead_score,
+        last_contacted_at: new Date().toISOString(),
+      };
       if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
       if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
       const tags = new Set((contact.tags as string[] | null) ?? []);
@@ -414,6 +418,12 @@ async function drainConversation(ctx: {
       if (q.needs_human) tags.add("needs-human");
       if (q.extracted.industry) tags.add(q.extracted.industry.toLowerCase().slice(0, 30));
       updates.tags = Array.from(tags);
+      // Auto-advance pipeline stage based on AI qualification
+      const currentStage = (contact.lead_stage as string) || "new";
+      if (currentStage === "new" || currentStage === "contacted") {
+        if (q.is_hot_lead || q.qualification === "hot" || q.qualification === "qualified") updates.lead_stage = "qualified";
+        else if (q.qualification === "warm") updates.lead_stage = "contacted";
+      }
       await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
       await supabaseAdmin.from("lead_activities").insert({
         owner_id: ownerId, contact_id: contactId, activity_type: "qualification",
