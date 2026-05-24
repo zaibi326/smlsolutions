@@ -467,3 +467,80 @@ function LogsPanel() {
     </div>
   );
 }
+
+function StatusMonitor({ s }: { s: any }) {
+  const fmt = (t?: string | null) => (t ? new Date(t).toLocaleString() : "—");
+  const since = (t?: string | null) => {
+    if (!t) return null;
+    const m = Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 60000));
+    if (m < 1) return "just now";
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.floor(h / 24)}d ago`;
+  };
+  const tiles = [
+    {
+      key: "twilio",
+      title: "Twilio WhatsApp",
+      status: s.twilio_status,
+      lines: [
+        ["Last tested", fmt(s.twilio_last_tested_at)],
+        ["Last inbound", since(s.twilio_last_inbound_at) ?? "no traffic yet"],
+        ["Number", s.twilio_phone_number ?? "—"],
+      ],
+      err: s.twilio_last_error,
+    },
+    {
+      key: "meta",
+      title: "Meta Cloud API",
+      status: s.meta_status,
+      lines: [
+        ["Webhook verified", s.meta_webhook_verified_at ? fmt(s.meta_webhook_verified_at) : "Not verified"],
+        ["Last inbound", since(s.meta_last_inbound_at) ?? "no traffic yet"],
+        ["Phone ID", s.meta_phone_number_id ?? "—"],
+      ],
+      err: s.meta_last_error,
+    },
+    {
+      key: "ai",
+      title: "AI engine",
+      status: s.ai_status,
+      lines: [
+        ["Provider", s.ai_provider ?? "lovable"],
+        ["Model", s.ai_model ?? "—"],
+        ["Last tested", fmt(s.ai_last_tested_at)],
+      ],
+      err: s.ai_last_error,
+    },
+  ];
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <Activity className="h-4 w-4 text-primary" />
+        <h2 className="font-display text-sm font-semibold">Provider status monitor</h2>
+        <span className="text-xs text-muted-foreground">· auto-refreshes every 10s</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.key} className="rounded-lg border bg-background/40 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t.title}</div>
+              <StatusBadge status={t.status} />
+            </div>
+            <dl className="space-y-1 text-xs">
+              {t.lines.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="truncate font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            {t.err && <p className="mt-2 text-[11px] text-destructive">{t.err}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
