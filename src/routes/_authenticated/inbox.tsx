@@ -31,7 +31,7 @@ function InboxPage() {
   const [activeId, setActiveId] = useState<string | null>(data.conversations[0]?.id ?? null);
 
   useEffect(() => {
-    const ch = supabase.channel("inbox-conversations-list")
+    const ch = supabase.channel(`inbox-conversations-list-${Math.random().toString(36).slice(2, 8)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
       .subscribe();
