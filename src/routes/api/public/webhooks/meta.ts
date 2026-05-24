@@ -2,7 +2,7 @@
 // Configure: https://<host>/api/public/webhooks/meta
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { callAI, analyzeImage, qualifyLead, sendMetaWhatsApp, typingDelayMs, FALLBACK_REPLY, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
+import { generateAIResponse, analyzeImage, qualifyLead, sendMetaWhatsApp, typingDelayMs, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
 
 async function findSettingsForMeta(phoneNumberId: string) {
   const { data } = await supabaseAdmin.from("whatsapp_settings").select("*").eq("provider", "meta");
