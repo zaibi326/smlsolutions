@@ -45,7 +45,8 @@ function BusinessPage() {
 
   useEffect(() => {
     if (data.profile) {
-      setF({ ...EMPTY, ...data.profile, social_links: { ...EMPTY.social_links, ...(data.profile.social_links || {}) } });
+      const social = (data.profile as any).social_links || {};
+      setF({ ...EMPTY, ...(data.profile as any), social_links: { ...EMPTY.social_links, ...social } });
     }
   }, [data.profile]);
 
