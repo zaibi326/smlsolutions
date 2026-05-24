@@ -1,0 +1,292 @@
+// Shared inbound pipeline for Twilio + Meta with per-conversation debounce, lock,
+// merged-message handling, and a drain loop so rapid messages never get dropped.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  generateAIResponse, analyzeImage, qualifyLead,
+  sendTwilioWhatsApp, sendMetaWhatsApp,
+  typingDelayMs, DEFAULT_ERP_TAX_PROMPT,
+} from "@/lib/ai.server";
+
+const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
+const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
+const AI_TIMEOUT_MS = 45_000;      // hard timeout for a single AI call
+const MAX_DRAIN_LOOPS = 6;         // safety cap to avoid runaway loops
+
+type Provider = "twilio" | "meta";
+
+export async function log(ownerId: string, level: string, source: string, message: string, metadata: any = {}) {
+  try {
+    await supabaseAdmin.from("provider_logs").insert({ owner_id: ownerId, level, source, message, metadata });
+  } catch {}
+}
+
+async function getOrCreateContact(ownerId: string, phone: string) {
+  const { data: existing } = await supabaseAdmin.from("contacts").select("*")
+    .eq("owner_id", ownerId).eq("phone", phone).maybeSingle();
+  if (existing) return existing;
+  const { data: created } = await supabaseAdmin.from("contacts")
+    .insert({ owner_id: ownerId, phone }).select("*").single();
+  return created!;
+}
+
+async function getOrCreateConversation(ownerId: string, contactId: string) {
+  const { data: existing } = await supabaseAdmin.from("conversations").select("*")
+    .eq("owner_id", ownerId).eq("contact_id", contactId).maybeSingle();
+  if (existing) return existing;
+  const { data: created } = await supabaseAdmin.from("conversations")
+    .insert({ owner_id: ownerId, contact_id: contactId }).select("*").single();
+  return created!;
+}
+
+/** Atomic lock acquire — only succeeds if lock is free or expired. */
+async function tryAcquireLock(convoId: string): Promise<boolean> {
+  const newUntil = new Date(Date.now() + LOCK_TTL_MS).toISOString();
+  const nowIso = new Date().toISOString();
+  const { data } = await supabaseAdmin.from("conversations")
+    .update({ ai_lock_until: newUntil })
+    .eq("id", convoId)
+    .or(`ai_lock_until.is.null,ai_lock_until.lt.${nowIso}`)
+    .select("id");
+  return !!(data && data.length > 0);
+}
+
+async function releaseLock(convoId: string) {
+  await supabaseAdmin.from("conversations").update({ ai_lock_until: null }).eq("id", convoId);
+}
+
+async function withAITimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return await Promise.race([
+    p,
+    new Promise<T>((_, rej) => setTimeout(() => rej(new Error(`AI timeout after ${ms}ms`)), ms)),
+  ]);
+}
+
+export type EnqueueArgs = {
+  provider: Provider;
+  settings: any;
+  fromPhone: string;
+  body: string;
+  mediaUrl?: string;
+  mediaType?: string;
+};
+
+/** Public entrypoint — call once per incoming webhook message. */
+export async function enqueueInbound(args: EnqueueArgs) {
+  const { settings, fromPhone, body, mediaUrl, mediaType, provider } = args;
+  const ownerId = settings.owner_id;
+  const phone = fromPhone.replace("whatsapp:", "");
+
+  const contact = await getOrCreateContact(ownerId, phone);
+  const convo = await getOrCreateConversation(ownerId, contact.id);
+
+  // Resolve content (image OCR / media stub)
+  let content = body || "";
+  let type = "text";
+  if (mediaUrl && mediaType?.startsWith("image")) {
+    type = "image";
+    try { content = await analyzeImage(mediaUrl, "Describe this WhatsApp image and any visible text."); }
+    catch { content = body || "[image received]"; }
+  } else if (mediaUrl) {
+    type = mediaType?.includes("audio") ? "audio" : "document";
+    content = body || `[${type} received]`;
+  }
+
+  // Persist inbound
+  await supabaseAdmin.from("messages").insert({
+    conversation_id: convo.id, owner_id: ownerId, direction: "inbound", sender: "contact",
+    type, content, media_url: mediaUrl ?? null, status: "delivered",
+  });
+  await supabaseAdmin.from("conversations").update({
+    last_message_at: new Date().toISOString(),
+    last_message_preview: content.slice(0, 120),
+    unread_count: (convo.unread_count ?? 0) + 1,
+    ai_debounce_until: new Date(Date.now() + DEBOUNCE_MS).toISOString(),
+  }).eq("id", convo.id);
+  await log(ownerId, "info", provider, `📥 Inbound from ${phone}`, { preview: content.slice(0, 120), queued: true });
+
+  if (convo.mode !== "ai") {
+    await log(ownerId, "info", "queue", `Conversation in ${convo.mode} mode — not invoking AI`);
+    return;
+  }
+
+  // Try to take the lock. If another worker already holds it, that worker
+  // will pick up this new message via its drain loop (debounce was bumped above).
+  const acquired = await tryAcquireLock(convo.id);
+  if (!acquired) {
+    await log(ownerId, "info", "queue", `🔒 Locked — message queued for active worker`, { phone });
+    return;
+  }
+
+  try {
+    await drainConversation({ convoId: convo.id, contactId: contact.id, ownerId, settings, provider, phone });
+  } catch (e) {
+    await log(ownerId, "error", "queue", `Drain error: ${(e as Error).message}`);
+  } finally {
+    await releaseLock(convo.id);
+  }
+}
+
+async function drainConversation(ctx: {
+  convoId: string; contactId: string; ownerId: string; settings: any; provider: Provider; phone: string;
+}) {
+  const { convoId, contactId, ownerId, settings, provider, phone } = ctx;
+
+  for (let loop = 0; loop < MAX_DRAIN_LOOPS; loop++) {
+    // 1. Debounce wait — sleep until ai_debounce_until passes, refreshing if new messages bump it.
+    for (let waits = 0; waits < 6; waits++) {
+      const { data: c } = await supabaseAdmin.from("conversations")
+        .select("ai_debounce_until, mode, last_ai_processed_at").eq("id", convoId).maybeSingle();
+      if (!c) return;
+      if (c.mode !== "ai") { await log(ownerId, "info", "queue", `Mode flipped to ${c.mode} — stopping drain`); return; }
+      const wait = c.ai_debounce_until ? new Date(c.ai_debounce_until).getTime() - Date.now() : 0;
+      if (wait <= 0) break;
+      await log(ownerId, "info", "queue", `⏱️ Debouncing ${wait}ms before processing`);
+      await new Promise((r) => setTimeout(r, Math.min(wait, DEBOUNCE_MS)));
+    }
+
+    // 2. Fetch unprocessed inbound messages since last AI turn
+    const { data: convo } = await supabaseAdmin.from("conversations").select("*").eq("id", convoId).single();
+    if (!convo) return;
+    const sinceIso = convo.last_ai_processed_at ?? "1970-01-01T00:00:00Z";
+    const { data: pending } = await supabaseAdmin.from("messages")
+      .select("id, content, transcription, created_at")
+      .eq("conversation_id", convoId).eq("direction", "inbound")
+      .gt("created_at", sinceIso).order("created_at", { ascending: true });
+
+    if (!pending || pending.length === 0) {
+      if (loop === 0) await log(ownerId, "info", "queue", "No pending inbound — drain idle");
+      return;
+    }
+
+    const mergedPreview = pending
+      .map((m) => m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""))
+      .filter(Boolean).join(" | ");
+    if (pending.length > 1) {
+      await log(ownerId, "info", "queue", `🧩 Merged ${pending.length} rapid messages`, { merged: mergedPreview.slice(0, 240) });
+    }
+
+    // Mark as processed BEFORE calling AI so any new messages arriving during
+    // the call will be picked up on the next loop iteration.
+    const latestTs = pending[pending.length - 1].created_at;
+    await supabaseAdmin.from("conversations").update({ last_ai_processed_at: latestTs }).eq("id", convoId);
+
+    // 3. Build full history (40 msgs) + active prompt
+    const { data: hist } = await supabaseAdmin.from("messages")
+      .select("direction, content, transcription").eq("conversation_id", convoId)
+      .order("created_at", { ascending: true }).limit(40);
+    const { data: activePrompt } = await supabaseAdmin.from("ai_prompts")
+      .select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
+    const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+    const modelOverride = activePrompt?.model || settings.ai_model;
+
+    const convoMsgs = (hist ?? []).map((m) => ({
+      role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
+      content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
+    }));
+    const aiMessages = [{ role: "system" as const, content: sys }, ...convoMsgs];
+
+    await log(ownerId, "info", "ai", `🤖 AI request → ${settings.ai_provider || "lovable"}/${modelOverride}`, {
+      msg_count: aiMessages.length, merged_count: pending.length, preview: mergedPreview.slice(0, 200),
+    });
+
+    // 4. Call AI with timeout + 1 retry
+    let replyText = "";
+    let attempts = 0;
+    while (attempts < 2 && !replyText.trim()) {
+      attempts++;
+      try {
+        replyText = await withAITimeout(generateAIResponse(aiMessages, {
+          ai_provider: settings.ai_provider, ai_api_key: settings.ai_api_key, ai_model: modelOverride,
+        }), AI_TIMEOUT_MS);
+      } catch (e) {
+        const msg = (e as Error).message;
+        await log(ownerId, attempts >= 2 ? "error" : "warn", "ai", `AI attempt ${attempts} failed: ${msg}`);
+        if (attempts >= 2) break;
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    }
+    if (!replyText.trim()) {
+      await log(ownerId, "error", "ai", "AI gave no reply after retry — drain aborting this turn");
+      return;
+    }
+    await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
+
+    // 5. Typing delay (capped) — feels human
+    await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 2000)));
+
+    // 6. Persist outbound + update preview
+    await supabaseAdmin.from("messages").insert({
+      conversation_id: convoId, owner_id: ownerId, direction: "outbound", sender: "ai",
+      type: "text", content: replyText, status: "sent",
+    });
+    await supabaseAdmin.from("conversations").update({
+      last_message_at: new Date().toISOString(),
+      last_message_preview: replyText.slice(0, 120),
+    }).eq("id", convoId);
+
+    // 7. Send via provider
+    if (provider === "twilio") {
+      if (settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
+        const r = await sendTwilioWhatsApp({
+          accountSid: settings.twilio_account_sid, authToken: settings.twilio_auth_token,
+          fromNumber: settings.twilio_phone_number, to: phone, body: replyText,
+        });
+        if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`);
+        else await log(ownerId, "info", "twilio", `📤 Sent reply (${r.sid})`, { to: phone });
+      } else {
+        await log(ownerId, "warn", "twilio", "Twilio credentials missing — reply only in inbox");
+      }
+    } else {
+      if (settings.meta_access_token && settings.meta_phone_number_id) {
+        const r = await sendMetaWhatsApp({
+          accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+          to: phone, body: replyText,
+        });
+        if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+        else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+      } else {
+        await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
+      }
+    }
+
+    // 8. Lead qualification + admin notifications (best-effort, async)
+    qualifyLead(convoMsgs).then(async (q) => {
+      if (!q) return;
+      const { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("id", contactId).single();
+      if (!contact) return;
+      const updates: Record<string, any> = { qualification: q.qualification, lead_score: q.lead_score };
+      if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
+      if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
+      const tags = new Set((contact.tags as string[] | null) ?? []);
+      if (q.is_hot_lead) tags.add("hot");
+      if (q.needs_human) tags.add("needs-human");
+      if (q.extracted.industry) tags.add(q.extracted.industry.toLowerCase().slice(0, 30));
+      updates.tags = Array.from(tags);
+      await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
+      await supabaseAdmin.from("lead_activities").insert({
+        owner_id: ownerId, contact_id: contactId, activity_type: "qualification",
+        description: q.summary, metadata: q as any,
+      });
+
+      // Admin notifications for meetings / hot leads
+      const lastUser = mergedPreview.toLowerCase();
+      const mentionsMeeting = /\b(zoom|google ?meet|meet link|teams|calendly|schedule|call|meeting|demo)\b/.test(lastUser);
+      if (mentionsMeeting) {
+        await log(ownerId, "warn", "admin", `📅 MEETING REQUESTED by ${phone}`, { preview: mergedPreview.slice(0, 200) });
+      }
+      if (q.is_hot_lead) {
+        await log(ownerId, "warn", "admin", `🔥 HOT LEAD: ${phone} — ${q.summary}`, q as any);
+      }
+      if (q.needs_human) {
+        await supabaseAdmin.from("conversations").update({ mode: "human", status: "open" }).eq("id", convoId);
+        await log(ownerId, "warn", "admin", `🙋 HANDOFF to human: ${phone}`, { reason: q.summary });
+      }
+    }).catch(() => {});
+
+    // 9. Refresh lock TTL before next iteration (long drains)
+    await supabaseAdmin.from("conversations")
+      .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+    // Loop again to check if more inbound arrived during AI call
+  }
+  await log(ownerId, "warn", "queue", `Drain loop hit safety cap (${MAX_DRAIN_LOOPS}) — releasing`);
+}
