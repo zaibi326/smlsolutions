@@ -260,6 +260,36 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_logs: {
+        Row: {
+          created_at: string
+          id: string
+          level: string
+          message: string
+          metadata: Json | null
+          owner_id: string
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          level?: string
+          message: string
+          metadata?: Json | null
+          owner_id: string
+          source: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          level?: string
+          message?: string
+          metadata?: Json | null
+          owner_id?: string
+          source?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -283,41 +313,89 @@ export type Database = {
       }
       whatsapp_settings: {
         Row: {
+          ai_api_key: string | null
+          ai_last_error: string | null
+          ai_last_tested_at: string | null
+          ai_model: string
+          ai_provider: string
+          ai_status: string | null
           ai_voice_replies: boolean | null
           created_at: string
           id: string
           is_connected: boolean | null
+          meta_access_token: string | null
           meta_business_account_id: string | null
+          meta_last_error: string | null
+          meta_last_tested_at: string | null
           meta_phone_number_id: string | null
+          meta_status: string | null
+          onboarding_step: number
           owner_id: string
           provider: string
+          twilio_account_sid: string | null
+          twilio_auth_token: string | null
+          twilio_last_error: string | null
+          twilio_last_tested_at: string | null
           twilio_phone_number: string | null
+          twilio_status: string | null
           updated_at: string
           webhook_verify_token: string | null
         }
         Insert: {
+          ai_api_key?: string | null
+          ai_last_error?: string | null
+          ai_last_tested_at?: string | null
+          ai_model?: string
+          ai_provider?: string
+          ai_status?: string | null
           ai_voice_replies?: boolean | null
           created_at?: string
           id?: string
           is_connected?: boolean | null
+          meta_access_token?: string | null
           meta_business_account_id?: string | null
+          meta_last_error?: string | null
+          meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
+          meta_status?: string | null
+          onboarding_step?: number
           owner_id: string
           provider?: string
+          twilio_account_sid?: string | null
+          twilio_auth_token?: string | null
+          twilio_last_error?: string | null
+          twilio_last_tested_at?: string | null
           twilio_phone_number?: string | null
+          twilio_status?: string | null
           updated_at?: string
           webhook_verify_token?: string | null
         }
         Update: {
+          ai_api_key?: string | null
+          ai_last_error?: string | null
+          ai_last_tested_at?: string | null
+          ai_model?: string
+          ai_provider?: string
+          ai_status?: string | null
           ai_voice_replies?: boolean | null
           created_at?: string
           id?: string
           is_connected?: boolean | null
+          meta_access_token?: string | null
           meta_business_account_id?: string | null
+          meta_last_error?: string | null
+          meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
+          meta_status?: string | null
+          onboarding_step?: number
           owner_id?: string
           provider?: string
+          twilio_account_sid?: string | null
+          twilio_auth_token?: string | null
+          twilio_last_error?: string | null
+          twilio_last_tested_at?: string | null
           twilio_phone_number?: string | null
+          twilio_status?: string | null
           updated_at?: string
           webhook_verify_token?: string | null
         }
