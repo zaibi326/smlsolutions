@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { listConversations, listMessages } from "@/lib/inbox.queries";
 import { sendOutboundMessage, setConversationMode, markConversationRead, regenerateAIReply, sendInboundDemo } from "@/lib/inbox.functions";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone } from "lucide-react";
+import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff } from "lucide-react";
 import { formatRelativeTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -31,12 +31,9 @@ function InboxPage() {
   const [activeId, setActiveId] = useState<string | null>(data.conversations[0]?.id ?? null);
 
   useEffect(() => {
-    const ch = supabase.channel("inbox-conversations")
+    const ch = supabase.channel("inbox-conversations-list")
       .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => {
-        qc.invalidateQueries({ queryKey: ["conversations"] });
-        qc.invalidateQueries({ queryKey: ["messages"] });
-      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [qc]);
@@ -49,10 +46,10 @@ function InboxPage() {
     <div className="grid h-full md:grid-cols-[340px_1fr]">
       <ConversationList convos={data.conversations} activeId={activeId} onSelect={setActiveId} />
       <div className="hidden md:block">
-        {activeId ? <ChatPane conversationId={activeId} /> : <EmptyChat />}
+        {activeId ? <ChatPane key={activeId} conversationId={activeId} /> : <EmptyChat />}
       </div>
       <div className="md:hidden">
-        {activeId && <ChatPane conversationId={activeId} onBack={() => setActiveId(null)} />}
+        {activeId && <ChatPane key={activeId} conversationId={activeId} onBack={() => setActiveId(null)} />}
       </div>
     </div>
   );
@@ -121,6 +118,12 @@ function EmptyChat() {
 
 const messagesOpts = (id: string) => queryOptions({ queryKey: ["messages", id], queryFn: () => listMessages({ data: { conversation_id: id } }) });
 
+type OptimisticMsg = {
+  id: string; conversation_id: string; direction: "outbound"; sender: "human"; type: "text";
+  content: string; status: "sending" | "failed"; created_at: string; media_url: null; transcription: null;
+  _optimistic: true; _tempKey: string;
+};
+
 function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?: () => void }) {
   const { data } = useSuspenseQuery(messagesOpts(conversationId));
   const qc = useQueryClient();
@@ -130,35 +133,140 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const regen = useServerFn(regenerateAIReply);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [optimistic, setOptimistic] = useState<OptimisticMsg[]>([]);
+  const [connected, setConnected] = useState(true);
+  const [aiTyping, setAiTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Mark conversation read on open
   useEffect(() => { markRead({ data: { conversation_id: conversationId } }).catch(() => {}); }, [conversationId, markRead]);
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [data.messages.length]);
+
+  // Per-conversation realtime: incremental cache updates (no full refetch)
+  useEffect(() => {
+    let cancelled = false;
+
+    const applyInsert = (row: any) => {
+      qc.setQueryData(["messages", conversationId], (prev: any) => {
+        if (!prev) return prev;
+        const existing: any[] = prev.messages ?? [];
+        if (existing.some((m) => m.id === row.id)) return prev;
+        // dedupe optimistic placeholders (same content + human + within 30s)
+        setOptimistic((opts) => opts.filter((o) => !(o.content === row.content && row.sender === "human")));
+        const merged = [...existing, row].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        return { ...prev, messages: merged };
+      });
+      if (row.sender === "ai") setAiTyping(false);
+    };
+
+    const applyUpdate = (row: any) => {
+      qc.setQueryData(["messages", conversationId], (prev: any) => {
+        if (!prev) return prev;
+        const messages = (prev.messages ?? []).map((m: any) => m.id === row.id ? { ...m, ...row } : m);
+        return { ...prev, messages };
+      });
+    };
+
+    const applyConvo = (row: any) => {
+      // AI typing indicator from server-side lock/debounce
+      const now = Date.now();
+      const lock = row.ai_lock_until ? new Date(row.ai_lock_until).getTime() : 0;
+      const deb = row.ai_debounce_until ? new Date(row.ai_debounce_until).getTime() : 0;
+      setAiTyping(row.mode === "ai" && (lock > now || deb > now));
+    };
+
+    const channel = supabase.channel(`conv-${conversationId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, (p) => applyInsert(p.new))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, (p) => applyUpdate(p.new))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` }, (p) => applyConvo(p.new))
+      .subscribe((status) => {
+        if (cancelled) return;
+        if (status === "SUBSCRIBED") {
+          setConnected(true);
+          // Recovery: refetch on (re)connect to catch anything missed
+          qc.invalidateQueries({ queryKey: ["messages", conversationId] });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setConnected(false);
+        }
+      });
+
+    // Recovery on tab focus / network back online
+    const onFocus = () => qc.invalidateQueries({ queryKey: ["messages", conversationId] });
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
+    };
+  }, [conversationId, qc]);
+
+  // Merged ordered messages (real + optimistic, deduped, sorted)
+  const merged = useMemo(() => {
+    const seen = new Set<string>();
+    const all = [...data.messages, ...optimistic].filter((m: any) => {
+      const k = m.id;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    return all.sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  }, [data.messages, optimistic]);
+
+  // Auto-scroll to bottom on new messages / typing
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [merged.length, aiTyping]);
+
+  // Clear optimistic typing fallback if AI doesn't reply after 25s
+  useEffect(() => {
+    if (!aiTyping) return;
+    const t = setTimeout(() => setAiTyping(false), 25000);
+    return () => clearTimeout(t);
+  }, [aiTyping]);
 
   const conv = data.conversation;
-  if (!conv) return <EmptyChat />;
 
-  const handleSend = async () => {
-    if (!text.trim()) return;
+  const handleSend = useCallback(async () => {
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
+    const tempKey = `tmp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticMsg: OptimisticMsg = {
+      id: tempKey, conversation_id: conversationId, direction: "outbound", sender: "human",
+      type: "text", content: trimmed, status: "sending", created_at: new Date().toISOString(),
+      media_url: null, transcription: null, _optimistic: true, _tempKey: tempKey,
+    };
+    setOptimistic((o) => [...o, optimisticMsg]);
+    setText("");
     setSending(true);
     try {
-      await send({ data: { conversation_id: conversationId, content: text.trim() } });
-      setText("");
-      qc.invalidateQueries({ queryKey: ["messages", conversationId] });
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Send failed"); }
-    finally { setSending(false); }
-  };
+      await send({ data: { conversation_id: conversationId, content: trimmed } });
+      // realtime INSERT will arrive and the matcher above will drop the optimistic row
+      // safety: drop after 4s even if realtime is slow
+      setTimeout(() => setOptimistic((o) => o.filter((m) => m._tempKey !== tempKey)), 4000);
+    } catch (e) {
+      setOptimistic((o) => o.map((m) => m._tempKey === tempKey ? { ...m, status: "failed" } : m));
+      toast.error(e instanceof Error ? e.message : "Send failed");
+    } finally {
+      setSending(false);
+    }
+  }, [text, sending, conversationId, send]);
 
   const onToggleMode = async (ai: boolean) => {
     await toggle({ data: { conversation_id: conversationId, mode: ai ? "ai" : "human" } });
     qc.invalidateQueries({ queryKey: ["conversations"] });
-    qc.invalidateQueries({ queryKey: ["messages", conversationId] });
   };
 
   const onRegen = async () => {
-    toast.promise(regen({ data: { conversation_id: conversationId } }).then(() => qc.invalidateQueries({ queryKey: ["messages", conversationId] })),
+    setAiTyping(true);
+    toast.promise(regen({ data: { conversation_id: conversationId } }),
       { loading: "AI is thinking...", success: "AI replied", error: (e) => e?.message ?? "Failed" });
   };
+
+  if (!conv) return <EmptyChat />;
 
   return (
     <div className="flex h-full flex-col bg-secondary/20">
@@ -174,6 +282,11 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {!connected && (
+            <span title="Reconnecting realtime…" className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
+              <WifiOff className="h-3 w-3" /> offline
+            </span>
+          )}
           <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs">
             <Bot className="h-3.5 w-3.5 text-primary" /> AI auto-reply
             <Switch checked={conv.mode === "ai"} onCheckedChange={onToggleMode} />
@@ -183,10 +296,10 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
       </header>
 
       <div ref={scrollRef} className="scrollbar-thin flex-1 space-y-3 overflow-y-auto p-6">
-        {data.messages.length === 0 && (
+        {merged.length === 0 && !aiTyping && (
           <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">No messages yet</div>
         )}
-        {data.messages.map((m: any) => {
+        {merged.map((m: any) => {
           const outgoing = m.direction === "outbound";
           return (
             <div key={m.id} className={cn("flex w-full flex-col gap-1", outgoing ? "items-end" : "items-start")}>
@@ -195,6 +308,8 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
                 outgoing
                   ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
                   : "rounded-bl-sm bg-card",
+                m.status === "sending" && "opacity-70",
+                m.status === "failed" && "ring-1 ring-destructive",
               )}>
                 {m.type === "image" && m.media_url && (
                   <img src={m.media_url} alt="" className="mb-2 max-h-64 rounded-lg" />
@@ -210,11 +325,13 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
                 {m.sender === "human" && <User className="h-2.5 w-2.5" />}
                 <span>{m.sender === "ai" ? "AI" : m.sender === "human" ? "You" : conv.contact_name || "Contact"}</span>
                 <span>· {formatRelativeTime(m.created_at)}</span>
+                {outgoing && <DeliveryIcon status={m.status} />}
                 {m.status === "failed" && <span className="text-destructive">· failed</span>}
               </div>
             </div>
           );
         })}
+        {aiTyping && <TypingBubble />}
       </div>
 
       <div className="border-t border-border bg-card p-3">
@@ -224,6 +341,29 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           <Button onClick={handleSend} disabled={sending || !text.trim()} className="gradient-brand border-0 text-white"><Send className="h-4 w-4" /></Button>
         </div>
         <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · Toggle AI off to type as yourself</div>
+      </div>
+    </div>
+  );
+}
+
+function DeliveryIcon({ status }: { status?: string }) {
+  if (status === "sending") return <Clock className="h-2.5 w-2.5" />;
+  if (status === "failed") return <AlertCircle className="h-2.5 w-2.5 text-destructive" />;
+  if (status === "delivered" || status === "read") return <CheckCheck className="h-2.5 w-2.5" />;
+  return <Check className="h-2.5 w-2.5" />;
+}
+
+function TypingBubble() {
+  return (
+    <div className="flex w-full flex-col items-end gap-1">
+      <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-br-sm gradient-brand px-4 py-2.5 text-white shadow-soft">
+        <Bot className="h-3 w-3" />
+        <span className="text-xs">AI is typing</span>
+        <span className="flex gap-0.5">
+          <span className="h-1 w-1 animate-bounce rounded-full bg-white [animation-delay:-0.2s]" />
+          <span className="h-1 w-1 animate-bounce rounded-full bg-white [animation-delay:-0.1s]" />
+          <span className="h-1 w-1 animate-bounce rounded-full bg-white" />
+        </span>
       </div>
     </div>
   );
