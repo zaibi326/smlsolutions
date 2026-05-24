@@ -307,6 +307,8 @@ async function drainConversation(ctx: {
       .select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
     const { data: biz } = await supabaseAdmin.from("business_profiles")
       .select("*").eq("owner_id", ownerId).maybeSingle();
+    const { data: cal } = await supabaseAdmin.from("calendar_settings")
+      .select("*").eq("owner_id", ownerId).maybeSingle();
     const baseSys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
     let sys = buildBusinessSystemPrompt(baseSys, biz);
     const modelOverride = activePrompt?.model || settings.ai_model;
