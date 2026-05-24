@@ -203,6 +203,11 @@ function SettingsPage() {
         {/* Wizard */}
         <Wizard step={step} />
 
+        {/* Provider status monitor */}
+        <StatusMonitor s={s} />
+
+
+
         <Tabs defaultValue="providers">
           <TabsList>
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
