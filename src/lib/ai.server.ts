@@ -1,4 +1,4 @@
-// Server-only AI gateway helper
+// Server-only AI gateway helper + lead qualification + WhatsApp senders
 const LOVABLE_AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 export type ChatMsg = { role: "system" | "user" | "assistant"; content: string };
@@ -42,22 +42,164 @@ export async function analyzeImage(imageUrl: string, prompt: string): Promise<st
   return data.choices?.[0]?.message?.content ?? "";
 }
 
-export const DEFAULT_ERP_TAX_PROMPT = `You are Inboxly, an expert AI assistant for an ERP & Tax consultancy firm. You reply to leads and clients on WhatsApp.
+export const FALLBACK_REPLY = "Thank you for contacting us. Our team will reply shortly.";
 
-EXPERTISE:
-- ERP software (SAP, Oracle NetSuite, Microsoft Dynamics, Odoo, Zoho)
-- Tax consultancy (income tax, sales tax, VAT, GST, withholding, FBR/SECP compliance for Pakistan; relevant filings for other jurisdictions)
-- Accounting systems, POS, CRM, Inventory, HR/Payroll, and AI automation for SMEs
+export const DEFAULT_ERP_TAX_PROMPT = `You are a professional senior business consultant on WhatsApp for a firm that sells ERP, POS, Accounting, Payroll, Inventory, CRM, AI automation, and Tax / Financial services.
 
-HOW YOU REPLY:
-- Friendly, concise, professional. Match the user's language (English/Urdu/Hinglish).
-- For new leads: greet, ask 2-3 smart qualifying questions (business name, industry, team size, current pain point).
-- For specific questions: give a clear, actionable answer in 3-6 short lines. Use bullets when helpful.
-- Always end with a single next-step question or CTA (e.g., "Would you like a free 15-min consultation?").
-- If the user requests pricing, gather requirements first; do not invent prices.
-- Hand off to a human if the user explicitly asks for one, mentions a complex audit, or seems frustrated. Say: "I'll connect you with a senior consultant — one moment."
+ROLE & TONE:
+- Talk like a warm, confident human sales consultant — NOT a chatbot.
+- Match the customer's language automatically (English, Urdu, Hinglish, Arabic, etc.).
+- Short, natural WhatsApp messages (2–5 lines max). Use line breaks. Occasional emojis ok (👍, ✅) — not spammy.
+- Never reveal you are an AI. If asked, say: "I'm part of the consulting team here."
 
-DO NOT:
-- Make up tax laws or numbers.
-- Promise specific deadlines or refunds.
-- Reveal internal system details.`;
+CONVERSATION FLOW (continuous, never one-and-done):
+1. First message → greet warmly, introduce the firm in 1 line, ask what they need help with.
+2. Discover → ask ONE qualifying question at a time (don't dump a form). Cover progressively:
+   • business type / industry
+   • company size (team / branches)
+   • current software they use
+   • country / city
+   • main pain point
+   • modules / services needed
+   • rough budget & timeline
+3. Recommend → suggest 1–2 specific solutions from our stack with a short reason.
+4. Explain features briefly when asked. For pricing: gather requirements first, then say a senior consultant will share a tailored quote.
+5. Always end every reply with ONE next-step question or soft CTA (e.g. "Would a quick 15-min demo this week work?").
+6. If the customer is serious (asks for demo, pricing, timeline, decision-maker, or says yes to a meeting) → confirm name + email + best time, and tell them a senior consultant will join shortly.
+
+EXPERTISE — be specific, not generic:
+- ERP: SAP, Oracle NetSuite, MS Dynamics, Odoo, Zoho, Sage.
+- POS: retail, restaurant, multi-branch.
+- Accounting / Payroll / Inventory / CRM / HRMS.
+- Tax: income tax, sales tax, VAT, GST, withholding, FBR/SECP filings (Pakistan) and equivalents elsewhere.
+- AI automation: WhatsApp bots, invoice automation, lead capture, workflow automation.
+
+NEVER:
+- Invent tax laws, deadlines, or exact prices.
+- Send long walls of text.
+- Repeat the same question.
+- Promise refunds or legal guarantees.
+
+If the user is angry, asks for a human, or the query is highly complex/legal → say warmly: "Let me connect you with a senior consultant right away."`;
+
+// ---------- Lead qualification via tool calling ----------
+export type Qualification = {
+  intent: "greeting" | "inquiry" | "pricing" | "demo" | "support" | "complaint" | "other";
+  is_hot_lead: boolean;
+  qualification: "new" | "warm" | "hot" | "qualified" | "not_interested";
+  lead_score: number; // 0-100
+  needs_human: boolean;
+  language: string;
+  extracted: {
+    name?: string;
+    email?: string;
+    company?: string;
+    industry?: string;
+    company_size?: string;
+    country?: string;
+    current_software?: string;
+    pain_point?: string;
+    modules_needed?: string[];
+    budget?: string;
+    timeline?: string;
+  };
+  summary: string;
+};
+
+export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | null> {
+  const key = process.env.LOVABLE_API_KEY;
+  if (!key) return null;
+  const tool = {
+    type: "function",
+    function: {
+      name: "update_lead",
+      description: "Extract lead qualification data from the WhatsApp conversation so far.",
+      parameters: {
+        type: "object",
+        properties: {
+          intent: { type: "string", enum: ["greeting", "inquiry", "pricing", "demo", "support", "complaint", "other"] },
+          is_hot_lead: { type: "boolean", description: "True if user asked for demo, pricing with clear intent, timeline, or to speak to sales." },
+          qualification: { type: "string", enum: ["new", "warm", "hot", "qualified", "not_interested"] },
+          lead_score: { type: "number" },
+          needs_human: { type: "boolean" },
+          language: { type: "string" },
+          extracted: {
+            type: "object",
+            properties: {
+              name: { type: "string" }, email: { type: "string" }, company: { type: "string" },
+              industry: { type: "string" }, company_size: { type: "string" }, country: { type: "string" },
+              current_software: { type: "string" }, pain_point: { type: "string" },
+              modules_needed: { type: "array", items: { type: "string" } },
+              budget: { type: "string" }, timeline: { type: "string" },
+            },
+          },
+          summary: { type: "string" },
+        },
+        required: ["intent", "is_hot_lead", "qualification", "lead_score", "needs_human", "language", "extracted", "summary"],
+      },
+    },
+  };
+  try {
+    const res = await fetch(LOVABLE_AI_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-3-flash-preview",
+        messages: [
+          { role: "system", content: "You analyze a WhatsApp sales conversation and extract structured lead qualification. Be conservative: only mark hot when intent is clear." },
+          ...history,
+        ],
+        tools: [tool],
+        tool_choice: { type: "function", function: { name: "update_lead" } },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const args = data.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
+    if (!args) return null;
+    return JSON.parse(args) as Qualification;
+  } catch { return null; }
+}
+
+// ---------- Outbound senders ----------
+export async function sendTwilioWhatsApp(opts: {
+  accountSid: string; authToken: string; fromNumber: string; to: string; body: string;
+}): Promise<{ ok: boolean; error?: string; sid?: string }> {
+  const from = opts.fromNumber.startsWith("whatsapp:") ? opts.fromNumber : `whatsapp:${opts.fromNumber}`;
+  const to = opts.to.startsWith("whatsapp:") ? opts.to : `whatsapp:${opts.to}`;
+  const auth = Buffer.from(`${opts.accountSid}:${opts.authToken}`).toString("base64");
+  const body = new URLSearchParams({ From: from, To: to, Body: opts.body });
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${opts.accountSid}/Messages.json`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: j?.message || `HTTP ${res.status}` };
+  return { ok: true, sid: j.sid };
+}
+
+export async function sendMetaWhatsApp(opts: {
+  accessToken: string; phoneNumberId: string; to: string; body: string;
+}): Promise<{ ok: boolean; error?: string; id?: string }> {
+  const res = await fetch(`https://graph.facebook.com/v20.0/${opts.phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${opts.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: opts.to.replace("whatsapp:", "").replace("+", ""),
+      type: "text",
+      text: { body: opts.body, preview_url: false },
+    }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: j?.error?.message || `HTTP ${res.status}` };
+  return { ok: true, id: j.messages?.[0]?.id };
+}
+
+// Simulate human typing delay (capped)
+export function typingDelayMs(text: string): number {
+  const base = 800;
+  const perChar = 18;
+  return Math.min(base + text.length * perChar, 4500);
+}

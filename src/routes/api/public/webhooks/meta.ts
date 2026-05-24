@@ -1,30 +1,31 @@
 // Meta WhatsApp Cloud API webhook
-// GET: verification handshake. POST: inbound message events.
 // Configure: https://<host>/api/public/webhooks/meta
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { callAI, analyzeImage, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
+import { callAI, analyzeImage, qualifyLead, sendMetaWhatsApp, typingDelayMs, FALLBACK_REPLY, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
 
-async function findOwnerForMeta(phoneNumberId: string): Promise<{ ownerId: string; verifyToken: string | null } | null> {
-  const { data } = await supabaseAdmin.from("whatsapp_settings")
-    .select("owner_id, webhook_verify_token, meta_phone_number_id").eq("provider", "meta");
+async function findSettingsForMeta(phoneNumberId: string) {
+  const { data } = await supabaseAdmin.from("whatsapp_settings").select("*").eq("provider", "meta");
   for (const row of data ?? []) {
-    if (row.meta_phone_number_id === phoneNumberId) return { ownerId: row.owner_id, verifyToken: row.webhook_verify_token };
+    if (row.meta_phone_number_id === phoneNumberId) return row;
   }
-  const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("owner_id, webhook_verify_token").limit(1).maybeSingle();
-  return first ? { ownerId: first.owner_id, verifyToken: first.webhook_verify_token } : null;
+  const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(1).maybeSingle();
+  return first;
 }
 
-async function fetchMetaMediaUrl(mediaId: string): Promise<string | null> {
-  const token = process.env.META_WHATSAPP_TOKEN;
-  if (!token) return null;
+async function fetchMetaMediaUrl(mediaId: string, token: string): Promise<string | null> {
   const r = await fetch(`https://graph.facebook.com/v20.0/${mediaId}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) return null;
   const j = await r.json();
   return j.url ?? null;
 }
 
-async function processInbound(ownerId: string, fromPhone: string, body: string, mediaUrl?: string, mediaType?: string) {
+async function log(ownerId: string, level: string, source: string, message: string, metadata: any = {}) {
+  try { await supabaseAdmin.from("provider_logs").insert({ owner_id: ownerId, level, source, message, metadata }); } catch {}
+}
+
+async function processInbound(settings: any, fromPhone: string, body: string, mediaUrl?: string, mediaType?: string) {
+  const ownerId = settings.owner_id;
   let { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("owner_id", ownerId).eq("phone", fromPhone).maybeSingle();
   if (!contact) {
     const { data: created } = await supabaseAdmin.from("contacts").insert({ owner_id: ownerId, phone: fromPhone }).select("*").single();
@@ -55,33 +56,73 @@ async function processInbound(ownerId: string, fromPhone: string, body: string, 
     last_message_at: new Date().toISOString(), last_message_preview: content.slice(0, 120),
     unread_count: (convo!.unread_count ?? 0) + 1,
   }).eq("id", convo!.id);
+  await log(ownerId, "info", "meta", `Inbound from ${fromPhone}`, { preview: content.slice(0, 100) });
 
-  if (convo!.mode === "ai") {
-    const { data: hist } = await supabaseAdmin.from("messages")
-      .select("direction, content, transcription").eq("conversation_id", convo!.id)
-      .order("created_at", { ascending: false }).limit(10);
-    const { data: activePrompt } = await supabaseAdmin.from("ai_prompts").select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
-    const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
-    const model = activePrompt?.model ?? "google/gemini-3-flash-preview";
+  if (convo!.mode !== "ai") return;
 
-    const msgs = [
-      { role: "system" as const, content: sys },
-      ...(hist ?? []).reverse().map((m) => ({
-        role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
-        content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
-      })),
-    ];
+  const { data: hist } = await supabaseAdmin.from("messages")
+    .select("direction, content, transcription").eq("conversation_id", convo!.id)
+    .order("created_at", { ascending: true }).limit(40);
+  const { data: activePrompt } = await supabaseAdmin.from("ai_prompts").select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
+  const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+  const model = activePrompt?.model ?? "google/gemini-3-flash-preview";
 
-    try {
-      const reply = await callAI(msgs, model);
-      await supabaseAdmin.from("messages").insert({
-        conversation_id: convo!.id, owner_id: ownerId, direction: "outbound", sender: "ai",
-        type: "text", content: reply, status: "sent",
-      });
-      await supabaseAdmin.from("conversations").update({
-        last_message_at: new Date().toISOString(), last_message_preview: reply.slice(0, 120),
-      }).eq("id", convo!.id);
-    } catch (e) { console.error("AI reply failed", e); }
+  const convoMsgs = (hist ?? []).map((m) => ({
+    role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
+    content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
+  }));
+
+  let replyText = "";
+  try {
+    replyText = await callAI([{ role: "system", content: sys }, ...convoMsgs], model);
+  } catch (e) {
+    await log(ownerId, "error", "ai", `AI failed: ${(e as Error).message}`);
+    replyText = FALLBACK_REPLY;
+  }
+  if (!replyText.trim()) replyText = FALLBACK_REPLY;
+
+  const q = await qualifyLead(convoMsgs);
+  if (q) {
+    const updates: Record<string, any> = { qualification: q.qualification, lead_score: q.lead_score };
+    if (q.extracted.name && !contact!.name) updates.name = q.extracted.name;
+    if (q.extracted.email && !contact!.email) updates.email = q.extracted.email;
+    const existingTags = new Set((contact!.tags as string[] | null) ?? []);
+    if (q.is_hot_lead) existingTags.add("hot");
+    if (q.needs_human) existingTags.add("needs-human");
+    if (q.extracted.industry) existingTags.add(q.extracted.industry.toLowerCase().slice(0, 30));
+    updates.tags = Array.from(existingTags);
+    await supabaseAdmin.from("contacts").update(updates as any).eq("id", contact!.id);
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: ownerId, contact_id: contact!.id, activity_type: "qualification",
+      description: q.summary, metadata: q as any,
+    });
+    if (q.is_hot_lead || q.needs_human) {
+      await supabaseAdmin.from("conversations").update({ mode: q.needs_human ? "human" : "ai", status: "open" }).eq("id", convo!.id);
+      await log(ownerId, "warn", "lead", `🔥 HOT LEAD: ${fromPhone} — ${q.summary}`, q as any);
+    }
+  }
+
+  await new Promise((r) => setTimeout(r, typingDelayMs(replyText)));
+
+  await supabaseAdmin.from("messages").insert({
+    conversation_id: convo!.id, owner_id: ownerId, direction: "outbound", sender: "ai",
+    type: "text", content: replyText, status: "sent",
+  });
+  await supabaseAdmin.from("conversations").update({
+    last_message_at: new Date().toISOString(), last_message_preview: replyText.slice(0, 120),
+  }).eq("id", convo!.id);
+
+  if (settings.meta_access_token && settings.meta_phone_number_id) {
+    const r = await sendMetaWhatsApp({
+      accessToken: settings.meta_access_token,
+      phoneNumberId: settings.meta_phone_number_id,
+      to: fromPhone,
+      body: replyText,
+    });
+    if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+    else await log(ownerId, "info", "meta", `Sent reply (${r.id})`);
+  } else {
+    await log(ownerId, "warn", "meta", "Meta credentials missing — reply only saved in inbox");
   }
 }
 
@@ -110,33 +151,36 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
               const value = change.value ?? {};
               const phoneNumberId = value.metadata?.phone_number_id;
               if (!phoneNumberId) continue;
-              const owner = await findOwnerForMeta(phoneNumberId);
-              if (!owner) continue;
+              const settings = await findSettingsForMeta(phoneNumberId);
+              if (!settings) continue;
+              const token = settings.meta_access_token;
               for (const m of value.messages ?? []) {
                 const from = m.from as string;
                 let text = m.text?.body ?? "";
                 let mediaUrl: string | undefined;
                 let mediaType: string | undefined;
-                if (m.image?.id) {
-                  mediaUrl = (await fetchMetaMediaUrl(m.image.id)) ?? undefined;
+                if (m.image?.id && token) {
+                  mediaUrl = (await fetchMetaMediaUrl(m.image.id, token)) ?? undefined;
                   mediaType = m.image.mime_type ?? "image/jpeg";
                   text = m.image.caption ?? text;
-                } else if (m.audio?.id) {
-                  mediaUrl = (await fetchMetaMediaUrl(m.audio.id)) ?? undefined;
+                } else if (m.audio?.id && token) {
+                  mediaUrl = (await fetchMetaMediaUrl(m.audio.id, token)) ?? undefined;
                   mediaType = m.audio.mime_type ?? "audio/ogg";
-                } else if (m.document?.id) {
-                  mediaUrl = (await fetchMetaMediaUrl(m.document.id)) ?? undefined;
+                } else if (m.document?.id && token) {
+                  mediaUrl = (await fetchMetaMediaUrl(m.document.id, token)) ?? undefined;
                   mediaType = m.document.mime_type ?? "application/pdf";
                   text = m.document.caption ?? text;
                 }
-                await processInbound(owner.ownerId, from, text, mediaUrl, mediaType);
+                processInbound(settings, from, text, mediaUrl, mediaType).catch((e) =>
+                  console.error("Meta process error:", e),
+                );
               }
             }
           }
           return new Response("ok");
         } catch (e) {
           console.error("Meta webhook error:", e);
-          return new Response("ok"); // Always 200 so Meta doesn't retry-storm
+          return new Response("ok");
         }
       },
     },
