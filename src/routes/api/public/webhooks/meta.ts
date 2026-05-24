@@ -20,7 +20,7 @@ async function fetchMetaMediaUrl(mediaId: string, token: string): Promise<string
   return j.url ?? null;
 }
 
-async function log(ownerId: string, level: string, source: string, message: string, metadata: Record<string, unknown> = {}) {
+async function log(ownerId: string, level: string, source: string, message: string, metadata: any = {}) {
   try { await supabaseAdmin.from("provider_logs").insert({ owner_id: ownerId, level, source, message, metadata }); } catch {}
 }
 
@@ -91,7 +91,7 @@ async function processInbound(settings: any, fromPhone: string, body: string, me
     if (q.needs_human) existingTags.add("needs-human");
     if (q.extracted.industry) existingTags.add(q.extracted.industry.toLowerCase().slice(0, 30));
     updates.tags = Array.from(existingTags);
-    await supabaseAdmin.from("contacts").update(updates).eq("id", contact!.id);
+    await supabaseAdmin.from("contacts").update(updates as any).eq("id", contact!.id);
     await supabaseAdmin.from("lead_activities").insert({
       owner_id: ownerId, contact_id: contact!.id, activity_type: "qualification",
       description: q.summary, metadata: q as any,
