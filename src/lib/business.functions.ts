@@ -1,0 +1,51 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const getBusinessProfile = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("business_profiles")
+      .select("*")
+      .eq("owner_id", context.userId)
+      .maybeSingle();
+    return { profile: data };
+  });
+
+const str = (max: number) => z.string().trim().max(max).optional().nullable();
+
+const schema = z.object({
+  business_name: str(120),
+  industry: str(120),
+  tagline: str(200),
+  description: str(2000),
+  services: str(4000),
+  pricing: str(4000),
+  faqs: str(6000),
+  working_hours: str(500),
+  timezone: str(80),
+  support_email: z.string().trim().email().max(255).optional().nullable().or(z.literal("")),
+  phone: str(40),
+  website: str(255),
+  social_links: z.record(z.string().max(40), z.string().max(255)).optional(),
+  ai_tone: z.string().min(1).max(40),
+  ai_language: z.string().min(1).max(40),
+  ai_greeting: str(500),
+  ai_sales_style: z.string().min(1).max(40),
+  ai_response_style: z.string().min(1).max(40),
+  ai_forbidden_topics: str(2000),
+  ai_extra_instructions: str(4000),
+});
+
+export const saveBusinessProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => schema.parse(d))
+  .handler(async ({ data, context }) => {
+    const payload = { ...data, owner_id: context.userId, social_links: data.social_links ?? {} };
+    const { error } = await context.supabase
+      .from("business_profiles")
+      .upsert(payload, { onConflict: "owner_id" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

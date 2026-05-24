@@ -20,6 +20,44 @@ export async function log(ownerId: string, level: string, source: string, messag
   } catch {}
 }
 
+function buildBusinessSystemPrompt(baseSys: string, biz: any | null): string {
+  if (!biz) return baseSys;
+  const lines: string[] = [];
+  const push = (label: string, val: any) => {
+    if (val && String(val).trim()) lines.push(`- ${label}: ${String(val).trim()}`);
+  };
+  if (biz.business_name) lines.push(`You represent **${biz.business_name}**.`);
+  push("Industry", biz.industry);
+  push("Tagline", biz.tagline);
+  push("About", biz.description);
+  push("Services", biz.services);
+  push("Pricing", biz.pricing);
+  push("FAQs", biz.faqs);
+  push("Working hours", biz.working_hours);
+  push("Timezone", biz.timezone);
+  push("Support email", biz.support_email);
+  push("Phone", biz.phone);
+  push("Website", biz.website);
+  if (biz.social_links && typeof biz.social_links === "object") {
+    const social = Object.entries(biz.social_links).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(", ");
+    if (social) lines.push(`- Social: ${social}`);
+  }
+
+  const personality: string[] = [];
+  if (biz.ai_tone) personality.push(`tone is ${biz.ai_tone}`);
+  if (biz.ai_language) personality.push(`reply in ${biz.ai_language}`);
+  if (biz.ai_sales_style) personality.push(`sales approach is ${biz.ai_sales_style}`);
+  if (biz.ai_response_style) personality.push(`responses are ${biz.ai_response_style}`);
+
+  const blocks: string[] = ["# Business context", ...lines];
+  if (personality.length) blocks.push("", "# AI personality", `- ${personality.join("; ")}`);
+  if (biz.ai_greeting) blocks.push(`- Opening greeting style: ${biz.ai_greeting}`);
+  if (biz.ai_forbidden_topics) blocks.push("", "# Never discuss", biz.ai_forbidden_topics);
+  if (biz.ai_extra_instructions) blocks.push("", "# Extra instructions", biz.ai_extra_instructions);
+
+  return `${blocks.join("\n")}\n\n---\n\n${baseSys}`;
+}
+
 async function getOrCreateContact(ownerId: string, phone: string) {
   const { data: existing } = await supabaseAdmin.from("contacts").select("*")
     .eq("owner_id", ownerId).eq("phone", phone).maybeSingle();
@@ -266,7 +304,10 @@ async function drainConversation(ctx: {
       .order("created_at", { ascending: true }).limit(40);
     const { data: activePrompt } = await supabaseAdmin.from("ai_prompts")
       .select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
-    const sys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+    const { data: biz } = await supabaseAdmin.from("business_profiles")
+      .select("*").eq("owner_id", ownerId).maybeSingle();
+    const baseSys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
+    const sys = buildBusinessSystemPrompt(baseSys, biz);
     const modelOverride = activePrompt?.model || settings.ai_model;
 
     const convoMsgs = (hist ?? []).map((m) => ({

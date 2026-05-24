@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect, Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles } from "lucide-react";
+import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ const NAV = [
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
   { to: "/contacts", icon: Users, label: "Contacts" },
   { to: "/analytics", icon: BarChart3, label: "Analytics" },
+  { to: "/business", icon: Building2, label: "Business" },
   { to: "/prompts", icon: Bot, label: "AI Prompts" },
   { to: "/settings", icon: SettingsIcon, label: "Settings" },
 ] as const;
