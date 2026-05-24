@@ -2,7 +2,7 @@
 // Configure URL: https://<host>/api/public/webhooks/twilio
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { callAI, analyzeImage, qualifyLead, sendTwilioWhatsApp, typingDelayMs, FALLBACK_REPLY, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
+import { generateAIResponse, analyzeImage, qualifyLead, sendTwilioWhatsApp, typingDelayMs, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
 
 async function findSettingsForTwilioNumber(toNumber: string) {
   const cleaned = toNumber.replace("whatsapp:", "");
