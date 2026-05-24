@@ -6,6 +6,7 @@ import {
   sendTwilioWhatsApp, sendMetaWhatsApp,
   typingDelayMs, DEFAULT_ERP_TAX_PROMPT,
 } from "@/lib/ai.server";
+import { searchKb } from "@/lib/kb.functions";
 
 const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
 const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
