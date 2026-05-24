@@ -28,13 +28,26 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge");
         if (mode === "subscribe" && token) {
-          const { data: rows } = await supabaseAdmin.from("whatsapp_settings").select("webhook_verify_token").eq("provider", "meta");
-          if ((rows ?? []).some((r) => r.webhook_verify_token === token)) {
-            return new Response(challenge ?? "ok", { status: 200 });
+          const { data: rows } = await supabaseAdmin
+            .from("whatsapp_settings")
+            .select("owner_id, webhook_verify_token")
+            .eq("provider", "meta");
+          const match = (rows ?? []).find((r) => r.webhook_verify_token === token);
+          if (match) {
+            await supabaseAdmin
+              .from("whatsapp_settings")
+              .update({ meta_webhook_verified_at: new Date().toISOString(), meta_status: "connected" })
+              .eq("owner_id", match.owner_id);
+            await log(match.owner_id, "info", "meta", "✅ Webhook verified by Meta", { challenge });
+            return new Response(challenge ?? "ok", {
+              status: 200,
+              headers: { "Content-Type": "text/plain" },
+            });
           }
         }
         return new Response("Forbidden", { status: 403 });
       },
+
       POST: async ({ request }) => {
         try {
           const body = await request.json();
