@@ -59,6 +59,10 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
               if (!phoneNumberId) continue;
               const settings = await findSettingsForMeta(phoneNumberId);
               if (!settings) continue;
+              await supabaseAdmin.from("whatsapp_settings")
+                .update({ meta_last_inbound_at: new Date().toISOString() })
+                .eq("owner_id", settings.owner_id);
+
               const token = settings.meta_access_token;
               for (const m of value.messages ?? []) {
                 const from = m.from as string;
