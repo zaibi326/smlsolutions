@@ -1,0 +1,43 @@
+// Read-only conversation/message queries (separate from inbox.functions.ts mutations for clarity)
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const listConversations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("conversations")
+      .select("id, mode, status, last_message_at, last_message_preview, unread_count, contact_id, contacts(name, phone, avatar_url)")
+      .order("last_message_at", { ascending: false, nullsFirst: false })
+      .limit(200);
+    if (error) throw new Error(error.message);
+    const conversations = (data ?? []).map((c: any) => ({
+      id: c.id, mode: c.mode, status: c.status,
+      last_message_at: c.last_message_at, last_message_preview: c.last_message_preview, unread_count: c.unread_count,
+      contact_id: c.contact_id,
+      contact_name: c.contacts?.name ?? null,
+      contact_phone: c.contacts?.phone ?? null,
+      contact_avatar: c.contacts?.avatar_url ?? null,
+    }));
+    return { conversations };
+  });
+
+export const listMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ conversation_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [{ data: conv }, { data: msgs }] = await Promise.all([
+      context.supabase.from("conversations").select("id, mode, status, contacts(name, phone)").eq("id", data.conversation_id).maybeSingle(),
+      context.supabase.from("messages").select("*").eq("conversation_id", data.conversation_id).order("created_at", { ascending: true }).limit(500),
+    ]);
+    if (!conv) throw new Error("Not found");
+    return {
+      conversation: {
+        id: conv.id, mode: conv.mode, status: conv.status,
+        contact_name: (conv.contacts as any)?.name ?? null,
+        contact_phone: (conv.contacts as any)?.phone ?? null,
+      },
+      messages: msgs ?? [],
+    };
+  });
