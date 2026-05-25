@@ -269,33 +269,34 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   if (!conv) return <EmptyChat />;
 
   return (
-    <div className="flex h-full flex-col bg-secondary/20">
-      <header className="flex items-center justify-between border-b border-border bg-card px-4 py-3">
-        <div className="flex items-center gap-3">
-          {onBack && <button onClick={onBack} className="text-sm text-muted-foreground">← Back</button>}
-          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
+    <div className="flex h-full min-h-0 flex-col bg-secondary/20">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+        <div className="flex min-w-0 items-center gap-3">
+          {onBack && <button onClick={onBack} className="text-sm text-muted-foreground">←</button>}
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
             {initials(conv.contact_name, conv.contact_phone)}
           </div>
-          <div>
-            <div className="text-sm font-semibold">{conv.contact_name || conv.contact_phone}</div>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {conv.contact_phone}</div>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">{conv.contact_name || conv.contact_phone}</div>
+            <div className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {conv.contact_phone}</div>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           {!connected && (
-            <span title="Reconnecting realtime…" className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
+            <span title="Reconnecting realtime…" className="hidden items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive sm:flex">
               <WifiOff className="h-3 w-3" /> offline
             </span>
           )}
-          <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs">
-            <Bot className="h-3.5 w-3.5 text-primary" /> AI auto-reply
+          <ModeBadge mode={conv.mode} aiTyping={aiTyping} />
+          <div className="hidden items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs sm:flex">
+            <Bot className="h-3.5 w-3.5 text-primary" /> AI
             <Switch checked={conv.mode === "ai"} onCheckedChange={onToggleMode} />
           </div>
-          <Button size="sm" variant="outline" onClick={onRegen}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Regenerate</Button>
+          <Button size="sm" variant="outline" onClick={onRegen} className="hidden md:inline-flex"><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Regenerate</Button>
         </div>
       </header>
 
-      <div ref={scrollRef} className="scrollbar-thin flex-1 space-y-3 overflow-y-auto p-6">
+      <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-y-auto scroll-smooth px-3 py-5 sm:px-6">
         {merged.length === 0 && !aiTyping && (
           <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">No messages yet</div>
         )}
@@ -304,7 +305,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           return (
             <div key={m.id} className={cn("flex w-full flex-col gap-1", outgoing ? "items-end" : "items-start")}>
               <div className={cn(
-                "inline-block max-w-[78%] break-words rounded-2xl px-4 py-2 text-sm shadow-soft",
+                "inline-block max-w-[85%] sm:max-w-[75%] md:max-w-[68%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft",
                 outgoing
                   ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
                   : "rounded-bl-sm bg-card",
@@ -334,9 +335,10 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         {aiTyping && <TypingBubble />}
       </div>
 
-      <div className="border-t border-border bg-card p-3">
+      <div className="sticky bottom-0 z-10 border-t border-border bg-card/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
         <div className="flex items-end gap-2">
           <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message..." rows={2}
+            className="resize-none"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }} />
           <Button onClick={handleSend} disabled={sending || !text.trim()} className="gradient-brand border-0 text-white"><Send className="h-4 w-4" /></Button>
         </div>
@@ -344,6 +346,16 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
       </div>
     </div>
   );
+}
+
+function ModeBadge({ mode, aiTyping }: { mode: string; aiTyping: boolean }) {
+  if (mode === "human") {
+    return <Badge variant="secondary" className="h-6 gap-1 border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"><User className="h-3 w-3" />Human Active</Badge>;
+  }
+  if (aiTyping) {
+    return <Badge variant="secondary" className="h-6 gap-1 border-primary/30 bg-primary/10 text-primary"><RefreshCw className="h-3 w-3 animate-spin" />AI Retrying</Badge>;
+  }
+  return <Badge className="h-6 gap-1 gradient-brand border-0 text-white"><Bot className="h-3 w-3" />AI Active</Badge>;
 }
 
 function DeliveryIcon({ status }: { status?: string }) {

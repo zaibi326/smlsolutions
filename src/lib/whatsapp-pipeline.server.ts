@@ -341,10 +341,11 @@ async function drainConversation(ctx: {
       msg_count: aiMessages.length, merged_count: pending.length, preview: mergedPreview.slice(0, 200),
     });
 
-    // 4. Call AI with timeout + 1 retry
+    // 4. Call AI with timeout + silent retries (up to 3 attempts before giving up)
     let replyText = "";
     let attempts = 0;
-    while (attempts < 2 && !replyText.trim()) {
+    const MAX_AI_ATTEMPTS = 3;
+    while (attempts < MAX_AI_ATTEMPTS && !replyText.trim()) {
       attempts++;
       try {
         replyText = await withAITimeout(generateAIResponse(aiMessages, {
@@ -352,9 +353,9 @@ async function drainConversation(ctx: {
         }), AI_TIMEOUT_MS);
       } catch (e) {
         const msg = (e as Error).message;
-        await log(ownerId, attempts >= 2 ? "error" : "warn", "ai", `AI attempt ${attempts} failed: ${msg}`);
-        if (attempts >= 2) break;
-        await new Promise((r) => setTimeout(r, 800));
+        await log(ownerId, attempts >= MAX_AI_ATTEMPTS ? "error" : "warn", "ai", `AI attempt ${attempts} failed: ${msg}`);
+        if (attempts >= MAX_AI_ATTEMPTS) break;
+        await new Promise((r) => setTimeout(r, 600 * attempts));
       }
     }
     if (!replyText.trim()) {
@@ -440,8 +441,8 @@ async function drainConversation(ctx: {
         await log(ownerId, "warn", "admin", `🔥 HOT LEAD: ${phone} — ${q.summary}`, q as any);
       }
       if (q.needs_human) {
-        await supabaseAdmin.from("conversations").update({ mode: "human", status: "open" }).eq("id", convoId);
-        await log(ownerId, "warn", "admin", `🙋 HANDOFF to human: ${phone}`, { reason: q.summary });
+        // Do NOT auto-switch to human — admin must toggle manually. Just notify.
+        await log(ownerId, "warn", "admin", `🙋 Suggest human review: ${phone}`, { reason: q.summary });
       }
     }).catch(() => {});
 
