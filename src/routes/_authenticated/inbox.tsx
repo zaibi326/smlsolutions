@@ -43,12 +43,12 @@ function InboxPage() {
   }, [data.conversations, activeId]);
 
   return (
-    <div className="grid h-full md:grid-cols-[340px_1fr]">
+    <div className="grid h-full min-h-0 overflow-hidden md:grid-cols-[340px_1fr]">
       <ConversationList convos={data.conversations} activeId={activeId} onSelect={setActiveId} />
-      <div className="hidden md:block">
+      <div className="hidden h-full min-h-0 overflow-hidden md:block">
         {activeId ? <ChatPane key={activeId} conversationId={activeId} /> : <EmptyChat />}
       </div>
-      <div className="md:hidden">
+      <div className="h-full min-h-0 overflow-hidden md:hidden">
         {activeId && <ChatPane key={activeId} conversationId={activeId} onBack={() => setActiveId(null)} />}
       </div>
     </div>
@@ -62,7 +62,7 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
     return name.toLowerCase().includes(q.toLowerCase()) || (c.last_message_preview ?? "").toLowerCase().includes(q.toLowerCase());
   });
   return (
-    <div className="flex h-full flex-col border-r border-border bg-card">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
         <NewConversationDialog />
@@ -269,8 +269,8 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   if (!conv) return <EmptyChat />;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-secondary/20">
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+    <div className="flex h-full min-h-0 max-h-full flex-col overflow-hidden bg-secondary/20">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
         <div className="flex min-w-0 items-center gap-3">
           {onBack && <button onClick={onBack} className="text-sm text-muted-foreground">←</button>}
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
@@ -338,7 +338,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         {aiTyping && <TypingBubble />}
       </div>
 
-      <div className="sticky bottom-0 z-10 w-full border-t border-border bg-card/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      <div className="sticky bottom-0 z-10 w-full shrink-0 border-t border-border bg-card/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
         <div className="flex w-full items-end gap-2">
           <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message..." rows={2}
             className="min-w-0 flex-1 resize-none"
