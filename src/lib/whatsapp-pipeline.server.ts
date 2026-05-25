@@ -440,8 +440,8 @@ async function drainConversation(ctx: {
         await log(ownerId, "warn", "admin", `🔥 HOT LEAD: ${phone} — ${q.summary}`, q as any);
       }
       if (q.needs_human) {
-        await supabaseAdmin.from("conversations").update({ mode: "human", status: "open" }).eq("id", convoId);
-        await log(ownerId, "warn", "admin", `🙋 HANDOFF to human: ${phone}`, { reason: q.summary });
+        // Do NOT auto-switch to human — admin must toggle manually. Just notify.
+        await log(ownerId, "warn", "admin", `🙋 Suggest human review: ${phone}`, { reason: q.summary });
       }
     }).catch(() => {});
 
