@@ -304,14 +304,17 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           const outgoing = m.direction === "outbound";
           return (
             <div key={m.id} className={cn("flex w-full flex-col gap-1", outgoing ? "items-end" : "items-start")}>
-              <div className={cn(
-                "inline-block max-w-[85%] sm:max-w-[75%] md:max-w-[68%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft",
-                outgoing
-                  ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
-                  : "rounded-bl-sm bg-card",
-                m.status === "sending" && "opacity-70",
-                m.status === "failed" && "ring-1 ring-destructive",
-              )}>
+              <div
+                style={{ overflowWrap: "break-word", wordBreak: "break-word" }}
+                className={cn(
+                  "inline-block max-w-[60%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft",
+                  outgoing
+                    ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
+                    : "rounded-bl-sm bg-card",
+                  m.status === "sending" && "opacity-70",
+                  m.status === "failed" && "ring-1 ring-destructive",
+                )}>
+
                 {m.type === "image" && m.media_url && (
                   <img src={m.media_url} alt="" className="mb-2 max-h-64 rounded-lg" />
                 )}
