@@ -296,7 +296,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         </div>
       </header>
 
-      <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-y-auto scroll-smooth px-3 py-5 sm:px-6">
+      <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-x-hidden overflow-y-auto scroll-smooth px-3 py-5 pr-4 sm:px-6 sm:pr-8">
         {merged.length === 0 && !aiTyping && (
           <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">No messages yet</div>
         )}
@@ -304,14 +304,17 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           const outgoing = m.direction === "outbound";
           return (
             <div key={m.id} className={cn("flex w-full flex-col gap-1", outgoing ? "items-end" : "items-start")}>
-              <div className={cn(
-                "inline-block max-w-[85%] sm:max-w-[75%] md:max-w-[68%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft",
-                outgoing
-                  ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
-                  : "rounded-bl-sm bg-card",
-                m.status === "sending" && "opacity-70",
-                m.status === "failed" && "ring-1 ring-destructive",
-              )}>
+              <div
+                style={{ overflowWrap: "break-word", wordBreak: "break-word" }}
+                className={cn(
+                  "inline-block max-w-[60%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft",
+                  outgoing
+                    ? (m.sender === "ai" ? "gradient-brand rounded-br-sm text-white" : "rounded-br-sm bg-primary text-primary-foreground")
+                    : "rounded-bl-sm bg-card",
+                  m.status === "sending" && "opacity-70",
+                  m.status === "failed" && "ring-1 ring-destructive",
+                )}>
+
                 {m.type === "image" && m.media_url && (
                   <img src={m.media_url} alt="" className="mb-2 max-h-64 rounded-lg" />
                 )}
@@ -335,13 +338,14 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         {aiTyping && <TypingBubble />}
       </div>
 
-      <div className="sticky bottom-0 z-10 border-t border-border bg-card/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <div className="flex items-end gap-2">
+      <div className="sticky bottom-0 z-10 w-full border-t border-border bg-card/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+        <div className="flex w-full items-end gap-2">
           <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message..." rows={2}
-            className="resize-none"
+            className="min-w-0 flex-1 resize-none"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }} />
-          <Button onClick={handleSend} disabled={sending || !text.trim()} className="gradient-brand border-0 text-white"><Send className="h-4 w-4" /></Button>
+          <Button onClick={handleSend} disabled={sending || !text.trim()} className="shrink-0 gradient-brand border-0 text-white"><Send className="h-4 w-4" /></Button>
         </div>
+
         <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · Toggle AI off to type as yourself</div>
       </div>
     </div>
