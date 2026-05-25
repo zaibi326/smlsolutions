@@ -43,12 +43,12 @@ function InboxPage() {
   }, [data.conversations, activeId]);
 
   return (
-    <div className="grid h-full md:grid-cols-[340px_1fr]">
+    <div className="grid h-full min-h-0 overflow-hidden md:grid-cols-[340px_1fr]">
       <ConversationList convos={data.conversations} activeId={activeId} onSelect={setActiveId} />
-      <div className="hidden md:block">
+      <div className="hidden h-full min-h-0 overflow-hidden md:block">
         {activeId ? <ChatPane key={activeId} conversationId={activeId} /> : <EmptyChat />}
       </div>
-      <div className="md:hidden">
+      <div className="h-full min-h-0 overflow-hidden md:hidden">
         {activeId && <ChatPane key={activeId} conversationId={activeId} onBack={() => setActiveId(null)} />}
       </div>
     </div>
@@ -62,7 +62,7 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
     return name.toLowerCase().includes(q.toLowerCase()) || (c.last_message_preview ?? "").toLowerCase().includes(q.toLowerCase());
   });
   return (
-    <div className="flex h-full flex-col border-r border-border bg-card">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
         <NewConversationDialog />
