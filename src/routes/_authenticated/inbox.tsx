@@ -296,7 +296,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         </div>
       </header>
 
-      <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-y-auto scroll-smooth px-3 py-5 sm:px-6">
+      <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-x-hidden overflow-y-auto scroll-smooth px-3 py-5 pr-4 sm:px-6 sm:pr-8">
         {merged.length === 0 && !aiTyping && (
           <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">No messages yet</div>
         )}
