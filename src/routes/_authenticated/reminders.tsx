@@ -44,8 +44,8 @@ function RemindersPage() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between border-b border-border bg-card px-6 py-4">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <header className="shrink-0 flex items-center justify-between border-b border-border bg-card px-6 py-4">
         <div>
           <h1 className="font-display text-2xl font-semibold">Follow-up Reminders</h1>
           <p className="text-sm text-muted-foreground">{overdue.length} overdue · {upcoming.length} upcoming</p>
@@ -53,7 +53,7 @@ function RemindersPage() {
         <NewReminderDialog contacts={c.contacts} />
       </header>
 
-      <div className="scrollbar-thin flex-1 space-y-6 overflow-auto p-6">
+      <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-6 pb-24">
         <Section title="Overdue" tone="destructive" items={overdue} onDone={(id: string) => handle(doneFn, id, "Marked done")} onDel={(id: string) => handle(delFn, id, "Deleted")} />
         <Section title="Upcoming" tone="primary" items={upcoming} onDone={(id: string) => handle(doneFn, id, "Marked done")} onDel={(id: string) => handle(delFn, id, "Deleted")} />
         <Section title="Completed" tone="muted" items={done} onDel={(id: string) => handle(delFn, id, "Deleted")} />

@@ -70,7 +70,7 @@ function BusinessPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 p-6">
+    <div className="mx-auto h-full max-w-4xl space-y-8 overflow-y-auto overscroll-contain p-6 pb-24">
       <header className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs uppercase text-muted-foreground">
