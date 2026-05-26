@@ -1,7 +1,29 @@
-import { createFileRoute, Outlet, redirect, Link, useNavigate, useLocation } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  Link,
+  useNavigate,
+  useLocation,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { MessageSquare, Users, BarChart3, Bot, Settings as SettingsIcon, LogOut, Menu, X, Sparkles, Building2, BookOpen, Calendar, Kanban, Bell } from "lucide-react";
+import {
+  MessageSquare,
+  Users,
+  BarChart3,
+  Bot,
+  Settings as SettingsIcon,
+  LogOut,
+  Menu,
+  X,
+  Sparkles,
+  Building2,
+  BookOpen,
+  Calendar,
+  Kanban,
+  Bell,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -48,34 +70,53 @@ function AuthenticatedLayout() {
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
       {/* Sidebar */}
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform lg:relative lg:translate-x-0",
-        open ? "translate-x-0" : "-translate-x-full",
-      )}>
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform lg:relative lg:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
         <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-5">
-          <Link to="/inbox" className="flex items-center gap-2 font-display text-base font-semibold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg gradient-brand text-white"><MessageSquare className="h-4 w-4" /></span>
+          <Link
+            to="/inbox"
+            className="flex items-center gap-2 font-display text-base font-semibold"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg gradient-brand text-white">
+              <MessageSquare className="h-4 w-4" />
+            </span>
             Inboxly
           </Link>
-          <button className="lg:hidden" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
+          <button className="lg:hidden" onClick={() => setOpen(false)}>
+            <X className="h-5 w-5" />
+          </button>
         </div>
         <nav className="flex-1 space-y-1 p-3">
           {NAV.map((n) => {
             const active = loc.pathname.startsWith(n.to);
             return (
-              <Link key={n.to} to={n.to} onClick={() => setOpen(false)}
+              <Link
+                key={n.to}
+                to={n.to}
+                onClick={() => setOpen(false)}
                 className={cn(
                   "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition",
-                  active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground",
-                )}>
-                <n.icon className="h-4 w-4" />{n.label}
+                  active
+                    ? "bg-sidebar-accent text-foreground"
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground",
+                )}
+              >
+                <n.icon className="h-4 w-4" />
+                {n.label}
               </Link>
             );
           })}
         </nav>
         <div className="border-t border-sidebar-border p-3">
           <div className="mb-3 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-3">
-            <div className="flex items-center gap-2 text-xs font-medium"><Sparkles className="h-3 w-3 text-primary" />AI status</div>
+            <div className="flex items-center gap-2 text-xs font-medium">
+              <Sparkles className="h-3 w-3 text-primary" />
+              AI status
+            </div>
             <div className="mt-1 text-xs text-muted-foreground">Lovable AI Gateway connected</div>
           </div>
           <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm">
@@ -83,19 +124,29 @@ function AuthenticatedLayout() {
               {email[0]?.toUpperCase() ?? "U"}
             </div>
             <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{email}</div>
-            <button onClick={logout} className="rounded p-1 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground" title="Sign out">
+            <button
+              onClick={logout}
+              className="rounded p-1 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+              title="Sign out"
+            >
               <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
       </aside>
 
-      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+      {open && (
+        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />
+      )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 lg:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></Button>
-          <Link to="/inbox" className="font-display text-base font-semibold">Inboxly</Link>
+          <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+            <Menu className="h-5 w-5" />
+          </Button>
+          <Link to="/inbox" className="font-display text-base font-semibold">
+            Inboxly
+          </Link>
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
           <Outlet />

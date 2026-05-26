@@ -2,15 +2,32 @@ import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { listReminders, createReminder, completeReminder, deleteReminder } from "@/lib/crm.functions";
+import {
+  listReminders,
+  createReminder,
+  completeReminder,
+  deleteReminder,
+} from "@/lib/crm.functions";
 import { listContacts } from "@/lib/contacts.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 import { Bell, Check, Trash2, Plus } from "lucide-react";
 
@@ -19,10 +36,11 @@ const contactsOpts = queryOptions({ queryKey: ["contacts"], queryFn: () => listC
 
 export const Route = createFileRoute("/_authenticated/reminders")({
   head: () => ({ meta: [{ title: "Reminders — Inboxly" }] }),
-  loader: ({ context }) => Promise.all([
-    context.queryClient.ensureQueryData(remOpts),
-    context.queryClient.ensureQueryData(contactsOpts),
-  ]),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(remOpts),
+      context.queryClient.ensureQueryData(contactsOpts),
+    ]),
   component: RemindersPage,
 });
 
@@ -34,13 +52,22 @@ function RemindersPage() {
   const delFn = useServerFn(deleteReminder);
 
   const now = Date.now();
-  const overdue = data.reminders.filter((r: any) => r.status === "pending" && new Date(r.due_at).getTime() < now);
-  const upcoming = data.reminders.filter((r: any) => r.status === "pending" && new Date(r.due_at).getTime() >= now);
+  const overdue = data.reminders.filter(
+    (r: any) => r.status === "pending" && new Date(r.due_at).getTime() < now,
+  );
+  const upcoming = data.reminders.filter(
+    (r: any) => r.status === "pending" && new Date(r.due_at).getTime() >= now,
+  );
   const done = data.reminders.filter((r: any) => r.status === "done");
 
   const handle = async (fn: any, id: string, msg: string) => {
-    try { await fn({ data: { id } }); qc.invalidateQueries({ queryKey: ["reminders"] }); toast.success(msg); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+    try {
+      await fn({ data: { id } });
+      qc.invalidateQueries({ queryKey: ["reminders"] });
+      toast.success(msg);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    }
   };
 
   return (
@@ -48,15 +75,34 @@ function RemindersPage() {
       <header className="shrink-0 flex items-center justify-between border-b border-border bg-card px-6 py-4">
         <div>
           <h1 className="font-display text-2xl font-semibold">Follow-up Reminders</h1>
-          <p className="text-sm text-muted-foreground">{overdue.length} overdue · {upcoming.length} upcoming</p>
+          <p className="text-sm text-muted-foreground">
+            {overdue.length} overdue · {upcoming.length} upcoming
+          </p>
         </div>
         <NewReminderDialog contacts={c.contacts} />
       </header>
 
       <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-6 pb-24">
-        <Section title="Overdue" tone="destructive" items={overdue} onDone={(id: string) => handle(doneFn, id, "Marked done")} onDel={(id: string) => handle(delFn, id, "Deleted")} />
-        <Section title="Upcoming" tone="primary" items={upcoming} onDone={(id: string) => handle(doneFn, id, "Marked done")} onDel={(id: string) => handle(delFn, id, "Deleted")} />
-        <Section title="Completed" tone="muted" items={done} onDel={(id: string) => handle(delFn, id, "Deleted")} />
+        <Section
+          title="Overdue"
+          tone="destructive"
+          items={overdue}
+          onDone={(id: string) => handle(doneFn, id, "Marked done")}
+          onDel={(id: string) => handle(delFn, id, "Deleted")}
+        />
+        <Section
+          title="Upcoming"
+          tone="primary"
+          items={upcoming}
+          onDone={(id: string) => handle(doneFn, id, "Marked done")}
+          onDel={(id: string) => handle(delFn, id, "Deleted")}
+        />
+        <Section
+          title="Completed"
+          tone="muted"
+          items={done}
+          onDel={(id: string) => handle(delFn, id, "Deleted")}
+        />
       </div>
     </div>
   );
@@ -67,7 +113,9 @@ function Section({ title, tone, items, onDone, onDel }: any) {
   return (
     <div className="rounded-xl border border-border bg-card">
       <div className="flex items-center gap-2 border-b border-border p-4">
-        <Bell className={`h-4 w-4 ${tone === "destructive" ? "text-destructive" : tone === "primary" ? "text-primary" : "text-muted-foreground"}`} />
+        <Bell
+          className={`h-4 w-4 ${tone === "destructive" ? "text-destructive" : tone === "primary" ? "text-primary" : "text-muted-foreground"}`}
+        />
         <h2 className="font-display text-lg font-semibold">{title}</h2>
         <Badge variant="secondary">{items.length}</Badge>
       </div>
@@ -77,12 +125,19 @@ function Section({ title, tone, items, onDone, onDel }: any) {
             <div className="flex-1">
               <div className="font-medium">{r.title}</div>
               <div className="text-xs text-muted-foreground">
-                {r.contacts?.name || r.contacts?.phone || "—"} · Due {new Date(r.due_at).toLocaleString()}
+                {r.contacts?.name || r.contacts?.phone || "—"} · Due{" "}
+                {new Date(r.due_at).toLocaleString()}
               </div>
               {r.note && <div className="mt-1 text-sm text-muted-foreground">{r.note}</div>}
             </div>
-            {onDone && <Button size="sm" variant="outline" onClick={() => onDone(r.id)}><Check className="h-3 w-3" /></Button>}
-            <Button size="sm" variant="ghost" onClick={() => onDel(r.id)}><Trash2 className="h-3 w-3" /></Button>
+            {onDone && (
+              <Button size="sm" variant="outline" onClick={() => onDone(r.id)}>
+                <Check className="h-3 w-3" />
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => onDel(r.id)}>
+              <Trash2 className="h-3 w-3" />
+            </Button>
           </li>
         ))}
       </ul>
@@ -99,30 +154,77 @@ function NewReminderDialog({ contacts }: { contacts: any[] }) {
   const fn = useServerFn(createReminder);
   const qc = useQueryClient();
   const save = async () => {
-    if (!contactId || !title || !due) { toast.error("Contact, title and due date required"); return; }
+    if (!contactId || !title || !due) {
+      toast.error("Contact, title and due date required");
+      return;
+    }
     try {
-      await fn({ data: { contact_id: contactId, title, note: note || null, due_at: new Date(due).toISOString() } });
+      await fn({
+        data: {
+          contact_id: contactId,
+          title,
+          note: note || null,
+          due_at: new Date(due).toISOString(),
+        },
+      });
       qc.invalidateQueries({ queryKey: ["reminders"] });
       toast.success("Reminder created");
-      setOpen(false); setTitle(""); setNote(""); setDue(""); setContactId("");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+      setOpen(false);
+      setTitle("");
+      setNote("");
+      setDue("");
+      setContactId("");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    }
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button className="gradient-brand border-0 text-white"><Plus className="mr-1 h-4 w-4" />New reminder</Button></DialogTrigger>
+      <DialogTrigger asChild>
+        <Button className="gradient-brand border-0 text-white">
+          <Plus className="mr-1 h-4 w-4" />
+          New reminder
+        </Button>
+      </DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>New follow-up reminder</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>New follow-up reminder</DialogTitle>
+        </DialogHeader>
         <div className="space-y-3">
-          <div><Label>Contact</Label>
+          <div>
+            <Label>Contact</Label>
             <Select value={contactId} onValueChange={setContactId}>
-              <SelectTrigger><SelectValue placeholder="Select contact" /></SelectTrigger>
-              <SelectContent>{contacts.map((c) => <SelectItem key={c.id} value={c.id}>{c.name || c.phone}</SelectItem>)}</SelectContent>
+              <SelectTrigger>
+                <SelectValue placeholder="Select contact" />
+              </SelectTrigger>
+              <SelectContent>
+                {contacts.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name || c.phone}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
-          <div><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Call back about pricing" /></div>
-          <div><Label>Due</Label><Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /></div>
-          <div><Label>Note (optional)</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} /></div>
-          <Button onClick={save} className="w-full gradient-brand border-0 text-white">Create</Button>
+          <div>
+            <Label>Title</Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Call back about pricing"
+            />
+          </div>
+          <div>
+            <Label>Due</Label>
+            <Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+          </div>
+          <div>
+            <Label>Note (optional)</Label>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
+          </div>
+          <Button onClick={save} className="w-full gradient-brand border-0 text-white">
+            Create
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
