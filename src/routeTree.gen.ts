@@ -24,6 +24,7 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
 
 const LoginRoute = LoginRouteImport.update({
@@ -101,6 +102,12 @@ const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   path: '/api/public/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksRunFollowupsRoute =
+  ApiPublicHooksRunFollowupsRouteImport.update({
+    id: '/api/public/hooks/run-followups',
+    path: '/api/public/hooks/run-followups',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDrainAiJobsRoute =
   ApiPublicHooksDrainAiJobsRouteImport.update({
     id: '/api/public/hooks/drain-ai-jobs',
@@ -122,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/reminders': typeof AuthenticatedRemindersRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
 }
@@ -139,6 +147,7 @@ export interface FileRoutesByTo {
   '/reminders': typeof AuthenticatedRemindersRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
 }
@@ -158,6 +167,7 @@ export interface FileRoutesById {
   '/_authenticated/reminders': typeof AuthenticatedRemindersRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
 }
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/settings'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/run-followups'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
   fileRoutesByTo: FileRoutesByTo
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/settings'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/run-followups'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
   id:
@@ -212,6 +224,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reminders'
     | '/_authenticated/settings'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/run-followups'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
   fileRoutesById: FileRoutesById
@@ -221,6 +234,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
   ApiPublicHooksDrainAiJobsRoute: typeof ApiPublicHooksDrainAiJobsRoute
+  ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
 }
@@ -332,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/run-followups': {
+      id: '/api/public/hooks/run-followups'
+      path: '/api/public/hooks/run-followups'
+      fullPath: '/api/public/hooks/run-followups'
+      preLoaderRoute: typeof ApiPublicHooksRunFollowupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/drain-ai-jobs': {
       id: '/api/public/hooks/drain-ai-jobs'
       path: '/api/public/hooks/drain-ai-jobs'
@@ -377,6 +398,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
   ApiPublicHooksDrainAiJobsRoute: ApiPublicHooksDrainAiJobsRoute,
+  ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
 }

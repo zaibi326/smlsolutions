@@ -149,6 +149,8 @@ export type Qualification = {
   is_hot_lead: boolean;
   qualification: "new" | "warm" | "hot" | "qualified" | "not_interested";
   lead_score: number; // 0-100
+  urgency: "low" | "medium" | "high";
+  service_interest?: string;
   needs_human: boolean;
   language: string;
   extracted: {
@@ -182,6 +184,8 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
           is_hot_lead: { type: "boolean", description: "True if user asked for demo, pricing with clear intent, timeline, or to speak to sales." },
           qualification: { type: "string", enum: ["new", "warm", "hot", "qualified", "not_interested"] },
           lead_score: { type: "number" },
+          urgency: { type: "string", enum: ["low", "medium", "high"], description: "How urgent the buying intent / timeline is." },
+          service_interest: { type: "string", description: "Short label of the primary product/service the user is interested in (e.g. 'ERP', 'POS', 'Tax filing'). Empty if unclear." },
           needs_human: { type: "boolean" },
           language: { type: "string" },
           extracted: {
@@ -196,7 +200,7 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
           },
           summary: { type: "string" },
         },
-        required: ["intent", "is_hot_lead", "qualification", "lead_score", "needs_human", "language", "extracted", "summary"],
+        required: ["intent", "is_hot_lead", "qualification", "lead_score", "urgency", "needs_human", "language", "extracted", "summary"],
       },
     },
   };

@@ -150,6 +150,10 @@ export async function enqueueInbound(args: EnqueueArgs) {
     unread_count: (convo.unread_count ?? 0) + 1,
     ai_debounce_until: new Date(Date.now() + DEBOUNCE_MS).toISOString(),
   }).eq("id", convo.id);
+  // Pause follow-up automation as soon as the lead replies
+  await supabaseAdmin.from("contacts")
+    .update({ followup_stage: "none", next_followup_at: null })
+    .eq("id", contact.id);
   await log(ownerId, "info", provider, `📥 Inbound from ${phone}`, { preview: content.slice(0, 120), queued: true });
 
   if (convo.mode !== "ai") {
@@ -376,6 +380,12 @@ async function drainConversation(ctx: {
       last_message_at: new Date().toISOString(),
       last_message_preview: replyText.slice(0, 120),
     }).eq("id", convoId);
+    // Schedule first follow-up (1h) after AI reply — paused as soon as user replies
+    await supabaseAdmin.from("contacts").update({
+      followup_stage: "1h",
+      next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      last_followup_at: null,
+    }).eq("id", contactId);
 
     // 7. Send via provider
     if (provider === "twilio") {
@@ -414,9 +424,11 @@ async function drainConversation(ctx: {
       };
       if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
       if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
+      if (q.service_interest && q.service_interest.trim()) updates.service_interest = q.service_interest.slice(0, 80);
       const tags = new Set((contact.tags as string[] | null) ?? []);
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
+      if (q.urgency === "high") tags.add("urgent");
       if (q.extracted.industry) tags.add(q.extracted.industry.toLowerCase().slice(0, 30));
       updates.tags = Array.from(tags);
       // Auto-advance pipeline stage based on AI qualification
