@@ -424,9 +424,11 @@ async function drainConversation(ctx: {
       };
       if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
       if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
+      if (q.service_interest && q.service_interest.trim()) updates.service_interest = q.service_interest.slice(0, 80);
       const tags = new Set((contact.tags as string[] | null) ?? []);
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
+      if (q.urgency === "high") tags.add("urgent");
       if (q.extracted.industry) tags.add(q.extracted.industry.toLowerCase().slice(0, 30));
       updates.tags = Array.from(tags);
       // Auto-advance pipeline stage based on AI qualification
