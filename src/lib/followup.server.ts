@@ -75,7 +75,8 @@ export async function runDueFollowups(limit = 20) {
       ]);
       if (!settings) continue;
 
-      const stageLabel = STAGE_HUMAN[c.followup_stage] ?? "a while";
+      const stage = c.followup_stage ?? "1h";
+      const stageLabel = STAGE_HUMAN[stage] ?? "a while";
       const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}. Language: ${biz?.ai_language ?? "match the previous conversation language"}. Keep it 1-3 lines max, no greetings repetition, gently re-engage with one soft question or CTA. Do NOT mention this is a follow-up reminder. Never reveal you are an AI.`;
       const convoMsgs: ChatMsg[] = (hist ?? []).map((m) => ({
         role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
