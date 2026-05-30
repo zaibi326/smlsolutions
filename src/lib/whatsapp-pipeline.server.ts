@@ -380,6 +380,12 @@ async function drainConversation(ctx: {
       last_message_at: new Date().toISOString(),
       last_message_preview: replyText.slice(0, 120),
     }).eq("id", convoId);
+    // Schedule first follow-up (1h) after AI reply — paused as soon as user replies
+    await supabaseAdmin.from("contacts").update({
+      followup_stage: "1h",
+      next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      last_followup_at: null,
+    }).eq("id", contactId);
 
     // 7. Send via provider
     if (provider === "twilio") {
