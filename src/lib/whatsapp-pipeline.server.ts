@@ -150,6 +150,10 @@ export async function enqueueInbound(args: EnqueueArgs) {
     unread_count: (convo.unread_count ?? 0) + 1,
     ai_debounce_until: new Date(Date.now() + DEBOUNCE_MS).toISOString(),
   }).eq("id", convo.id);
+  // Pause follow-up automation as soon as the lead replies
+  await supabaseAdmin.from("contacts")
+    .update({ followup_stage: "none", next_followup_at: null })
+    .eq("id", contact.id);
   await log(ownerId, "info", provider, `📥 Inbound from ${phone}`, { preview: content.slice(0, 120), queued: true });
 
   if (convo.mode !== "ai") {
