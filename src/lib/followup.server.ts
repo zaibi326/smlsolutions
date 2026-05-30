@@ -113,16 +113,16 @@ export async function runDueFollowups(limit = 20) {
 
       await supabaseAdmin.from("lead_activities").insert({
         owner_id: c.owner_id, contact_id: c.id, activity_type: "followup_sent",
-        description: `Auto follow-up (${c.followup_stage}) sent`, metadata: { stage: c.followup_stage, preview: reply.slice(0, 200) },
+        description: `Auto follow-up (${stage}) sent`, metadata: { stage, preview: reply.slice(0, 200) },
       });
       await supabaseAdmin.from("provider_logs").insert({
         owner_id: c.owner_id, level: "info", source: "followup",
-        message: `🔁 Auto follow-up sent (${c.followup_stage}) → ${c.phone}`,
+        message: `🔁 Auto follow-up sent (${stage}) → ${c.phone}`,
         metadata: { contact_id: c.id, preview: reply.slice(0, 160) },
       });
 
       // Advance stage
-      const flow = STAGE_FLOW[c.followup_stage];
+      const flow = STAGE_FLOW[stage];
       const nextStage = flow?.next ?? "stopped";
       const nextAt = flow?.delayMs ? new Date(Date.now() + flow.delayMs).toISOString() : null;
       await supabaseAdmin.from("contacts").update({
@@ -131,7 +131,7 @@ export async function runDueFollowups(limit = 20) {
         last_followup_at: new Date().toISOString(),
       }).eq("id", c.id);
 
-      results.push({ contact_id: c.id, stage: c.followup_stage, ok: true });
+      results.push({ contact_id: c.id, stage, ok: true });
     } catch (e) {
       results.push({ contact_id: c.id, ok: false, error: (e as Error).message });
     }
