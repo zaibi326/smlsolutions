@@ -277,14 +277,20 @@ export type Database = {
       }
       contacts: {
         Row: {
+          assigned_agent: string | null
           avatar_url: string | null
+          campaign_name: string | null
           created_at: string
           deal_value: number | null
           email: string | null
+          followup_stage: string | null
           id: string
           last_contacted_at: string | null
+          last_followup_at: string | null
           last_seen_at: string | null
           lead_score: number | null
+          lead_source: string | null
+          lead_source_at: string | null
           lead_stage: string
           name: string | null
           next_followup_at: string | null
@@ -292,18 +298,25 @@ export type Database = {
           owner_id: string
           phone: string
           qualification: string | null
+          service_interest: string | null
           tags: string[] | null
           updated_at: string
         }
         Insert: {
+          assigned_agent?: string | null
           avatar_url?: string | null
+          campaign_name?: string | null
           created_at?: string
           deal_value?: number | null
           email?: string | null
+          followup_stage?: string | null
           id?: string
           last_contacted_at?: string | null
+          last_followup_at?: string | null
           last_seen_at?: string | null
           lead_score?: number | null
+          lead_source?: string | null
+          lead_source_at?: string | null
           lead_stage?: string
           name?: string | null
           next_followup_at?: string | null
@@ -311,18 +324,25 @@ export type Database = {
           owner_id: string
           phone: string
           qualification?: string | null
+          service_interest?: string | null
           tags?: string[] | null
           updated_at?: string
         }
         Update: {
+          assigned_agent?: string | null
           avatar_url?: string | null
+          campaign_name?: string | null
           created_at?: string
           deal_value?: number | null
           email?: string | null
+          followup_stage?: string | null
           id?: string
           last_contacted_at?: string | null
+          last_followup_at?: string | null
           last_seen_at?: string | null
           lead_score?: number | null
+          lead_source?: string | null
+          lead_source_at?: string | null
           lead_stage?: string
           name?: string | null
           next_followup_at?: string | null
@@ -330,6 +350,7 @@ export type Database = {
           owner_id?: string
           phone?: string
           qualification?: string | null
+          service_interest?: string | null
           tags?: string[] | null
           updated_at?: string
         }
