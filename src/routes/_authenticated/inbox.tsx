@@ -90,10 +90,28 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
                   <p className="truncate text-xs text-muted-foreground">{c.last_message_preview ?? "No messages yet"}</p>
                   {c.unread_count > 0 && <span className="shrink-0 rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">{c.unread_count}</span>}
                 </div>
-                <div className="mt-1 flex items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Badge variant={c.mode === "ai" ? "default" : "secondary"} className={cn("h-4 text-[10px]", c.mode === "ai" && "gradient-brand border-0 text-white")}>
                     {c.mode === "ai" ? <><Bot className="mr-1 h-2.5 w-2.5" />AI</> : <><User className="mr-1 h-2.5 w-2.5" />Human</>}
                   </Badge>
+                  {c.qualification && c.qualification !== "new" && (
+                    <Badge variant="outline" className={cn(
+                      "h-4 border-0 text-[10px] capitalize text-white",
+                      c.qualification === "hot" && "bg-red-500",
+                      c.qualification === "qualified" && "bg-amber-500",
+                      c.qualification === "warm" && "bg-orange-400",
+                      c.qualification === "not_interested" && "bg-zinc-400",
+                    )}>{c.qualification}</Badge>
+                  )}
+                  {typeof c.lead_score === "number" && c.lead_score > 0 && (
+                    <Badge variant="outline" className="h-4 text-[10px]">★ {c.lead_score}</Badge>
+                  )}
+                  {c.followup_stage && c.followup_stage !== "none" && c.followup_stage !== "stopped" && (
+                    <Badge variant="outline" className="h-4 border-amber-400 text-[10px] text-amber-600">⏱ {c.followup_stage}</Badge>
+                  )}
+                  {c.lead_source && (
+                    <Badge variant="secondary" className="h-4 text-[10px] capitalize">{c.lead_source}</Badge>
+                  )}
                 </div>
               </div>
             </button>
