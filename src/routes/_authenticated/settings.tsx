@@ -17,8 +17,11 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
+  Calendar as CalendarIcon, Mail, Instagram,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
+
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
 const logsOpts = queryOptions({ queryKey: ["provider-logs"], queryFn: () => getLogs(), refetchInterval: 5000 });
