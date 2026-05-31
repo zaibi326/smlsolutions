@@ -27,6 +27,7 @@ import {
   Kanban,
   Bell,
   Users2,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -53,6 +54,7 @@ const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
   { to: "/prompts", icon: Bot, label: "Agent Prompts", roles: ["admin", "manager"] },
+  { to: "/workflows", icon: Zap, label: "Workflows", roles: ["admin", "manager"] },
   { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
   { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
 ];
