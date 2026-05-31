@@ -151,3 +151,37 @@ export const analyzeImageMessage = createServerFn({ method: "POST" })
     await generateAIReplyInternal(supabase, userId, data.conversation_id);
     return { description };
   });
+
+// On-demand: analyze current conversation, write summary/urgency/intent to conversation row
+export const summarizeConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ conversation_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: msgs } = await supabase
+      .from("messages")
+      .select("sender, direction, content, type")
+      .eq("conversation_id", data.conversation_id)
+      .order("created_at", { ascending: true })
+      .limit(60);
+    if (!msgs || msgs.length === 0) throw new Error("No messages to analyze");
+    const history: ChatMsg[] = msgs.map((m: any) => ({
+      role: m.sender === "contact" ? "user" : "assistant",
+      content: m.type === "text" ? (m.content ?? "") : `[${m.type}] ${m.content ?? ""}`,
+    }));
+    const { qualifyLead } = await import("./ai.server");
+    const q = await qualifyLead(history);
+    if (!q) throw new Error("AI unavailable — try again in a moment");
+    const priority =
+      (q.lead_score ?? 0) +
+      (q.urgency === "high" ? 30 : q.urgency === "medium" ? 15 : 0) +
+      (q.is_hot_lead ? 25 : 0);
+    await supabase.from("conversations").update({
+      ai_summary: q.summary?.slice(0, 600) ?? null,
+      urgency: q.urgency ?? null,
+      buying_intent: q.intent ?? null,
+      ai_priority: priority,
+      ai_analyzed_at: new Date().toISOString(),
+    } as any).eq("id", data.conversation_id).eq("owner_id", userId);
+    return { ok: true, summary: q.summary, urgency: q.urgency, intent: q.intent, priority };
+  });
