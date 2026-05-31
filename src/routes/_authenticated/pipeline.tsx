@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { listPipeline, updateContactStage, updateContactCrm, STAGES } from "@/lib/crm.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,15 @@ function PipelinePage() {
   const [overStage, setOverStage] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [hotOnly, setHotOnly] = useState(false);
+
+  useEffect(() => {
+    const ch = supabase
+      .channel("pipeline-rt")
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" },
+        () => qc.invalidateQueries({ queryKey: ["pipeline"] }))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
 
   const filtered = useMemo(() => data.contacts.filter((c: any) => {
     if (hotOnly && (c.lead_score ?? 0) < 70) return false;

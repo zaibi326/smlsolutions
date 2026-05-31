@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   listReminders,
   createReminder,
@@ -50,6 +51,15 @@ function RemindersPage() {
   const qc = useQueryClient();
   const doneFn = useServerFn(completeReminder);
   const delFn = useServerFn(deleteReminder);
+
+  useEffect(() => {
+    const ch = supabase
+      .channel("reminders-rt")
+      .on("postgres_changes", { event: "*", schema: "public", table: "lead_reminders" },
+        () => qc.invalidateQueries({ queryKey: ["reminders"] }))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
 
   const now = Date.now();
   const overdue = data.reminders.filter(
