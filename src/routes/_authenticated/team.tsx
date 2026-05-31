@@ -250,6 +250,33 @@ function TeamPage() {
           </div>
         </Card>
       )}
+
+      {/* Activity audit log */}
+      <Card className="mt-6 p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <Activity className="h-4 w-4 text-primary" />
+          <h2 className="font-display text-base font-semibold">Recent activity</h2>
+        </div>
+        {actData.activities.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">No activity yet.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {actData.activities.map((a: any) => (
+              <li key={a.id} className="flex items-start justify-between gap-3 rounded-md border border-border bg-muted/30 p-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-[10px]">{a.activity_type}</Badge>
+                  </div>
+                  <div className="mt-1 truncate text-muted-foreground">{a.description || "—"}</div>
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {new Date(a.created_at).toLocaleString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }
