@@ -42,7 +42,9 @@ function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/inbox" });
+        // Full reload so session is hydrated before any route loader/serverFn runs
+        window.location.assign("/inbox");
+        return;
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Authentication failed");
@@ -56,7 +58,7 @@ function Login() {
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/inbox" });
     if (result.error) { toast.error(result.error.message); setLoading(false); return; }
     if (result.redirected) return;
-    navigate({ to: "/inbox" });
+    window.location.assign("/inbox");
   };
 
   return (
