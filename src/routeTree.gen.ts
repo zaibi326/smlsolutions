@@ -28,6 +28,7 @@ import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
+import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
 import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
 import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
@@ -130,6 +131,12 @@ const ApiPublicHooksRunFollowupsRoute =
     path: '/api/public/hooks/run-followups',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRunAppointmentRemindersRoute =
+  ApiPublicHooksRunAppointmentRemindersRouteImport.update({
+    id: '/api/public/hooks/run-appointment-reminders',
+    path: '/api/public/hooks/run-appointment-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDrainAiJobsRoute =
   ApiPublicHooksDrainAiJobsRouteImport.update({
     id: '/api/public/hooks/drain-ai-jobs',
@@ -171,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -195,6 +203,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -221,6 +230,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/team'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
     | '/api/public/webhooks/meta'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/team'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
     | '/api/public/webhooks/meta'
@@ -296,6 +308,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/team'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
     | '/api/public/webhooks/meta'
@@ -311,6 +324,7 @@ export interface RootRouteChildren {
   AcceptInviteRoute: typeof AcceptInviteRoute
   LoginRoute: typeof LoginRoute
   ApiPublicHooksDrainAiJobsRoute: typeof ApiPublicHooksDrainAiJobsRoute
+  ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
@@ -455,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRunFollowupsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/run-appointment-reminders': {
+      id: '/api/public/hooks/run-appointment-reminders'
+      path: '/api/public/hooks/run-appointment-reminders'
+      fullPath: '/api/public/hooks/run-appointment-reminders'
+      preLoaderRoute: typeof ApiPublicHooksRunAppointmentRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/drain-ai-jobs': {
       id: '/api/public/hooks/drain-ai-jobs'
       path: '/api/public/hooks/drain-ai-jobs'
@@ -524,6 +545,8 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteRoute: AcceptInviteRoute,
   LoginRoute: LoginRoute,
   ApiPublicHooksDrainAiJobsRoute: ApiPublicHooksDrainAiJobsRoute,
+  ApiPublicHooksRunAppointmentRemindersRoute:
+    ApiPublicHooksRunAppointmentRemindersRoute,
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
