@@ -211,10 +211,16 @@ function SettingsPage() {
         <Tabs defaultValue="providers">
           <TabsList>
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
+            <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
             <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
             <TabsTrigger value="logs"><Webhook className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="integrations" className="space-y-4">
+            <IntegrationsPanel />
+          </TabsContent>
+
 
           {/* Providers */}
           <TabsContent value="providers" className="space-y-4">
