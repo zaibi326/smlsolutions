@@ -7,7 +7,10 @@ import {
   useLocation,
 } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyRole, type AppRole } from "@/lib/me.functions";
 import {
   MessageSquare,
   Users,
