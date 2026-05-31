@@ -559,12 +559,12 @@ function StatusMonitor({ s }: { s: any }) {
 // ============================================================
 
 type ProviderSpec = {
-  id: "google_calendar" | "outlook_calendar" | "meta_messenger";
+  id: "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   brandClass: string;
-  fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string }[];
+  fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string; type?: string }[];
   webhookPath?: string;
   helpUrl?: string;
 };
@@ -614,6 +614,24 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/meta/webhook",
     helpUrl: "https://developers.facebook.com/apps",
+  },
+  {
+    id: "email_smtp",
+    title: "Email Notifications (SMTP)",
+    description: "Send appointment confirmations, reminders, follow-ups and welcome emails from your own mailbox.",
+    icon: Mail,
+    brandClass: "from-amber-500/15 to-orange-500/10 text-amber-600",
+    fields: [
+      { key: "sender_name", label: "Sender Name", placeholder: "Inboxly Notifications" },
+      { key: "sender_email", label: "Sender Email", placeholder: "notify@yourdomain.com" },
+      { key: "smtp_host", label: "SMTP Host", placeholder: "smtp.gmail.com" },
+      { key: "smtp_port", label: "SMTP Port", placeholder: "587", type: "number", hint: "587 for TLS, 465 for SSL" },
+      { key: "smtp_username", label: "SMTP Username", placeholder: "your@email.com" },
+      { key: "smtp_password", label: "SMTP Password", placeholder: "App password or SMTP secret", secret: true },
+      { key: "encryption", label: "Encryption", placeholder: "tls", hint: "tls or ssl" },
+      { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where to send the test email when you press Test" },
+    ],
+    helpUrl: "https://support.google.com/mail/answer/185833",
   },
 ];
 
@@ -759,7 +777,7 @@ function IntegrationCard({
                 hint={f.hint ?? (f.secret ? (isSet ? "Saved — leave blank to keep" : "Required") : undefined)}
               >
                 <Input
-                  type={f.secret ? "password" : "text"}
+                  type={f.secret ? "password" : (f.type ?? "text")}
                   value={values[f.key]}
                   onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
                   placeholder={f.secret && isSet ? (cfg[f.key] as string) ?? "••••" : f.placeholder}

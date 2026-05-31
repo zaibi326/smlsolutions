@@ -97,6 +97,16 @@ export const saveAppointment = createServerFn({ method: "POST" })
         if (synced) saved = synced;
       }
     }
+    // Send confirmation email if customer has email + workspace has SMTP integration
+    if (saved && saved.customer_email && !id) {
+      try {
+        const { sendOwnerEmail } = await import("@/lib/email-sender.server");
+        const when = saved.scheduled_at ? new Date(saved.scheduled_at).toLocaleString() : "TBD";
+        await sendOwnerEmail(context.userId, saved.customer_email, `Appointment confirmed: ${saved.title || "meeting"}`, {
+          text: `Hi ${saved.customer_name || "there"},\n\nYour ${saved.title || "appointment"} is confirmed for ${when}.\n\n${saved.external_url ? `Join link: ${saved.external_url}\n\n` : ""}See you then!`,
+        });
+      } catch (e) { console.error("[appt] confirmation email failed:", e); }
+    }
     return { appointment: saved };
   });
 

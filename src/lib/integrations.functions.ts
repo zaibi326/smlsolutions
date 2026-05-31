@@ -5,13 +5,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type ProviderId = "google_calendar" | "outlook_calendar" | "meta_messenger";
+export type ProviderId = "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
 
 const SECRET_FIELDS: Record<ProviderId, string[]> = {
   google_calendar: ["client_secret", "refresh_token", "access_token"],
   outlook_calendar: ["client_secret", "refresh_token", "access_token"],
   meta_messenger: ["page_access_token"],
+  email_smtp: ["smtp_password"],
 };
+
+const PROVIDER_ENUM = ["google_calendar", "outlook_calendar", "meta_messenger", "email_smtp"] as const;
 
 const mask = (v: any) => {
   if (typeof v !== "string" || !v) return v;
@@ -43,7 +46,7 @@ export const listIntegrations = createServerFn({ method: "GET" })
 
 // --------- Save / upsert one integration ---------
 const saveSchema = z.object({
-  provider: z.enum(["google_calendar", "outlook_calendar", "meta_messenger"]),
+  provider: z.enum(PROVIDER_ENUM),
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
 });
 
@@ -84,7 +87,7 @@ export const saveIntegration = createServerFn({ method: "POST" })
 export const testIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
-    provider: z.enum(["google_calendar", "outlook_calendar", "meta_messenger"]),
+    provider: z.enum(PROVIDER_ENUM),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -115,6 +118,24 @@ export const testIntegration = createServerFn({ method: "POST" })
         const r = await fetch(`https://graph.facebook.com/v20.0/${cfg.page_id}?fields=name,id&access_token=${encodeURIComponent(String(cfg.page_access_token))}`);
         const body = await r.text();
         if (!r.ok) throw new Error(`Meta Graph ${r.status}: ${body.slice(0, 120)}`);
+      } else if (data.provider === "email_smtp") {
+        if (!cfg.smtp_host) throw new Error("Add SMTP host");
+        if (!cfg.smtp_port) throw new Error("Add SMTP port");
+        if (!cfg.smtp_username) throw new Error("Add SMTP username");
+        if (!cfg.smtp_password) throw new Error("Add SMTP password");
+        if (!cfg.sender_email) throw new Error("Add sender email");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(cfg.sender_email))) throw new Error("Sender email is invalid");
+        const port = Number(cfg.smtp_port);
+        if (!port || port < 1 || port > 65535) throw new Error("SMTP port must be 1-65535");
+        // Try sending a probe email if a test address is provided
+        const testTo = cfg.test_email ? String(cfg.test_email) : String(cfg.sender_email);
+        const { sendEmailWithIntegration } = await import("@/lib/email-sender.server");
+        await sendEmailWithIntegration({
+          cfg,
+          to: testTo,
+          subject: "Inboxly SMTP test ✓",
+          text: "Your SMTP integration is configured correctly. You can now receive automated notifications from Inboxly.",
+        });
       }
 
       return await markStatus(supabase, userId, data.provider, "connected", null);
@@ -137,7 +158,7 @@ async function markStatus(supabase: any, userId: string, provider: string, statu
 export const disconnectIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
-    provider: z.enum(["google_calendar", "outlook_calendar", "meta_messenger"]),
+    provider: z.enum(PROVIDER_ENUM),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await context.supabase.from("integrations")
