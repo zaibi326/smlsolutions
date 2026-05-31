@@ -175,6 +175,8 @@ function AppointmentsPage() {
                     <div className="font-medium text-sm truncate">{a.customer_name || a.customer_phone || a.customer_email || "Unknown"}</div>
                     <Badge variant="outline" className={STATUS_COLOR[a.status] || ""}>{a.status}</Badge>
                     <span className="text-xs text-muted-foreground">{a.source}</span>
+                    {a.outcome && <Badge variant="secondary" className="text-[10px] capitalize">{a.outcome.replace(/_/g, " ")}</Badge>}
+                    {a.followup_sent_at && <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600">↻ follow-up sent</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {a.scheduled_at ? new Date(a.scheduled_at).toLocaleString() : "No time set"} · {a.duration_minutes} min
