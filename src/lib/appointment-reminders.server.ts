@@ -40,7 +40,7 @@ export async function runAppointmentReminders() {
 
   // --- 24h reminders: scheduled within next 23-25 hours, not yet sent
   const { data: due24 } = await supabaseAdmin.from("appointments")
-    .select("id, owner_id, customer_phone, customer_name, scheduled_at, title")
+    .select("id, owner_id, customer_phone, customer_email, customer_name, scheduled_at, title")
     .in("status", ["requested", "confirmed"])
     .is("reminder_sent_24h_at", null)
     .gte("scheduled_at", new Date(now + 23 * 60 * 60 * 1000).toISOString())
@@ -49,7 +49,7 @@ export async function runAppointmentReminders() {
 
   // --- 1h reminders: scheduled within next 50-70 minutes, not yet sent
   const { data: due1 } = await supabaseAdmin.from("appointments")
-    .select("id, owner_id, customer_phone, customer_name, scheduled_at, title")
+    .select("id, owner_id, customer_phone, customer_email, customer_name, scheduled_at, title")
     .in("status", ["requested", "confirmed"])
     .is("reminder_sent_1h_at", null)
     .gte("scheduled_at", new Date(now + 50 * 60 * 1000).toISOString())
@@ -58,7 +58,7 @@ export async function runAppointmentReminders() {
 
   // --- Post-meeting follow-ups: completed >=2h ago, follow-up reminder not yet created
   const { data: dueFollowup } = await supabaseAdmin.from("appointments")
-    .select("id, owner_id, customer_name, customer_phone, contact_id, scheduled_at")
+    .select("id, owner_id, customer_name, customer_phone, customer_email, contact_id, scheduled_at")
     .eq("status", "completed")
     .is("followup_sent_at", null)
     .lte("scheduled_at", past2h)
@@ -72,6 +72,12 @@ export async function runAppointmentReminders() {
       const body = `Hi ${a.customer_name || "there"} 👋 Just a reminder about our ${a.title || "meeting"} tomorrow at ${when}. Looking forward to it!`;
       await sendWa(a.owner_id, a.customer_phone, body);
     }
+    if (a.customer_email && a.scheduled_at) {
+      const when = new Date(a.scheduled_at).toLocaleString();
+      await sendOwnerEmail(a.owner_id, a.customer_email, `Reminder: ${a.title || "meeting"} tomorrow`, {
+        text: `Hi ${a.customer_name || "there"},\n\nJust a friendly reminder about our ${a.title || "meeting"} tomorrow at ${when}.\n\nLooking forward to it!`,
+      });
+    }
     await supabaseAdmin.from("appointments")
       .update({ reminder_sent_24h_at: nowIso }).eq("id", a.id);
     sent24++;
@@ -82,6 +88,12 @@ export async function runAppointmentReminders() {
       const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}. See you soon!`;
       await sendWa(a.owner_id, a.customer_phone, body);
+    }
+    if (a.customer_email && a.scheduled_at) {
+      const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      await sendOwnerEmail(a.owner_id, a.customer_email, `Starting soon: ${a.title || "meeting"} at ${when}`, {
+        text: `Hi ${a.customer_name || "there"},\n\nQuick reminder — our ${a.title || "meeting"} starts at ${when}.\n\nSee you soon!`,
+      });
     }
     await supabaseAdmin.from("appointments")
       .update({ reminder_sent_1h_at: nowIso }).eq("id", a.id);
