@@ -22,7 +22,7 @@ export const bulkUpdateContacts = createServerFn({ method: "POST" })
     if (data.patch.assigned_agent !== undefined) update.assigned_agent = data.patch.assigned_agent;
 
     if (Object.keys(update).length) {
-      const { error } = await context.supabase.from("contacts").update(update)
+      const { error } = await context.supabase.from("contacts").update(update as any)
         .in("id", data.ids).eq("owner_id", context.userId);
       if (error) throw new Error(error.message);
     }

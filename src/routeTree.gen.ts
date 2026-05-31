@@ -26,6 +26,8 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
+import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
@@ -119,6 +121,16 @@ const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   path: '/api/public/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1LeadsRoute = ApiPublicV1LeadsRouteImport.update({
+  id: '/api/public/v1/leads',
+  path: '/api/public/v1/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1EventsRoute = ApiPublicV1EventsRouteImport.update({
+  id: '/api/public/v1/events',
+  path: '/api/public/v1/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSyncIntegrationsRoute =
   ApiPublicHooksSyncIntegrationsRouteImport.update({
     id: '/api/public/hooks/sync-integrations',
@@ -181,6 +193,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -206,6 +220,8 @@ export interface FileRoutesByTo {
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -233,6 +249,8 @@ export interface FileRoutesById {
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -260,6 +278,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/v1/events'
+    | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -285,6 +305,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/v1/events'
+    | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -311,6 +333,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/v1/events'
+    | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -327,6 +351,8 @@ export interface RootRouteChildren {
   ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
+  ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
+  ApiPublicV1LeadsRoute: typeof ApiPublicV1LeadsRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
   ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -455,6 +481,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/leads': {
+      id: '/api/public/v1/leads'
+      path: '/api/public/v1/leads'
+      fullPath: '/api/public/v1/leads'
+      preLoaderRoute: typeof ApiPublicV1LeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/events': {
+      id: '/api/public/v1/events'
+      path: '/api/public/v1/events'
+      fullPath: '/api/public/v1/events'
+      preLoaderRoute: typeof ApiPublicV1EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-integrations': {
       id: '/api/public/hooks/sync-integrations'
       path: '/api/public/hooks/sync-integrations'
@@ -549,6 +589,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksRunAppointmentRemindersRoute,
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
+  ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
+  ApiPublicV1LeadsRoute: ApiPublicV1LeadsRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
   ApiPublicIntegrationsGoogleCallbackRoute:
