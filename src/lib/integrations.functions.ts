@@ -55,8 +55,10 @@ export const saveIntegration = createServerFn({ method: "POST" })
     // Merge with existing config so blank secret inputs don't wipe stored secrets
     const { data: existing } = await supabase.from("integrations")
       .select("config").eq("owner_id", userId).eq("provider", data.provider).maybeSingle();
-    const merged: Record<string, any> = { ...(existing?.config ?? {}) };
+    const existingCfg = (existing?.config ?? {}) as Record<string, any>;
+    const merged: Record<string, any> = { ...existingCfg };
     const secretKeys = SECRET_FIELDS[data.provider];
+
     for (const [k, v] of Object.entries(data.config)) {
       if (secretKeys.includes(k)) {
         if (v && v !== "") merged[k] = v; // skip empty so we keep existing
@@ -90,12 +92,12 @@ export const testIntegration = createServerFn({ method: "POST" })
       .eq("owner_id", userId).eq("provider", data.provider).maybeSingle();
     if (!row) return await markStatus(supabase, userId, data.provider, "invalid", "No credentials saved");
 
-    const cfg = row.config ?? {};
+    const cfg = (row.config ?? {}) as Record<string, any>;
     try {
       if (data.provider === "google_calendar") {
         if (!cfg.client_id || !cfg.client_secret) throw new Error("Add Client ID and Client Secret");
         if (!cfg.refresh_token) throw new Error("Not connected — complete OAuth flow to get a refresh token");
-        const tok = await refreshGoogleToken(cfg.client_id, cfg.client_secret, cfg.refresh_token);
+        const tok = await refreshGoogleToken(String(cfg.client_id), String(cfg.client_secret), String(cfg.refresh_token));
         const r = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1", {
           headers: { Authorization: `Bearer ${tok}` },
         });
@@ -103,17 +105,18 @@ export const testIntegration = createServerFn({ method: "POST" })
       } else if (data.provider === "outlook_calendar") {
         if (!cfg.client_id || !cfg.client_secret) throw new Error("Add Client ID and Client Secret");
         if (!cfg.refresh_token) throw new Error("Not connected — complete OAuth flow to get a refresh token");
-        const tok = await refreshOutlookToken(cfg.client_id, cfg.client_secret, cfg.refresh_token, cfg.tenant_id || "common");
+        const tok = await refreshOutlookToken(String(cfg.client_id), String(cfg.client_secret), String(cfg.refresh_token), String(cfg.tenant_id || "common"));
         const r = await fetch("https://graph.microsoft.com/v1.0/me/calendars?$top=1", {
           headers: { Authorization: `Bearer ${tok}` },
         });
         if (!r.ok) throw new Error(`Graph API ${r.status}`);
       } else if (data.provider === "meta_messenger") {
         if (!cfg.page_access_token || !cfg.page_id) throw new Error("Add Page ID and Page Access Token");
-        const r = await fetch(`https://graph.facebook.com/v20.0/${cfg.page_id}?fields=name,id&access_token=${encodeURIComponent(cfg.page_access_token)}`);
+        const r = await fetch(`https://graph.facebook.com/v20.0/${cfg.page_id}?fields=name,id&access_token=${encodeURIComponent(String(cfg.page_access_token))}`);
         const body = await r.text();
         if (!r.ok) throw new Error(`Meta Graph ${r.status}: ${body.slice(0, 120)}`);
       }
+
       return await markStatus(supabase, userId, data.provider, "connected", null);
     } catch (e: any) {
       return await markStatus(supabase, userId, data.provider, "invalid", e.message);
