@@ -493,6 +493,27 @@ export type Database = {
         }
         Relationships: []
       }
+      integration_oauth_states: {
+        Row: {
+          created_at: string
+          owner_id: string
+          provider: string
+          state: string
+        }
+        Insert: {
+          created_at?: string
+          owner_id: string
+          provider: string
+          state: string
+        }
+        Update: {
+          created_at?: string
+          owner_id?: string
+          provider?: string
+          state?: string
+        }
+        Relationships: []
+      }
       integrations: {
         Row: {
           config: Json
@@ -969,6 +990,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cleanup_expired_oauth_states: { Args: never; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
