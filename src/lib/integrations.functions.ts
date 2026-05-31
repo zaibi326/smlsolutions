@@ -158,7 +158,7 @@ async function markStatus(supabase: any, userId: string, provider: string, statu
 export const disconnectIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
-    provider: z.enum(["google_calendar", "outlook_calendar", "meta_messenger"]),
+    provider: z.enum(PROVIDER_ENUM),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await context.supabase.from("integrations")
