@@ -1,0 +1,80 @@
+// Email sender powered by per-workspace SMTP integration stored in `integrations` table.
+// Uses nodemailer (works in workerd with nodejs_compat — net module is supported).
+import nodemailer from "nodemailer";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export type SmtpConfig = Record<string, any>;
+
+export interface SendEmailArgs {
+  cfg: SmtpConfig;
+  to: string;
+  subject: string;
+  text?: string;
+  html?: string;
+}
+
+function buildTransport(cfg: SmtpConfig) {
+  const port = Number(cfg.smtp_port) || 587;
+  const encryption = String(cfg.encryption || "tls").toLowerCase();
+  const secure = encryption === "ssl" || port === 465;
+  return nodemailer.createTransport({
+    host: String(cfg.smtp_host),
+    port,
+    secure,
+    auth: {
+      user: String(cfg.smtp_username),
+      pass: String(cfg.smtp_password),
+    },
+  });
+}
+
+export async function sendEmailWithIntegration(args: SendEmailArgs) {
+  const { cfg, to, subject, text, html } = args;
+  if (!cfg?.smtp_host || !cfg?.smtp_password) {
+    throw new Error("SMTP integration not configured");
+  }
+  const transport = buildTransport(cfg);
+  const fromName = cfg.sender_name ? String(cfg.sender_name) : "Inboxly";
+  const fromEmail = String(cfg.sender_email);
+  const info = await transport.sendMail({
+    from: `"${fromName}" <${fromEmail}>`,
+    to,
+    subject,
+    text,
+    html,
+  });
+  return { messageId: info.messageId };
+}
+
+/**
+ * High-level helper: looks up the active email_smtp integration for an owner
+ * and sends the email. No-op (returns { skipped: true }) if the integration
+ * is not connected, so the rest of the CRM keeps working.
+ */
+export async function sendOwnerEmail(
+  ownerId: string,
+  to: string,
+  subject: string,
+  body: { text?: string; html?: string },
+) {
+  const { data: row } = await supabaseAdmin
+    .from("integrations")
+    .select("config, is_connected, status")
+    .eq("owner_id", ownerId)
+    .eq("provider", "email_smtp")
+    .maybeSingle();
+  if (!row || !row.is_connected) return { skipped: true as const, reason: "not_connected" };
+  try {
+    const res = await sendEmailWithIntegration({
+      cfg: row.config as SmtpConfig,
+      to,
+      subject,
+      text: body.text,
+      html: body.html,
+    });
+    return { skipped: false as const, ...res };
+  } catch (e: any) {
+    console.error("[email-sender] failed:", e?.message);
+    return { skipped: true as const, reason: "send_failed", error: e?.message };
+  }
+}
