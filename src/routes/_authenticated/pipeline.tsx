@@ -40,6 +40,15 @@ function PipelinePage() {
   const [q, setQ] = useState("");
   const [hotOnly, setHotOnly] = useState(false);
 
+  useEffect(() => {
+    const ch = supabase
+      .channel("pipeline-rt")
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" },
+        () => qc.invalidateQueries({ queryKey: ["pipeline"] }))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
+
   const filtered = useMemo(() => data.contacts.filter((c: any) => {
     if (hotOnly && (c.lead_score ?? 0) < 70) return false;
     if (!q) return true;
