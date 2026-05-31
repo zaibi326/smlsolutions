@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { listConversations, listMessages } from "@/lib/inbox.queries";
-import { sendOutboundMessage, setConversationMode, markConversationRead, regenerateAIReply, sendInboundDemo } from "@/lib/inbox.functions";
+import { sendOutboundMessage, setConversationMode, markConversationRead, regenerateAIReply, sendInboundDemo, summarizeConversation } from "@/lib/inbox.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff } from "lucide-react";
+import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff, Flame, Zap, TrendingUp, HandMetal, ChevronDown, ChevronUp } from "lucide-react";
 import { formatRelativeTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -55,29 +55,84 @@ function InboxPage() {
   );
 }
 
+type FilterKey = "all" | "unread" | "hot" | "warm" | "ai" | "human" | "urgent";
+
 function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void }) {
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<FilterKey>("all");
+
+  const counts = useMemo(() => ({
+    all: convos.length,
+    unread: convos.filter((c) => (c.unread_count ?? 0) > 0).length,
+    hot: convos.filter((c) => c.qualification === "hot" || (c.lead_score ?? 0) >= 70).length,
+    warm: convos.filter((c) => c.qualification === "warm").length,
+    ai: convos.filter((c) => c.mode === "ai").length,
+    human: convos.filter((c) => c.mode === "human").length,
+    urgent: convos.filter((c) => c.urgency === "high").length,
+  }), [convos]);
+
   const filtered = convos.filter((c) => {
     const name = c.contact_name || c.contact_phone || "";
-    return name.toLowerCase().includes(q.toLowerCase()) || (c.last_message_preview ?? "").toLowerCase().includes(q.toLowerCase());
+    const matchesSearch = name.toLowerCase().includes(q.toLowerCase()) || (c.last_message_preview ?? "").toLowerCase().includes(q.toLowerCase());
+    if (!matchesSearch) return false;
+    if (filter === "unread") return (c.unread_count ?? 0) > 0;
+    if (filter === "hot") return c.qualification === "hot" || (c.lead_score ?? 0) >= 70;
+    if (filter === "warm") return c.qualification === "warm";
+    if (filter === "ai") return c.mode === "ai";
+    if (filter === "human") return c.mode === "human";
+    if (filter === "urgent") return c.urgency === "high";
+    return true;
   });
+
+  const chips: { key: FilterKey; label: string; tone?: string }[] = [
+    { key: "all", label: "All" },
+    { key: "unread", label: "Unread" },
+    { key: "hot", label: "Hot", tone: "bg-red-500/10 text-red-600 border-red-500/30" },
+    { key: "warm", label: "Warm", tone: "bg-orange-400/10 text-orange-600 border-orange-400/30" },
+    { key: "urgent", label: "Urgent", tone: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
+    { key: "ai", label: "Agent" },
+    { key: "human", label: "Human" },
+  ];
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
         <NewConversationDialog />
       </div>
+      <div className="scrollbar-thin flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
+        {chips.map((ch) => {
+          const active = filter === ch.key;
+          const count = counts[ch.key];
+          return (
+            <button
+              key={ch.key}
+              onClick={() => setFilter(ch.key)}
+              className={cn(
+                "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition",
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : ch.tone ?? "border-border bg-background text-muted-foreground hover:bg-accent",
+              )}
+            >
+              {ch.label}{count > 0 && <span className="ml-1 opacity-70">{count}</span>}
+            </button>
+          );
+        })}
+      </div>
       <div className="scrollbar-thin flex-1 overflow-y-auto">
         {filtered.length === 0 && (
           <div className="p-6 text-center text-sm text-muted-foreground">
-            No conversations yet. Click <strong>+</strong> to simulate one.
+            {convos.length === 0 ? <>No conversations yet. Click <strong>+</strong> to simulate one.</> : "No matches for this filter."}
           </div>
         )}
         {filtered.map((c) => {
           const active = c.id === activeId;
+          const isHot = c.qualification === "hot" || (c.lead_score ?? 0) >= 70;
           return (
             <button key={c.id} onClick={() => onSelect(c.id)}
-              className={cn("flex w-full items-start gap-3 border-b border-border/50 px-4 py-3 text-left transition hover:bg-accent/40", active && "bg-accent/60")}>
+              className={cn("relative flex w-full items-start gap-3 border-b border-border/50 px-4 py-3 text-left transition hover:bg-accent/40", active && "bg-accent/60")}>
+              {isHot && <span className="absolute left-0 top-0 h-full w-0.5 bg-red-500" />}
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
                 {initials(c.contact_name, c.contact_phone)}
               </div>
@@ -103,8 +158,18 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
                       c.qualification === "not_interested" && "bg-zinc-400",
                     )}>{c.qualification}</Badge>
                   )}
+                  {c.urgency === "high" && (
+                    <Badge variant="outline" className="h-4 gap-0.5 border-amber-500 text-[10px] text-amber-600">
+                      <Zap className="h-2.5 w-2.5" />urgent
+                    </Badge>
+                  )}
                   {typeof c.lead_score === "number" && c.lead_score > 0 && (
                     <Badge variant="outline" className="h-4 text-[10px]">★ {c.lead_score}</Badge>
+                  )}
+                  {c.buying_intent && ["pricing", "demo"].includes(c.buying_intent) && (
+                    <Badge variant="outline" className="h-4 gap-0.5 border-emerald-500 text-[10px] text-emerald-600">
+                      <TrendingUp className="h-2.5 w-2.5" />{c.buying_intent}
+                    </Badge>
                   )}
                   {c.followup_stage && c.followup_stage !== "none" && c.followup_stage !== "stopped" && (
                     <Badge variant="outline" className="h-4 border-amber-400 text-[10px] text-amber-600">⏱ {c.followup_stage}</Badge>
@@ -284,6 +349,23 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
       { loading: "Agent is thinking...", success: "Agent replied", error: (e) => e?.message ?? "Failed" });
   };
 
+  const summarize = useServerFn(summarizeConversation);
+  const [summarizing, setSummarizing] = useState(false);
+  const [showSummary, setShowSummary] = useState(true);
+  const onSummarize = async () => {
+    setSummarizing(true);
+    try {
+      await summarize({ data: { conversation_id: conversationId } });
+      qc.invalidateQueries({ queryKey: ["messages", conversationId] });
+      qc.invalidateQueries({ queryKey: ["conversations"] });
+      toast.success("Conversation analyzed");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setSummarizing(false);
+    }
+  };
+
   if (!conv) return <EmptyChat />;
 
   return (
@@ -295,7 +377,10 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             {initials(conv.contact_name, conv.contact_phone)}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{conv.contact_name || conv.contact_phone}</div>
+            <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
+              {conv.contact_name || conv.contact_phone}
+              {conv.qualification === "hot" && <Flame className="h-3.5 w-3.5 text-red-500" />}
+            </div>
             <div className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {conv.contact_phone}</div>
           </div>
         </div>
@@ -306,13 +391,21 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             </span>
           )}
           <ModeBadge mode={conv.mode} aiTyping={aiTyping} />
-          <div className="hidden items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs sm:flex">
-            <Bot className="h-3.5 w-3.5 text-primary" /> Agent
-            <Switch checked={conv.mode === "ai"} onCheckedChange={onToggleMode} />
-          </div>
+          {conv.mode === "ai" ? (
+            <Button size="sm" variant="outline" onClick={() => onToggleMode(false)} className="gap-1.5">
+              <HandMetal className="h-3.5 w-3.5" />Take over
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => onToggleMode(true)} className="gap-1.5">
+              <Bot className="h-3.5 w-3.5" />Resume Agent
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onRegen} className="hidden md:inline-flex"><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Regenerate</Button>
         </div>
       </header>
+
+      <ConversationInsights conv={conv} show={showSummary} onToggle={() => setShowSummary((s) => !s)} onSummarize={onSummarize} summarizing={summarizing} />
+
 
       <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain scroll-smooth px-3 pt-5 pb-24 pr-4 sm:px-6 sm:pr-8">
         {merged.length === 0 && !aiTyping && (
@@ -440,5 +533,74 @@ function NewConversationDialog() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ConversationInsights({ conv, show, onToggle, onSummarize, summarizing }: {
+  conv: any; show: boolean; onToggle: () => void; onSummarize: () => void; summarizing: boolean;
+}) {
+  const hasSummary = !!conv.ai_summary;
+  const tags: string[] = Array.isArray(conv.tags) ? conv.tags : [];
+  return (
+    <div className="shrink-0 border-b border-border bg-card/60">
+      <button onClick={onToggle} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5 text-primary" />
+          <span className="font-semibold">Conversation Intelligence</span>
+          {conv.urgency === "high" && (
+            <Badge variant="outline" className="h-4 gap-0.5 border-amber-500 text-[10px] text-amber-600">
+              <Zap className="h-2.5 w-2.5" />urgent
+            </Badge>
+          )}
+          {conv.qualification === "hot" && (
+            <Badge className="h-4 border-0 bg-red-500 text-[10px] text-white">hot</Badge>
+          )}
+          {conv.qualification === "warm" && (
+            <Badge className="h-4 border-0 bg-orange-400 text-[10px] text-white">warm</Badge>
+          )}
+          {conv.qualification === "qualified" && (
+            <Badge className="h-4 border-0 bg-amber-500 text-[10px] text-white">qualified</Badge>
+          )}
+          {typeof conv.lead_score === "number" && conv.lead_score > 0 && (
+            <Badge variant="outline" className="h-4 text-[10px]">★ {conv.lead_score}</Badge>
+          )}
+          {conv.buying_intent && (
+            <Badge variant="outline" className="h-4 text-[10px] capitalize">intent: {conv.buying_intent}</Badge>
+          )}
+          {conv.service_interest && (
+            <Badge variant="secondary" className="h-4 text-[10px]">{conv.service_interest}</Badge>
+          )}
+          {conv.lead_source && (
+            <Badge variant="secondary" className="h-4 text-[10px] capitalize">src: {conv.lead_source}</Badge>
+          )}
+        </div>
+        {show ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+      </button>
+      {show && (
+        <div className="px-4 pb-3 text-xs text-muted-foreground">
+          {hasSummary ? (
+            <p className="leading-relaxed text-foreground/80">{conv.ai_summary}</p>
+          ) : (
+            <p className="italic">No AI summary yet. Click <span className="font-semibold">Analyze</span> to generate one from the latest messages.</p>
+          )}
+          {tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {tags.slice(0, 8).map((t) => (
+                <Badge key={t} variant="outline" className="h-4 text-[10px]">#{t}</Badge>
+              ))}
+            </div>
+          )}
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-[10px]">
+              {conv.ai_analyzed_at ? `Analyzed ${formatRelativeTime(conv.ai_analyzed_at)}` : "Never analyzed"}
+            </span>
+            <Button size="sm" variant="outline" onClick={onSummarize} disabled={summarizing} className="h-7 gap-1.5">
+              {summarizing ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+              {hasSummary ? "Re-analyze" : "Analyze"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

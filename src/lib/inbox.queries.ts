@@ -8,7 +8,8 @@ export const listConversations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("conversations")
-      .select("id, mode, status, last_message_at, last_message_preview, unread_count, contact_id, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest)")
+      .select("id, mode, status, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent)")
+      .order("ai_priority", { ascending: false, nullsFirst: false })
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(200);
     if (error) throw new Error(error.message);
@@ -24,6 +25,12 @@ export const listConversations = createServerFn({ method: "GET" })
       lead_source: c.contacts?.lead_source ?? null,
       followup_stage: c.contacts?.followup_stage ?? null,
       service_interest: c.contacts?.service_interest ?? null,
+      assigned_agent: c.contacts?.assigned_agent ?? null,
+      ai_summary: c.ai_summary ?? null,
+      urgency: c.urgency ?? null,
+      buying_intent: c.buying_intent ?? null,
+      ai_priority: c.ai_priority ?? 0,
+      ai_analyzed_at: c.ai_analyzed_at ?? null,
     }));
     return { conversations };
   });
@@ -33,15 +40,29 @@ export const listMessages = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ conversation_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [{ data: conv }, { data: msgs }] = await Promise.all([
-      context.supabase.from("conversations").select("id, mode, status, contacts(name, phone)").eq("id", data.conversation_id).maybeSingle(),
+      context.supabase.from("conversations")
+        .select("id, mode, status, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
+        .eq("id", data.conversation_id).maybeSingle(),
       context.supabase.from("messages").select("*").eq("conversation_id", data.conversation_id).order("created_at", { ascending: true }).limit(500),
     ]);
     if (!conv) throw new Error("Not found");
+    const c: any = conv;
     return {
       conversation: {
-        id: conv.id, mode: conv.mode, status: conv.status,
-        contact_name: (conv.contacts as any)?.name ?? null,
-        contact_phone: (conv.contacts as any)?.phone ?? null,
+        id: c.id, mode: c.mode, status: c.status,
+        ai_summary: c.ai_summary ?? null,
+        urgency: c.urgency ?? null,
+        buying_intent: c.buying_intent ?? null,
+        ai_priority: c.ai_priority ?? 0,
+        ai_analyzed_at: c.ai_analyzed_at ?? null,
+        contact_name: c.contacts?.name ?? null,
+        contact_phone: c.contacts?.phone ?? null,
+        lead_score: c.contacts?.lead_score ?? null,
+        qualification: c.contacts?.qualification ?? null,
+        lead_source: c.contacts?.lead_source ?? null,
+        service_interest: c.contacts?.service_interest ?? null,
+        assigned_agent: c.contacts?.assigned_agent ?? null,
+        tags: c.contacts?.tags ?? [],
       },
       messages: msgs ?? [],
     };

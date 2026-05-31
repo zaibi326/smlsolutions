@@ -358,8 +358,12 @@ export type Database = {
       }
       conversations: {
         Row: {
+          ai_analyzed_at: string | null
           ai_debounce_until: string | null
           ai_lock_until: string | null
+          ai_priority: number | null
+          ai_summary: string | null
+          buying_intent: string | null
           contact_id: string
           created_at: string
           id: string
@@ -371,10 +375,15 @@ export type Database = {
           status: string
           unread_count: number | null
           updated_at: string
+          urgency: string | null
         }
         Insert: {
+          ai_analyzed_at?: string | null
           ai_debounce_until?: string | null
           ai_lock_until?: string | null
+          ai_priority?: number | null
+          ai_summary?: string | null
+          buying_intent?: string | null
           contact_id: string
           created_at?: string
           id?: string
@@ -386,10 +395,15 @@ export type Database = {
           status?: string
           unread_count?: number | null
           updated_at?: string
+          urgency?: string | null
         }
         Update: {
+          ai_analyzed_at?: string | null
           ai_debounce_until?: string | null
           ai_lock_until?: string | null
+          ai_priority?: number | null
+          ai_summary?: string | null
+          buying_intent?: string | null
           contact_id?: string
           created_at?: string
           id?: string
@@ -401,6 +415,7 @@ export type Database = {
           status?: string
           unread_count?: number | null
           updated_at?: string
+          urgency?: string | null
         }
         Relationships: [
           {
@@ -829,7 +844,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "agent" | "member"
+      app_role: "admin" | "agent" | "member" | "manager" | "sales_agent"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -957,7 +972,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "agent", "member"],
+      app_role: ["admin", "agent", "member", "manager", "sales_agent"],
     },
   },
 } as const
