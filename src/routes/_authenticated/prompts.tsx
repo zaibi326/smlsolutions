@@ -108,13 +108,8 @@ function PromptEditor({ prompt, models, categories, onSaved }: { prompt: any; mo
   const del = useServerFn(deletePrompt);
   const runTest = useServerFn(testPrompt);
   const qc = useQueryClient();
-  const [isActive, setActive] = useState(prompt?.is_active ?? false);
-  const [category, setCategory] = useState(prompt?.category ?? "general");
-  const [keywords, setKeywords] = useState((prompt?.intent_keywords ?? []).join(", "));
-  const [description, setDescription] = useState(prompt?.description ?? "");
-  const save = useServerFn(savePrompt);
-  const del = useServerFn(deletePrompt);
-  const qc = useQueryClient();
+
+
 
   const onSave = async () => {
     try {
