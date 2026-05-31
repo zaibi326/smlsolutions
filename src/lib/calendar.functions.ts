@@ -60,6 +60,8 @@ const apptSchema = z.object({
   external_url: z.string().url().max(500).optional().nullable().or(z.literal("")),
   contact_id: z.string().uuid().optional().nullable(),
   conversation_id: z.string().uuid().optional().nullable(),
+  outcome: z.enum(["won", "lost", "needs_follow_up", "rescheduled", "no_decision"]).optional().nullable().or(z.literal("")),
+  outcome_notes: z.string().max(2000).optional().nullable(),
 });
 
 export const saveAppointment = createServerFn({ method: "POST" })
