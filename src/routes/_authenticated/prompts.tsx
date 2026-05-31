@@ -120,12 +120,25 @@ function PromptEditor({ prompt, models, categories, onSaved }: { prompt: any; mo
           is_active: isActive, category,
           intent_keywords: kw,
           description: description || null,
-        },
+          ab_variant: abVariant || null,
+        } as any,
       });
       qc.invalidateQueries({ queryKey: ["prompts"] });
       toast.success("Saved");
       onSaved(res.id);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Save failed"); }
+  };
+
+  const onTest = async () => {
+    setTesting(true);
+    setTestOutput(null);
+    try {
+      const res = await runTest({ data: { system_prompt: systemPrompt, model, user_message: testInput } });
+      if (res.ok) setTestOutput({ reply: res.reply, latency_ms: res.latency_ms });
+      else setTestOutput({ error: res.error, latency_ms: res.latency_ms });
+    } catch (e) {
+      setTestOutput({ error: e instanceof Error ? e.message : "Failed" });
+    } finally { setTesting(false); }
   };
 
   const onDelete = async () => {
@@ -168,6 +181,22 @@ function PromptEditor({ prompt, models, categories, onSaved }: { prompt: any; mo
         <Label>System prompt</Label>
         <Textarea value={systemPrompt} onChange={(e) => setSp(e.target.value)} rows={18} className="font-mono text-xs" />
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label>A/B variant label (optional)</Label>
+          <Input value={abVariant} onChange={(e) => setAbVariant(e.target.value)} placeholder="A, B, control, …" />
+          <p className="mt-1 text-xs text-muted-foreground">Tag two prompts in the same category as A and B to compare usage and outcomes.</p>
+        </div>
+        {prompt?.id && (
+          <div className="rounded-md border border-border bg-muted/30 p-3 text-xs">
+            <div className="font-medium">Usage stats</div>
+            <div className="mt-1 text-muted-foreground">
+              Used <b>{prompt.usage_count ?? 0}</b> times · {prompt.success_count ?? 0} successes
+              {prompt.last_used_at && <> · last {new Date(prompt.last_used_at).toLocaleString()}</>}
+            </div>
+          </div>
+        )}
+      </div>
       <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
         <div>
           <div className="text-sm font-medium">Active in this category</div>
@@ -175,6 +204,26 @@ function PromptEditor({ prompt, models, categories, onSaved }: { prompt: any; mo
         </div>
         <Switch checked={isActive} onCheckedChange={setActive} />
       </div>
+
+      <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-sm font-medium">🧪 Test sandbox</div>
+            <div className="text-xs text-muted-foreground">Run this prompt against a sample inbound message — does not save anything.</div>
+          </div>
+          <Button size="sm" variant="outline" onClick={onTest} disabled={testing || !systemPrompt.trim()}>
+            {testing ? "Running…" : "Run test"}
+          </Button>
+        </div>
+        <Textarea rows={2} value={testInput} onChange={(e) => setTestInput(e.target.value)} placeholder="Sample inbound message…" />
+        {testOutput && (
+          <div className={`rounded-md border p-3 text-sm ${testOutput.error ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-border bg-muted/30"}`}>
+            {testOutput.error ? testOutput.error : <div className="whitespace-pre-wrap">{testOutput.reply}</div>}
+            {testOutput.latency_ms != null && <div className="mt-2 text-[10px] text-muted-foreground">{testOutput.latency_ms} ms</div>}
+          </div>
+        )}
+      </div>
+
       <Button onClick={onSave} className="gradient-brand border-0 text-white">Save prompt</Button>
     </div>
   );
