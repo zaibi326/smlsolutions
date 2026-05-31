@@ -9,6 +9,7 @@ import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
+  ssr: false,
   head: () => ({ meta: [{ title: "Sign in — Inboxly" }] }),
   beforeLoad: async () => {
     if (typeof window !== "undefined") {
