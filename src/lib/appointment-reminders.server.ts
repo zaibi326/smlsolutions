@@ -66,7 +66,7 @@ export async function runAppointmentReminders() {
   let sent24 = 0, sent1 = 0, followups = 0;
 
   for (const a of due24 ?? []) {
-    if (a.customer_phone) {
+    if (a.customer_phone && a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleString();
       const body = `Hi ${a.customer_name || "there"} 👋 Just a reminder about our ${a.title || "meeting"} tomorrow at ${when}. Looking forward to it!`;
       await sendWa(a.owner_id, a.customer_phone, body);
@@ -77,7 +77,7 @@ export async function runAppointmentReminders() {
   }
 
   for (const a of due1 ?? []) {
-    if (a.customer_phone) {
+    if (a.customer_phone && a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}. See you soon!`;
       await sendWa(a.owner_id, a.customer_phone, body);
@@ -88,12 +88,16 @@ export async function runAppointmentReminders() {
   }
 
   for (const a of dueFollowup ?? []) {
-    // Create an internal reminder to follow up with the customer
+    if (!a.contact_id) {
+      await supabaseAdmin.from("appointments")
+        .update({ followup_sent_at: nowIso }).eq("id", a.id);
+      continue;
+    }
     await supabaseAdmin.from("lead_reminders").insert({
       owner_id: a.owner_id,
       contact_id: a.contact_id,
       title: `Follow up with ${a.customer_name || a.customer_phone || "customer"}`,
-      note: `Meeting completed on ${new Date(a.scheduled_at).toLocaleDateString()}. Check in on next steps.`,
+      note: `Meeting completed on ${a.scheduled_at ? new Date(a.scheduled_at).toLocaleDateString() : "recently"}. Check in on next steps.`,
       due_at: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
       reminder_type: "post_meeting",
       status: "pending",
