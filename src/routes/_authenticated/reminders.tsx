@@ -52,6 +52,15 @@ function RemindersPage() {
   const doneFn = useServerFn(completeReminder);
   const delFn = useServerFn(deleteReminder);
 
+  useEffect(() => {
+    const ch = supabase
+      .channel("reminders-rt")
+      .on("postgres_changes", { event: "*", schema: "public", table: "lead_reminders" },
+        () => qc.invalidateQueries({ queryKey: ["reminders"] }))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
+
   const now = Date.now();
   const overdue = data.reminders.filter(
     (r: any) => r.status === "pending" && new Date(r.due_at).getTime() < now,
