@@ -307,8 +307,28 @@ async function drainConversation(ctx: {
     const { data: hist } = await supabaseAdmin.from("messages")
       .select("direction, content, transcription").eq("conversation_id", convoId)
       .order("created_at", { ascending: true }).limit(40);
-    const { data: activePrompt } = await supabaseAdmin.from("ai_prompts")
-      .select("system_prompt, model").eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
+    // Intent-based routing: fetch all prompts, match by keywords against latest inbound,
+    // otherwise fall back to the active general prompt.
+    const { data: allPrompts } = await supabaseAdmin.from("ai_prompts")
+      .select("system_prompt, model, category, intent_keywords, is_active")
+      .eq("owner_id", ownerId);
+    const lowerMerged = mergedPreview.toLowerCase();
+    let activePrompt: { system_prompt: string; model: string } | null = null;
+    let matchedCategory = "general";
+    for (const p of allPrompts ?? []) {
+      const kws = (p.intent_keywords ?? []) as string[];
+      if (kws.length && kws.some((k) => k && lowerMerged.includes(k.toLowerCase()))) {
+        activePrompt = { system_prompt: p.system_prompt, model: p.model };
+        matchedCategory = p.category ?? "general";
+        break;
+      }
+    }
+    if (!activePrompt) {
+      const fallback = (allPrompts ?? []).find((p) => p.is_active && (p.category === "general" || !p.category))
+        ?? (allPrompts ?? []).find((p) => p.is_active);
+      if (fallback) activePrompt = { system_prompt: fallback.system_prompt, model: fallback.model };
+    }
+    await log(ownerId, "info", "ai", `🧭 Routed to prompt category: ${matchedCategory}`);
     const { data: biz } = await supabaseAdmin.from("business_profiles")
       .select("*").eq("owner_id", ownerId).maybeSingle();
     const { data: cal } = await supabaseAdmin.from("calendar_settings")
