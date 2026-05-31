@@ -106,7 +106,7 @@ function PromptEditor({ prompt, models, categories, onSaved }: { prompt: any; mo
 
   const onSave = async () => {
     try {
-      const kw = keywords.split(",").map((s) => s.trim()).filter(Boolean);
+      const kw = keywords.split(",").map((s: string) => s.trim()).filter(Boolean);
       const res = await save({
         data: {
           id: prompt?.id, name, system_prompt: systemPrompt, model,
