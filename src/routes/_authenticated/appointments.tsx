@@ -46,6 +46,8 @@ function AppointmentsPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [open, setOpen] = useState(false);
 
+  const OUTCOMES = ["won", "lost", "needs_follow_up", "rescheduled", "no_decision"] as const;
+
   const load = async () => {
     setLoading(true);
     try {
