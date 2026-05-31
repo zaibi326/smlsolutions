@@ -55,29 +55,84 @@ function InboxPage() {
   );
 }
 
+type FilterKey = "all" | "unread" | "hot" | "warm" | "ai" | "human" | "urgent";
+
 function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void }) {
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<FilterKey>("all");
+
+  const counts = useMemo(() => ({
+    all: convos.length,
+    unread: convos.filter((c) => (c.unread_count ?? 0) > 0).length,
+    hot: convos.filter((c) => c.qualification === "hot" || (c.lead_score ?? 0) >= 70).length,
+    warm: convos.filter((c) => c.qualification === "warm").length,
+    ai: convos.filter((c) => c.mode === "ai").length,
+    human: convos.filter((c) => c.mode === "human").length,
+    urgent: convos.filter((c) => c.urgency === "high").length,
+  }), [convos]);
+
   const filtered = convos.filter((c) => {
     const name = c.contact_name || c.contact_phone || "";
-    return name.toLowerCase().includes(q.toLowerCase()) || (c.last_message_preview ?? "").toLowerCase().includes(q.toLowerCase());
+    const matchesSearch = name.toLowerCase().includes(q.toLowerCase()) || (c.last_message_preview ?? "").toLowerCase().includes(q.toLowerCase());
+    if (!matchesSearch) return false;
+    if (filter === "unread") return (c.unread_count ?? 0) > 0;
+    if (filter === "hot") return c.qualification === "hot" || (c.lead_score ?? 0) >= 70;
+    if (filter === "warm") return c.qualification === "warm";
+    if (filter === "ai") return c.mode === "ai";
+    if (filter === "human") return c.mode === "human";
+    if (filter === "urgent") return c.urgency === "high";
+    return true;
   });
+
+  const chips: { key: FilterKey; label: string; tone?: string }[] = [
+    { key: "all", label: "All" },
+    { key: "unread", label: "Unread" },
+    { key: "hot", label: "Hot", tone: "bg-red-500/10 text-red-600 border-red-500/30" },
+    { key: "warm", label: "Warm", tone: "bg-orange-400/10 text-orange-600 border-orange-400/30" },
+    { key: "urgent", label: "Urgent", tone: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
+    { key: "ai", label: "Agent" },
+    { key: "human", label: "Human" },
+  ];
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
         <NewConversationDialog />
       </div>
+      <div className="scrollbar-thin flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
+        {chips.map((ch) => {
+          const active = filter === ch.key;
+          const count = counts[ch.key];
+          return (
+            <button
+              key={ch.key}
+              onClick={() => setFilter(ch.key)}
+              className={cn(
+                "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition",
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : ch.tone ?? "border-border bg-background text-muted-foreground hover:bg-accent",
+              )}
+            >
+              {ch.label}{count > 0 && <span className="ml-1 opacity-70">{count}</span>}
+            </button>
+          );
+        })}
+      </div>
       <div className="scrollbar-thin flex-1 overflow-y-auto">
         {filtered.length === 0 && (
           <div className="p-6 text-center text-sm text-muted-foreground">
-            No conversations yet. Click <strong>+</strong> to simulate one.
+            {convos.length === 0 ? <>No conversations yet. Click <strong>+</strong> to simulate one.</> : "No matches for this filter."}
           </div>
         )}
         {filtered.map((c) => {
           const active = c.id === activeId;
+          const isHot = c.qualification === "hot" || (c.lead_score ?? 0) >= 70;
           return (
             <button key={c.id} onClick={() => onSelect(c.id)}
-              className={cn("flex w-full items-start gap-3 border-b border-border/50 px-4 py-3 text-left transition hover:bg-accent/40", active && "bg-accent/60")}>
+              className={cn("relative flex w-full items-start gap-3 border-b border-border/50 px-4 py-3 text-left transition hover:bg-accent/40", active && "bg-accent/60")}>
+              {isHot && <span className="absolute left-0 top-0 h-full w-0.5 bg-red-500" />}
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
                 {initials(c.contact_name, c.contact_phone)}
               </div>
@@ -103,8 +158,18 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
                       c.qualification === "not_interested" && "bg-zinc-400",
                     )}>{c.qualification}</Badge>
                   )}
+                  {c.urgency === "high" && (
+                    <Badge variant="outline" className="h-4 gap-0.5 border-amber-500 text-[10px] text-amber-600">
+                      <Zap className="h-2.5 w-2.5" />urgent
+                    </Badge>
+                  )}
                   {typeof c.lead_score === "number" && c.lead_score > 0 && (
                     <Badge variant="outline" className="h-4 text-[10px]">★ {c.lead_score}</Badge>
+                  )}
+                  {c.buying_intent && ["pricing", "demo"].includes(c.buying_intent) && (
+                    <Badge variant="outline" className="h-4 gap-0.5 border-emerald-500 text-[10px] text-emerald-600">
+                      <TrendingUp className="h-2.5 w-2.5" />{c.buying_intent}
+                    </Badge>
                   )}
                   {c.followup_stage && c.followup_stage !== "none" && c.followup_stage !== "stopped" && (
                     <Badge variant="outline" className="h-4 border-amber-400 text-[10px] text-amber-600">⏱ {c.followup_stage}</Badge>
