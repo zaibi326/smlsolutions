@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
+import { listApiKeys, createApiKey, revokeApiKey, listWebhooks, saveWebhook, deleteWebhook } from "@/lib/api-keys.functions";
 
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
@@ -213,13 +214,16 @@ function SettingsPage() {
 
 
         <Tabs defaultValue="providers">
-          <TabsList>
+          <TabsList className="flex flex-wrap h-auto">
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
+            <TabsTrigger value="api"><KeyRound className="mr-2 h-4 w-4" />API Keys</TabsTrigger>
+            <TabsTrigger value="webhooks"><Webhook className="mr-2 h-4 w-4" />Webhooks</TabsTrigger>
             <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
-            <TabsTrigger value="logs"><Webhook className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
+            <TabsTrigger value="logs"><Activity className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
           </TabsList>
+
 
           <TabsContent value="integrations" className="space-y-4">
             <IntegrationsPanel />
@@ -343,6 +347,8 @@ function SettingsPage() {
           </TabsContent>
 
           {/* Logs */}
+          <TabsContent value="api" className="space-y-4"><ApiKeysPanel /></TabsContent>
+          <TabsContent value="webhooks" className="space-y-4"><WebhooksPanel /></TabsContent>
           <TabsContent value="logs"><LogsPanel /></TabsContent>
         </Tabs>
       </div>
