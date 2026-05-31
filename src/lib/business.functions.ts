@@ -36,6 +36,13 @@ const schema = z.object({
   ai_response_style: z.string().min(1).max(40),
   ai_forbidden_topics: str(2000),
   ai_extra_instructions: str(4000),
+  notification_prefs: z.object({
+    email_new_lead: z.boolean().optional(),
+    email_hot_lead: z.boolean().optional(),
+    email_appointment: z.boolean().optional(),
+    email_escalation: z.boolean().optional(),
+    inapp_all: z.boolean().optional(),
+  }).partial().optional(),
 });
 
 export const saveBusinessProfile = createServerFn({ method: "POST" })
