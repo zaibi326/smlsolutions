@@ -58,7 +58,7 @@ function Login() {
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/inbox" });
     if (result.error) { toast.error(result.error.message); setLoading(false); return; }
     if (result.redirected) return;
-    navigate({ to: "/inbox" });
+    window.location.assign("/inbox");
   };
 
   return (
