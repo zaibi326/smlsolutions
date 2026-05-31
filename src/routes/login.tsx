@@ -42,7 +42,9 @@ function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/inbox" });
+        // Full reload so session is hydrated before any route loader/serverFn runs
+        window.location.assign("/inbox");
+        return;
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Authentication failed");
