@@ -1,0 +1,140 @@
+// Appointment reminder + post-meeting follow-up engine.
+// Cron-callable. Sends 24h and 1h before-meeting WhatsApp reminders, and
+// 2h after a completed meeting creates a follow-up reminder for the agent.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendTwilioWhatsApp, sendMetaWhatsApp } from "@/lib/ai.server";
+
+async function sendWa(ownerId: string, to: string, body: string) {
+  const { data: settings } = await supabaseAdmin
+    .from("whatsapp_settings").select("*").eq("owner_id", ownerId).maybeSingle();
+  if (!settings) return false;
+  const provider = settings.provider === "meta" ? "meta" : "twilio";
+  try {
+    if (provider === "twilio" && settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
+      await sendTwilioWhatsApp({
+        accountSid: settings.twilio_account_sid, authToken: settings.twilio_auth_token,
+        fromNumber: settings.twilio_phone_number, to, body,
+      });
+      return true;
+    }
+    if (provider === "meta" && settings.meta_access_token && settings.meta_phone_number_id) {
+      await sendMetaWhatsApp({
+        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+        to, body,
+      });
+      return true;
+    }
+  } catch (e) {
+    console.error("[appointment-reminder] send failed:", e);
+  }
+  return false;
+}
+
+export async function runAppointmentReminders() {
+  const now = Date.now();
+  const in24h = new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  const in1h = new Date(now + 60 * 60 * 1000).toISOString();
+  const nowIso = new Date(now).toISOString();
+  const past2h = new Date(now - 2 * 60 * 60 * 1000).toISOString();
+
+  // --- 24h reminders: scheduled within next 23-25 hours, not yet sent
+  const { data: due24 } = await supabaseAdmin.from("appointments")
+    .select("id, owner_id, customer_phone, customer_name, scheduled_at, title")
+    .in("status", ["requested", "confirmed"])
+    .is("reminder_sent_24h_at", null)
+    .gte("scheduled_at", new Date(now + 23 * 60 * 60 * 1000).toISOString())
+    .lte("scheduled_at", in24h)
+    .limit(50);
+
+  // --- 1h reminders: scheduled within next 50-70 minutes, not yet sent
+  const { data: due1 } = await supabaseAdmin.from("appointments")
+    .select("id, owner_id, customer_phone, customer_name, scheduled_at, title")
+    .in("status", ["requested", "confirmed"])
+    .is("reminder_sent_1h_at", null)
+    .gte("scheduled_at", new Date(now + 50 * 60 * 1000).toISOString())
+    .lte("scheduled_at", in1h)
+    .limit(50);
+
+  // --- Post-meeting follow-ups: completed >=2h ago, follow-up reminder not yet created
+  const { data: dueFollowup } = await supabaseAdmin.from("appointments")
+    .select("id, owner_id, customer_name, customer_phone, contact_id, scheduled_at")
+    .eq("status", "completed")
+    .is("followup_sent_at", null)
+    .lte("scheduled_at", past2h)
+    .limit(50);
+
+  let sent24 = 0, sent1 = 0, followups = 0;
+
+  for (const a of due24 ?? []) {
+    if (a.customer_phone) {
+      const when = new Date(a.scheduled_at).toLocaleString();
+      const body = `Hi ${a.customer_name || "there"} 👋 Just a reminder about our ${a.title || "meeting"} tomorrow at ${when}. Looking forward to it!`;
+      await sendWa(a.owner_id, a.customer_phone, body);
+    }
+    await supabaseAdmin.from("appointments")
+      .update({ reminder_sent_24h_at: nowIso }).eq("id", a.id);
+    sent24++;
+  }
+
+  for (const a of due1 ?? []) {
+    if (a.customer_phone) {
+      const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}. See you soon!`;
+      await sendWa(a.owner_id, a.customer_phone, body);
+    }
+    await supabaseAdmin.from("appointments")
+      .update({ reminder_sent_1h_at: nowIso }).eq("id", a.id);
+    sent1++;
+  }
+
+  for (const a of dueFollowup ?? []) {
+    // Create an internal reminder to follow up with the customer
+    await supabaseAdmin.from("lead_reminders").insert({
+      owner_id: a.owner_id,
+      contact_id: a.contact_id,
+      title: `Follow up with ${a.customer_name || a.customer_phone || "customer"}`,
+      note: `Meeting completed on ${new Date(a.scheduled_at).toLocaleDateString()}. Check in on next steps.`,
+      due_at: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
+      reminder_type: "post_meeting",
+      status: "pending",
+    });
+    await supabaseAdmin.from("appointments")
+      .update({ followup_sent_at: nowIso }).eq("id", a.id);
+    followups++;
+  }
+
+  return { sent24, sent1, followups };
+}
+
+// Escalation: any contact in 7d stage with reminders.escalated_at NULL gets
+// an internal "Escalate this lead" reminder for the assigned agent / admin.
+export async function runEscalations() {
+  const nowIso = new Date().toISOString();
+  const { data: stale } = await supabaseAdmin.from("contacts")
+    .select("id, owner_id, name, phone, assigned_agent, followup_stage, last_followup_at")
+    .eq("followup_stage", "stopped")
+    .limit(50);
+
+  let created = 0;
+  for (const c of stale ?? []) {
+    // Already has an open escalation?
+    const { data: existing } = await supabaseAdmin.from("lead_reminders")
+      .select("id").eq("contact_id", c.id).eq("reminder_type", "escalation")
+      .eq("status", "pending").maybeSingle();
+    if (existing) continue;
+
+    await supabaseAdmin.from("lead_reminders").insert({
+      owner_id: c.owner_id,
+      contact_id: c.id,
+      assigned_agent: c.assigned_agent,
+      title: `⚠ Escalate: ${c.name || c.phone} not responding`,
+      note: "All automated follow-ups (1h/24h/72h/7d) exhausted. Manual outreach needed.",
+      due_at: nowIso,
+      reminder_type: "escalation",
+      escalated_at: nowIso,
+      status: "pending",
+    });
+    created++;
+  }
+  return { escalations_created: created };
+}
