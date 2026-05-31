@@ -13,6 +13,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedRemindersRouteImport } from './routes/_authenticated/reminders'
@@ -26,6 +27,8 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
+import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
@@ -52,6 +55,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedWorkflowsRoute = AuthenticatedWorkflowsRouteImport.update({
+  id: '/workflows',
+  path: '/workflows',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
   id: '/team',
@@ -119,6 +127,16 @@ const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   path: '/api/public/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1LeadsRoute = ApiPublicV1LeadsRouteImport.update({
+  id: '/api/public/v1/leads',
+  path: '/api/public/v1/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1EventsRoute = ApiPublicV1EventsRouteImport.update({
+  id: '/api/public/v1/events',
+  path: '/api/public/v1/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSyncIntegrationsRoute =
   ApiPublicHooksSyncIntegrationsRouteImport.update({
     id: '/api/public/hooks/sync-integrations',
@@ -177,10 +195,13 @@ export interface FileRoutesByFullPath {
   '/reminders': typeof AuthenticatedRemindersRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/workflows': typeof AuthenticatedWorkflowsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -202,10 +223,13 @@ export interface FileRoutesByTo {
   '/reminders': typeof AuthenticatedRemindersRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/workflows': typeof AuthenticatedWorkflowsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -229,10 +253,13 @@ export interface FileRoutesById {
   '/_authenticated/reminders': typeof AuthenticatedRemindersRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
+  '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -256,10 +283,13 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/settings'
     | '/team'
+    | '/workflows'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/v1/events'
+    | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -281,10 +311,13 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/settings'
     | '/team'
+    | '/workflows'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/v1/events'
+    | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -307,10 +340,13 @@ export interface FileRouteTypes {
     | '/_authenticated/reminders'
     | '/_authenticated/settings'
     | '/_authenticated/team'
+    | '/_authenticated/workflows'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/v1/events'
+    | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -327,6 +363,8 @@ export interface RootRouteChildren {
   ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
+  ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
+  ApiPublicV1LeadsRoute: typeof ApiPublicV1LeadsRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
   ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -363,6 +401,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/workflows': {
+      id: '/_authenticated/workflows'
+      path: '/workflows'
+      fullPath: '/workflows'
+      preLoaderRoute: typeof AuthenticatedWorkflowsRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/team': {
       id: '/_authenticated/team'
@@ -455,6 +500,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/leads': {
+      id: '/api/public/v1/leads'
+      path: '/api/public/v1/leads'
+      fullPath: '/api/public/v1/leads'
+      preLoaderRoute: typeof ApiPublicV1LeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/events': {
+      id: '/api/public/v1/events'
+      path: '/api/public/v1/events'
+      fullPath: '/api/public/v1/events'
+      preLoaderRoute: typeof ApiPublicV1EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-integrations': {
       id: '/api/public/hooks/sync-integrations'
       path: '/api/public/hooks/sync-integrations'
@@ -519,6 +578,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRemindersRoute: typeof AuthenticatedRemindersRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
+  AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -533,6 +593,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRemindersRoute: AuthenticatedRemindersRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
+  AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -549,6 +610,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksRunAppointmentRemindersRoute,
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
+  ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
+  ApiPublicV1LeadsRoute: ApiPublicV1LeadsRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
   ApiPublicIntegrationsGoogleCallbackRoute:
