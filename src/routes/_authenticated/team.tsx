@@ -3,7 +3,7 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
-  listTeam, inviteMember, revokeInvite, removeMember, updateMemberRole,
+  listTeam, inviteMember, revokeInvite, removeMember, updateMemberRole, listActivity,
 } from "@/lib/team.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,14 +12,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { UserPlus, Trash2, Copy, Mail, Shield, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { UserPlus, Trash2, Copy, Mail, Shield, CheckCircle2, Clock, XCircle, Activity } from "lucide-react";
 import { toast } from "sonner";
 
 const opts = queryOptions({ queryKey: ["team"], queryFn: () => listTeam() });
+const activityOpts = queryOptions({ queryKey: ["team-activity"], queryFn: () => listActivity() });
 
 export const Route = createFileRoute("/_authenticated/team")({
   head: () => ({ meta: [{ title: "Team — Inboxly" }] }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(opts),
+  loader: ({ context }) => Promise.all([
+    context.queryClient.ensureQueryData(opts),
+    context.queryClient.ensureQueryData(activityOpts),
+  ]),
   component: TeamPage,
 });
 
@@ -43,6 +47,7 @@ function roleBadge(role: string) {
 
 function TeamPage() {
   const { data } = useSuspenseQuery(opts);
+  const { data: actData } = useSuspenseQuery(activityOpts);
   const qc = useQueryClient();
   const invite = useServerFn(inviteMember);
   const revoke = useServerFn(revokeInvite);
