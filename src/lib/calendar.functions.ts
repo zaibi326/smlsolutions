@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { pushAppointment, deleteCalendarEvent, pullCalendarEvents } from "@/lib/calendar-sync.server";
 
 export const getCalendarSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
