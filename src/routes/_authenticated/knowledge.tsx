@@ -70,11 +70,11 @@ function KnowledgePage() {
     <div className="mx-auto max-w-4xl space-y-6 p-6">
       <header>
         <div className="flex items-center gap-2 text-xs uppercase text-muted-foreground">
-          <BookOpen className="h-3.5 w-3.5" /> AI Training
+          <BookOpen className="h-3.5 w-3.5" /> Agent Training
         </div>
         <h1 className="font-display text-2xl font-semibold">Knowledge Base</h1>
         <p className="text-sm text-muted-foreground">
-          Upload PDFs, TXT, MD, or CSV. AI will semantically search these to answer customer questions.
+          Upload PDFs, TXT, MD, or CSV. Agent will semantically search these to answer customer questions.
         </p>
       </header>
 

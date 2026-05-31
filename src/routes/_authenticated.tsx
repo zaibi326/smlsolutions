@@ -47,7 +47,7 @@ const NAV = [
   { to: "/business", icon: Building2, label: "Business" },
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
-  { to: "/prompts", icon: Bot, label: "AI Prompts" },
+  { to: "/prompts", icon: Bot, label: "Agent Prompts" },
   { to: "/settings", icon: SettingsIcon, label: "Settings" },
 ] as const;
 
@@ -115,9 +115,9 @@ function AuthenticatedLayout() {
           <div className="mb-3 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-3">
             <div className="flex items-center gap-2 text-xs font-medium">
               <Sparkles className="h-3 w-3 text-primary" />
-              AI status
+              Agent status
             </div>
-            <div className="mt-1 text-xs text-muted-foreground">Lovable AI Gateway connected</div>
+            <div className="mt-1 text-xs text-muted-foreground">Smart Engine connected</div>
           </div>
           <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm">
             <div className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">

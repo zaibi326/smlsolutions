@@ -31,7 +31,7 @@ function AnalyticsPage() {
   const stats = [
     { i: MessageSquare, l: "Conversations", v: t.conversations },
     { i: Activity, l: "Messages", v: t.messages },
-    { i: Bot, l: "AI replies", v: t.aiReplies },
+    { i: Bot, l: "Agent replies", v: t.aiReplies },
     { i: Users, l: "Leads", v: t.leads },
     { i: CheckCircle2, l: "Qualified", v: t.qualified },
   ];
@@ -85,7 +85,7 @@ function AnalyticsPage() {
                 <Tooltip contentStyle={{ background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12 }} />
                 <Legend />
                 <Line type="monotone" dataKey="inbound" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} name="Inbound" />
-                <Line type="monotone" dataKey="ai" stroke="var(--color-primary)" strokeWidth={2} dot={false} name="AI replies" />
+                <Line type="monotone" dataKey="ai" stroke="var(--color-primary)" strokeWidth={2} dot={false} name="Agent replies" />
               </LineChart>
             </ResponsiveContainer>
           </div>

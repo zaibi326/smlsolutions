@@ -92,7 +92,7 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Badge variant={c.mode === "ai" ? "default" : "secondary"} className={cn("h-4 text-[10px]", c.mode === "ai" && "gradient-brand border-0 text-white")}>
-                    {c.mode === "ai" ? <><Bot className="mr-1 h-2.5 w-2.5" />AI</> : <><User className="mr-1 h-2.5 w-2.5" />Human</>}
+                    {c.mode === "ai" ? <><Bot className="mr-1 h-2.5 w-2.5" />Agent</> : <><User className="mr-1 h-2.5 w-2.5" />Human</>}
                   </Badge>
                   {c.qualification && c.qualification !== "new" && (
                     <Badge variant="outline" className={cn(
@@ -129,7 +129,7 @@ function EmptyChat() {
         <Sparkles className="h-7 w-7" />
       </div>
       <h3 className="mt-4 font-display text-lg font-semibold">Select a conversation</h3>
-      <p className="mt-1 max-w-sm text-sm text-muted-foreground">Pick a thread from the list or simulate an inbound message to see the AI agent respond.</p>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">Pick a thread from the list or simulate an inbound message to see the Agent agent respond.</p>
     </div>
   );
 }
@@ -185,7 +185,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
     };
 
     const applyConvo = (row: any) => {
-      // AI typing indicator from server-side lock/debounce
+      // Agent typing indicator from server-side lock/debounce
       const now = Date.now();
       const lock = row.ai_lock_until ? new Date(row.ai_lock_until).getTime() : 0;
       const deb = row.ai_debounce_until ? new Date(row.ai_debounce_until).getTime() : 0;
@@ -239,7 +239,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [merged.length, aiTyping]);
 
-  // Clear optimistic typing fallback if AI doesn't reply after 25s
+  // Clear optimistic typing fallback if Agent doesn't reply after 25s
   useEffect(() => {
     if (!aiTyping) return;
     const t = setTimeout(() => setAiTyping(false), 25000);
@@ -281,7 +281,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const onRegen = async () => {
     setAiTyping(true);
     toast.promise(regen({ data: { conversation_id: conversationId } }),
-      { loading: "AI is thinking...", success: "AI replied", error: (e) => e?.message ?? "Failed" });
+      { loading: "Agent is thinking...", success: "Agent replied", error: (e) => e?.message ?? "Failed" });
   };
 
   if (!conv) return <EmptyChat />;
@@ -307,7 +307,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           )}
           <ModeBadge mode={conv.mode} aiTyping={aiTyping} />
           <div className="hidden items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs sm:flex">
-            <Bot className="h-3.5 w-3.5 text-primary" /> AI
+            <Bot className="h-3.5 w-3.5 text-primary" /> Agent
             <Switch checked={conv.mode === "ai"} onCheckedChange={onToggleMode} />
           </div>
           <Button size="sm" variant="outline" onClick={onRegen} className="hidden md:inline-flex"><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Regenerate</Button>
@@ -345,7 +345,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
               <div className="flex items-center gap-1.5 px-1 text-[10px] text-muted-foreground">
                 {m.sender === "ai" && <Bot className="h-2.5 w-2.5" />}
                 {m.sender === "human" && <User className="h-2.5 w-2.5" />}
-                <span>{m.sender === "ai" ? "AI" : m.sender === "human" ? "You" : conv.contact_name || "Contact"}</span>
+                <span>{m.sender === "ai" ? "Agent" : m.sender === "human" ? "You" : conv.contact_name || "Contact"}</span>
                 <span>· {formatRelativeTime(m.created_at)}</span>
                 {outgoing && <DeliveryIcon status={m.status} />}
                 {m.status === "failed" && <span className="text-destructive">· failed</span>}
@@ -364,7 +364,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           <Button onClick={handleSend} disabled={sending || !text.trim()} className="shrink-0 gradient-brand border-0 text-white"><Send className="h-4 w-4" /></Button>
         </div>
 
-        <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · Toggle AI off to type as yourself</div>
+        <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · Toggle Agent off to type as yourself</div>
       </div>
     </div>
   );
@@ -375,9 +375,9 @@ function ModeBadge({ mode, aiTyping }: { mode: string; aiTyping: boolean }) {
     return <Badge variant="secondary" className="h-6 gap-1 border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"><User className="h-3 w-3" />Human Active</Badge>;
   }
   if (aiTyping) {
-    return <Badge variant="secondary" className="h-6 gap-1 border-primary/30 bg-primary/10 text-primary"><RefreshCw className="h-3 w-3 animate-spin" />AI Retrying</Badge>;
+    return <Badge variant="secondary" className="h-6 gap-1 border-primary/30 bg-primary/10 text-primary"><RefreshCw className="h-3 w-3 animate-spin" />Agent Retrying</Badge>;
   }
-  return <Badge className="h-6 gap-1 gradient-brand border-0 text-white"><Bot className="h-3 w-3" />AI Active</Badge>;
+  return <Badge className="h-6 gap-1 gradient-brand border-0 text-white"><Bot className="h-3 w-3" />Agent Active</Badge>;
 }
 
 function DeliveryIcon({ status }: { status?: string }) {
@@ -392,7 +392,7 @@ function TypingBubble() {
     <div className="flex w-full flex-col items-end gap-1">
       <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-br-sm gradient-brand px-4 py-2.5 text-white shadow-soft">
         <Bot className="h-3 w-3" />
-        <span className="text-xs">AI is typing</span>
+        <span className="text-xs">Agent is typing</span>
         <span className="flex gap-0.5">
           <span className="h-1 w-1 animate-bounce rounded-full bg-white [animation-delay:-0.2s]" />
           <span className="h-1 w-1 animate-bounce rounded-full bg-white [animation-delay:-0.1s]" />
@@ -418,7 +418,7 @@ function NewConversationDialog() {
       await fn({ data: { phone, name: name || undefined, content } });
       qc.invalidateQueries({ queryKey: ["conversations"] });
       setOpen(false);
-      toast.success("Inbound message simulated — AI is replying");
+      toast.success("Inbound message simulated — Agent is replying");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
     finally { setBusy(false); }
   };

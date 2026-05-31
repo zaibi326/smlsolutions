@@ -30,11 +30,11 @@ export const Route = createFileRoute("/_authenticated/settings")({
 });
 
 const AI_PROVIDERS = [
-  { value: "lovable", label: "Lovable AI (built-in, no key)" },
+  { value: "lovable", label: "Smart Engine (built-in, no key)" },
   { value: "openai", label: "OpenAI" },
   { value: "openrouter", label: "OpenRouter" },
   { value: "anthropic", label: "Anthropic Claude" },
-  { value: "google", label: "Google Gemini (via Lovable)" },
+  { value: "google", label: "Google Gemini (via Inboxly)" },
 ];
 
 const MODELS_BY_PROVIDER: Record<string, { value: string; label: string }[]> = {
@@ -105,7 +105,7 @@ function SettingsPage() {
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
   const [mVerify, setMVerify] = useState(s.webhook_verify_token ?? "");
-  // AI
+  // Agent
   const [aiProvider, setAiProvider] = useState<string>(s.ai_provider ?? "lovable");
   const [aiKey, setAiKey] = useState("");
   const [aiModel, setAiModel] = useState(s.ai_model ?? "google/gemini-3-flash-preview");
@@ -193,7 +193,7 @@ function SettingsPage() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-semibold">Provider control panel</h1>
-            <p className="text-sm text-muted-foreground">Connect WhatsApp, configure AI, and monitor live logs — all in one place.</p>
+            <p className="text-sm text-muted-foreground">Connect WhatsApp, configure Agent, and monitor live logs — all in one place.</p>
           </div>
           <div className="flex items-center gap-2">
             <StatusBadge status={s.is_connected ? "connected" : "pending"} />
@@ -211,7 +211,7 @@ function SettingsPage() {
         <Tabs defaultValue="providers">
           <TabsList>
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
-            <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />AI engine</TabsTrigger>
+            <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
             <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
             <TabsTrigger value="logs"><Webhook className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
           </TabsList>
@@ -266,16 +266,16 @@ function SettingsPage() {
 
             <div className="flex items-center justify-between rounded-xl border bg-card p-4">
               <div>
-                <div className="text-sm font-medium">AI voice replies</div>
-                <div className="text-xs text-muted-foreground">Reply to voice notes with AI-generated audio.</div>
+                <div className="text-sm font-medium">Agent voice replies</div>
+                <div className="text-xs text-muted-foreground">Reply to voice notes with Agent-generated audio.</div>
               </div>
               <Switch checked={voice} onCheckedChange={(v) => { setVoice(v); }} />
             </div>
           </TabsContent>
 
-          {/* AI */}
+          {/* Agent */}
           <TabsContent value="ai" className="space-y-4 rounded-xl border bg-card p-6">
-            <ProviderHeader title="AI engine" status={s.ai_status} lastError={s.ai_last_error} lastTestedAt={s.ai_last_tested_at} />
+            <ProviderHeader title="Agent engine" status={s.ai_status} lastError={s.ai_last_error} lastTestedAt={s.ai_last_tested_at} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Provider">
                 <Select value={aiProvider} onValueChange={(v) => { setAiProvider(v); setAiModel(MODELS_BY_PROVIDER[v]?.[0]?.value ?? aiModel); }}>
@@ -400,7 +400,7 @@ function ActionsRow({ onTest, testing, onSave, saving, onDisconnect, disconnecti
 function Wizard({ step }: { step: number }) {
   const steps = [
     { n: 1, label: "Connect WhatsApp" },
-    { n: 2, label: "Connect AI" },
+    { n: 2, label: "Connect Agent" },
     { n: 3, label: "Test chatbot" },
     { n: 4, label: "Go live" },
   ];
@@ -440,7 +440,7 @@ function LogsPanel() {
       <div className="flex items-center justify-between border-b p-4">
         <div>
           <h2 className="font-display text-lg font-semibold">Live logs</h2>
-          <p className="text-xs text-muted-foreground">Auto-refreshes every 5s · webhooks, AI responses, errors</p>
+          <p className="text-xs text-muted-foreground">Auto-refreshes every 5s · webhooks, Agent responses, errors</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
@@ -504,7 +504,7 @@ function StatusMonitor({ s }: { s: any }) {
     },
     {
       key: "ai",
-      title: "AI engine",
+      title: "Agent engine",
       status: s.ai_status,
       lines: [
         ["Provider", s.ai_provider ?? "lovable"],

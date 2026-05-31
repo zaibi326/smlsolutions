@@ -15,7 +15,7 @@ import { toast } from "sonner";
 const opts = queryOptions({ queryKey: ["prompts"], queryFn: () => listPrompts() });
 
 export const Route = createFileRoute("/_authenticated/prompts")({
-  head: () => ({ meta: [{ title: "AI Prompts — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Agent Prompts — Inboxly" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: PromptsPage,
 });

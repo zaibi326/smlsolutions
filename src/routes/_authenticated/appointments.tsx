@@ -103,7 +103,7 @@ function AppointmentsPage() {
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2">
             <Calendar className="h-6 w-6" /> Appointments
           </h1>
-          <p className="text-sm text-muted-foreground">Connect a booking link and track meetings the AI books for you.</p>
+          <p className="text-sm text-muted-foreground">Connect a booking link and track meetings the Agent books for you.</p>
         </div>
         <Button onClick={openNew}><Plus className="h-4 w-4 mr-2" />New appointment</Button>
       </div>
@@ -111,7 +111,7 @@ function AppointmentsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Booking link</CardTitle>
-          <CardDescription>The AI shares this link whenever a customer asks for a meeting or demo.</CardDescription>
+          <CardDescription>The Agent shares this link whenever a customer asks for a meeting or demo.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div>
@@ -139,14 +139,14 @@ function AppointmentsPage() {
             <Input value={cal.ask_for_fields} onChange={(e) => setCal({ ...cal, ask_for_fields: e.target.value })} />
           </div>
           <div className="md:col-span-2">
-            <Label>Extra booking instructions for the AI</Label>
+            <Label>Extra booking instructions for the Agent</Label>
             <Textarea rows={3} value={cal.booking_instructions ?? ""} onChange={(e) => setCal({ ...cal, booking_instructions: e.target.value })}
               placeholder="e.g. only book Mon-Fri 10am-5pm, confirm timezone, mention $99 consult fee..." />
           </div>
           <div className="md:col-span-2 flex items-center justify-between rounded-md border border-border p-3">
             <div>
               <div className="font-medium text-sm">Auto-offer booking link</div>
-              <div className="text-xs text-muted-foreground">AI will proactively share the link when a meeting intent is detected.</div>
+              <div className="text-xs text-muted-foreground">Agent will proactively share the link when a meeting intent is detected.</div>
             </div>
             <Switch checked={!!cal.auto_offer} onCheckedChange={(v) => setCal({ ...cal, auto_offer: v })} />
           </div>
