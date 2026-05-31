@@ -535,3 +535,72 @@ function NewConversationDialog() {
     </Dialog>
   );
 }
+
+function ConversationInsights({ conv, show, onToggle, onSummarize, summarizing }: {
+  conv: any; show: boolean; onToggle: () => void; onSummarize: () => void; summarizing: boolean;
+}) {
+  const hasSummary = !!conv.ai_summary;
+  const tags: string[] = Array.isArray(conv.tags) ? conv.tags : [];
+  return (
+    <div className="shrink-0 border-b border-border bg-card/60">
+      <button onClick={onToggle} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5 text-primary" />
+          <span className="font-semibold">Conversation Intelligence</span>
+          {conv.urgency === "high" && (
+            <Badge variant="outline" className="h-4 gap-0.5 border-amber-500 text-[10px] text-amber-600">
+              <Zap className="h-2.5 w-2.5" />urgent
+            </Badge>
+          )}
+          {conv.qualification === "hot" && (
+            <Badge className="h-4 border-0 bg-red-500 text-[10px] text-white">hot</Badge>
+          )}
+          {conv.qualification === "warm" && (
+            <Badge className="h-4 border-0 bg-orange-400 text-[10px] text-white">warm</Badge>
+          )}
+          {conv.qualification === "qualified" && (
+            <Badge className="h-4 border-0 bg-amber-500 text-[10px] text-white">qualified</Badge>
+          )}
+          {typeof conv.lead_score === "number" && conv.lead_score > 0 && (
+            <Badge variant="outline" className="h-4 text-[10px]">★ {conv.lead_score}</Badge>
+          )}
+          {conv.buying_intent && (
+            <Badge variant="outline" className="h-4 text-[10px] capitalize">intent: {conv.buying_intent}</Badge>
+          )}
+          {conv.service_interest && (
+            <Badge variant="secondary" className="h-4 text-[10px]">{conv.service_interest}</Badge>
+          )}
+          {conv.lead_source && (
+            <Badge variant="secondary" className="h-4 text-[10px] capitalize">src: {conv.lead_source}</Badge>
+          )}
+        </div>
+        {show ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+      </button>
+      {show && (
+        <div className="px-4 pb-3 text-xs text-muted-foreground">
+          {hasSummary ? (
+            <p className="leading-relaxed text-foreground/80">{conv.ai_summary}</p>
+          ) : (
+            <p className="italic">No AI summary yet. Click <span className="font-semibold">Analyze</span> to generate one from the latest messages.</p>
+          )}
+          {tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {tags.slice(0, 8).map((t) => (
+                <Badge key={t} variant="outline" className="h-4 text-[10px]">#{t}</Badge>
+              ))}
+            </div>
+          )}
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-[10px]">
+              {conv.ai_analyzed_at ? `Analyzed ${formatRelativeTime(conv.ai_analyzed_at)}` : "Never analyzed"}
+            </span>
+            <Button size="sm" variant="outline" onClick={onSummarize} disabled={summarizing} className="h-7 gap-1.5">
+              {summarizing ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+              {hasSummary ? "Re-analyze" : "Analyze"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
