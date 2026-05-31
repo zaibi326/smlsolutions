@@ -559,12 +559,12 @@ function StatusMonitor({ s }: { s: any }) {
 // ============================================================
 
 type ProviderSpec = {
-  id: "google_calendar" | "outlook_calendar" | "meta_messenger";
+  id: "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   brandClass: string;
-  fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string }[];
+  fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string; type?: string }[];
   webhookPath?: string;
   helpUrl?: string;
 };
