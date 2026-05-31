@@ -230,6 +230,26 @@ function AppointmentsPage() {
                 </div>
                 <div><Label>External URL</Label><Input value={editing.external_url ?? ""} onChange={(e) => setEditing({ ...editing, external_url: e.target.value })} placeholder="Calendly event link" /></div>
               </div>
+              {editing.status === "completed" && (
+                <div className="rounded-md border border-border bg-secondary/30 p-3 space-y-3">
+                  <div className="text-xs font-semibold uppercase text-muted-foreground">Meeting outcome</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Outcome</Label>
+                      <Select value={editing.outcome ?? ""} onValueChange={(v) => setEditing({ ...editing, outcome: v })}>
+                        <SelectTrigger><SelectValue placeholder="Select outcome" /></SelectTrigger>
+                        <SelectContent>
+                          {OUTCOMES.map((o) => <SelectItem key={o} value={o}>{o.replace(/_/g, " ")}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Outcome notes</Label>
+                    <Textarea rows={2} value={editing.outcome_notes ?? ""} onChange={(e) => setEditing({ ...editing, outcome_notes: e.target.value })} placeholder="Next steps, deal size, blockers..." />
+                  </div>
+                </div>
+              )}
               <div><Label>Notes</Label><Textarea rows={3} value={editing.notes ?? ""} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} /></div>
             </div>
           )}
