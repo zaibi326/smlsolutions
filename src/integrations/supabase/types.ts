@@ -280,9 +280,11 @@ export type Database = {
           assigned_agent: string | null
           avatar_url: string | null
           campaign_name: string | null
+          channel: string | null
           created_at: string
           deal_value: number | null
           email: string | null
+          external_id: string | null
           followup_stage: string | null
           id: string
           last_contacted_at: string | null
@@ -306,9 +308,11 @@ export type Database = {
           assigned_agent?: string | null
           avatar_url?: string | null
           campaign_name?: string | null
+          channel?: string | null
           created_at?: string
           deal_value?: number | null
           email?: string | null
+          external_id?: string | null
           followup_stage?: string | null
           id?: string
           last_contacted_at?: string | null
@@ -332,9 +336,11 @@ export type Database = {
           assigned_agent?: string | null
           avatar_url?: string | null
           campaign_name?: string | null
+          channel?: string | null
           created_at?: string
           deal_value?: number | null
           email?: string | null
+          external_id?: string | null
           followup_stage?: string | null
           id?: string
           last_contacted_at?: string | null
@@ -364,6 +370,7 @@ export type Database = {
           ai_priority: number | null
           ai_summary: string | null
           buying_intent: string | null
+          channel: string
           contact_id: string
           created_at: string
           id: string
@@ -384,6 +391,7 @@ export type Database = {
           ai_priority?: number | null
           ai_summary?: string | null
           buying_intent?: string | null
+          channel?: string
           contact_id: string
           created_at?: string
           id?: string
@@ -404,6 +412,7 @@ export type Database = {
           ai_priority?: number | null
           ai_summary?: string | null
           buying_intent?: string | null
+          channel?: string
           contact_id?: string
           created_at?: string
           id?: string
@@ -426,6 +435,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      google_oauth_states: {
+        Row: {
+          created_at: string
+          owner_id: string
+          state: string
+        }
+        Insert: {
+          created_at?: string
+          owner_id: string
+          state: string
+        }
+        Update: {
+          created_at?: string
+          owner_id?: string
+          state?: string
+        }
+        Relationships: []
+      }
+      google_oauth_tokens: {
+        Row: {
+          access_token: string
+          calendar_id: string | null
+          created_at: string
+          expires_at: string
+          google_email: string | null
+          id: string
+          owner_id: string
+          refresh_token: string
+          scope: string | null
+          updated_at: string
+        }
+        Insert: {
+          access_token: string
+          calendar_id?: string | null
+          created_at?: string
+          expires_at: string
+          google_email?: string | null
+          id?: string
+          owner_id: string
+          refresh_token: string
+          scope?: string | null
+          updated_at?: string
+        }
+        Update: {
+          access_token?: string
+          calendar_id?: string | null
+          created_at?: string
+          expires_at?: string
+          google_email?: string | null
+          id?: string
+          owner_id?: string
+          refresh_token?: string
+          scope?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       kb_chunks: {
         Row: {
@@ -642,6 +708,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      meta_messaging_settings: {
+        Row: {
+          created_at: string
+          fb_page_access_token: string | null
+          fb_page_id: string | null
+          id: string
+          ig_business_account_id: string | null
+          is_connected: boolean | null
+          last_error: string | null
+          last_inbound_at: string | null
+          owner_id: string
+          updated_at: string
+          webhook_verify_token: string | null
+        }
+        Insert: {
+          created_at?: string
+          fb_page_access_token?: string | null
+          fb_page_id?: string | null
+          id?: string
+          ig_business_account_id?: string | null
+          is_connected?: boolean | null
+          last_error?: string | null
+          last_inbound_at?: string | null
+          owner_id: string
+          updated_at?: string
+          webhook_verify_token?: string | null
+        }
+        Update: {
+          created_at?: string
+          fb_page_access_token?: string | null
+          fb_page_id?: string | null
+          id?: string
+          ig_business_account_id?: string | null
+          is_connected?: boolean | null
+          last_error?: string | null
+          last_inbound_at?: string | null
+          owner_id?: string
+          updated_at?: string
+          webhook_verify_token?: string | null
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
