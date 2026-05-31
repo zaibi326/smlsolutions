@@ -92,7 +92,7 @@ export const quickContactAction = createServerFn({ method: "POST" })
       });
     }
 
-    const { error } = await context.supabase.from("contacts").update(patch).eq("id", data.contact_id).eq("owner_id", context.userId);
+    const { error } = await context.supabase.from("contacts").update(patch as any).eq("id", data.contact_id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
 
     await context.supabase.from("lead_activities").insert({
