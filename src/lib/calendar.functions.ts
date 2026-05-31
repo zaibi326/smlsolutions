@@ -74,20 +74,43 @@ export const saveAppointment = createServerFn({ method: "POST" })
       external_url: rest.external_url || null,
       scheduled_at: rest.scheduled_at || null,
     };
+    let saved;
     if (id) {
       const { data: updated } = await context.supabase.from("appointments")
         .update(row).eq("id", id).select("*").single();
-      return { appointment: updated };
+      saved = updated;
+    } else {
+      const { data: inserted } = await context.supabase.from("appointments")
+        .insert(row).select("*").single();
+      saved = inserted;
     }
-    const { data: inserted } = await context.supabase.from("appointments")
-      .insert(row).select("*").single();
-    return { appointment: inserted };
+    // Best-effort push to connected calendar (Google or Outlook)
+    if (saved && saved.scheduled_at && saved.source !== "google_calendar" && saved.source !== "outlook_calendar") {
+      const ext = await pushAppointment(context.userId, saved);
+      if (ext?.external_event_id) {
+        const { data: synced } = await context.supabase.from("appointments")
+          .update({ external_event_id: ext.external_event_id, external_url: ext.external_url ?? null })
+          .eq("id", saved.id).select("*").single();
+        if (synced) saved = synced;
+      }
+    }
+    return { appointment: saved };
   });
 
 export const deleteAppointment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
+    const { data: appt } = await context.supabase.from("appointments")
+      .select("external_event_id").eq("id", data.id).maybeSingle();
     await context.supabase.from("appointments").delete().eq("id", data.id);
+    if (appt?.external_event_id) await deleteCalendarEvent(context.userId, appt.external_event_id);
     return { ok: true };
+  });
+
+export const syncCalendarNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const r = await pullCalendarEvents(context.userId);
+    return r;
   });
