@@ -46,7 +46,7 @@ export const listIntegrations = createServerFn({ method: "GET" })
 
 // --------- Save / upsert one integration ---------
 const saveSchema = z.object({
-  provider: z.enum(["google_calendar", "outlook_calendar", "meta_messenger"]),
+  provider: z.enum(PROVIDER_ENUM),
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
 });
 
