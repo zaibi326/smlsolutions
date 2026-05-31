@@ -53,11 +53,23 @@ export const listReminders = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("lead_reminders")
-      .select("*, contacts(name, phone)")
+      .select("*")
       .order("due_at", { ascending: true })
       .limit(200);
     if (error) throw new Error(error.message);
-    return { reminders: data ?? [] };
+    const reminders = data ?? [];
+    const contactIds = Array.from(new Set(reminders.map((r: any) => r.contact_id).filter(Boolean)));
+    let contactsMap: Record<string, { name: string | null; phone: string | null }> = {};
+    if (contactIds.length) {
+      const { data: cs } = await context.supabase
+        .from("contacts")
+        .select("id, name, phone")
+        .in("id", contactIds);
+      for (const c of cs ?? []) contactsMap[c.id] = { name: c.name, phone: c.phone };
+    }
+    return {
+      reminders: reminders.map((r: any) => ({ ...r, contacts: contactsMap[r.contact_id] ?? null })),
+    };
   });
 
 export const createReminder = createServerFn({ method: "POST" })
