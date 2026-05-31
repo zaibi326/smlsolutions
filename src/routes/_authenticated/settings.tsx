@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
+import { startOAuth } from "@/lib/integrations-oauth.functions";
 
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
@@ -790,6 +791,20 @@ function IntegrationCard({
             {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
             Save
           </Button>
+          {(spec.id === "google_calendar" || spec.id === "outlook_calendar") && (
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  const redirect_uri = `${window.location.origin}${spec.id === "google_calendar" ? "/api/public/integrations/google/callback" : "/api/public/integrations/outlook/callback"}`;
+                  const r: any = await startOAuth({ data: { provider: spec.id, redirect_uri } });
+                  window.location.href = r.authUrl;
+                } catch (e: any) { toast.error(e?.message ?? "OAuth start failed"); }
+              }}
+            >
+              <Plug className="h-4 w-4" />Connect with OAuth
+            </Button>
+          )}
           <Button variant="outline" onClick={async () => { setBusy("test"); try { await onTest(); } finally { setBusy(null); } }} disabled={busy === "test"}>
             {busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
             Test connection
