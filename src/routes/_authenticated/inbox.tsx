@@ -349,6 +349,23 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
       { loading: "Agent is thinking...", success: "Agent replied", error: (e) => e?.message ?? "Failed" });
   };
 
+  const summarize = useServerFn(summarizeConversation);
+  const [summarizing, setSummarizing] = useState(false);
+  const [showSummary, setShowSummary] = useState(true);
+  const onSummarize = async () => {
+    setSummarizing(true);
+    try {
+      await summarize({ data: { conversation_id: conversationId } });
+      qc.invalidateQueries({ queryKey: ["messages", conversationId] });
+      qc.invalidateQueries({ queryKey: ["conversations"] });
+      toast.success("Conversation analyzed");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setSummarizing(false);
+    }
+  };
+
   if (!conv) return <EmptyChat />;
 
   return (
@@ -360,7 +377,10 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             {initials(conv.contact_name, conv.contact_phone)}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{conv.contact_name || conv.contact_phone}</div>
+            <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
+              {conv.contact_name || conv.contact_phone}
+              {conv.qualification === "hot" && <Flame className="h-3.5 w-3.5 text-red-500" />}
+            </div>
             <div className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {conv.contact_phone}</div>
           </div>
         </div>
@@ -371,13 +391,21 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             </span>
           )}
           <ModeBadge mode={conv.mode} aiTyping={aiTyping} />
-          <div className="hidden items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs sm:flex">
-            <Bot className="h-3.5 w-3.5 text-primary" /> Agent
-            <Switch checked={conv.mode === "ai"} onCheckedChange={onToggleMode} />
-          </div>
+          {conv.mode === "ai" ? (
+            <Button size="sm" variant="outline" onClick={() => onToggleMode(false)} className="gap-1.5">
+              <HandMetal className="h-3.5 w-3.5" />Take over
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => onToggleMode(true)} className="gap-1.5">
+              <Bot className="h-3.5 w-3.5" />Resume Agent
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onRegen} className="hidden md:inline-flex"><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Regenerate</Button>
         </div>
       </header>
+
+      <ConversationInsights conv={conv} show={showSummary} onToggle={() => setShowSummary((s) => !s)} onSummarize={onSummarize} summarizing={summarizing} />
+
 
       <div ref={scrollRef} className="scrollbar-thin flex-1 min-h-0 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain scroll-smooth px-3 pt-5 pb-24 pr-4 sm:px-6 sm:pr-8">
         {merged.length === 0 && !aiTyping && (
