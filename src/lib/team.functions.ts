@@ -248,3 +248,16 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
 
     return { agents: stats };
   });
+
+// Phase E: workspace activity audit feed
+export const listActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await supabaseAdmin
+      .from("lead_activities")
+      .select("id, activity_type, description, metadata, created_at, contact_id")
+      .eq("owner_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return { activities: data ?? [] };
+  });
