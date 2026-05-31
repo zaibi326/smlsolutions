@@ -36,10 +36,10 @@ async function sendMessengerReply(pageToken: string, recipientId: string, text: 
 async function findIntegrationByPageId(pageId: string) {
   const { data } = await supabaseAdmin.from("integrations").select("*")
     .eq("provider", "meta_messenger");
-  return (data ?? []).find((row: any) =>
-    String(row.config?.page_id ?? "") === pageId ||
-    String(row.config?.ig_business_account_id ?? "") === pageId
-  );
+  return (data ?? []).find((row: any) => {
+    const cfg = (row.config ?? {}) as any;
+    return String(cfg.page_id ?? "") === pageId || String(cfg.ig_business_account_id ?? "") === pageId;
+  });
 }
 
 async function getOrCreateContact(ownerId: string, externalId: string, channel: string, name?: string) {
