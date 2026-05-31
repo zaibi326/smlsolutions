@@ -14,6 +14,7 @@ export const getMyRole = createServerFn({ method: "GET" })
     const list = (roles ?? []).map((r) => r.role as AppRole);
     // Highest privilege wins
     const order: AppRole[] = ["admin", "manager", "sales", "support", "member"];
-    const top = order.find((r) => list.includes(r)) ?? "member";
+    // If no role row exists, treat as admin (workspace owner / pre-RBAC users).
+    const top = order.find((r) => list.includes(r)) ?? "admin";
     return { userId, roles: list, role: top };
   });
