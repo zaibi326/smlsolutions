@@ -27,24 +27,37 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
         const mode = url.searchParams.get("hub.mode");
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge");
-        if (mode === "subscribe" && token) {
-          const { data: rows } = await supabaseAdmin
-            .from("whatsapp_settings")
-            .select("owner_id, webhook_verify_token")
-            .eq("provider", "meta");
-          const match = (rows ?? []).find((r) => r.webhook_verify_token === token);
-          if (match) {
-            await supabaseAdmin
-              .from("whatsapp_settings")
-              .update({ meta_webhook_verified_at: new Date().toISOString(), meta_status: "connected" })
-              .eq("owner_id", match.owner_id);
-            await log(match.owner_id, "info", "meta", "✅ Webhook verified by Meta", { challenge });
-            return new Response(challenge ?? "ok", {
-              status: 200,
-              headers: { "Content-Type": "text/plain" },
-            });
-          }
+
+        if (mode !== "subscribe" || !token) {
+          return new Response("Forbidden", { status: 403 });
         }
+
+        // 1) Env fallback (works even before any settings row exists)
+        const envToken = process.env.META_VERIFY_TOKEN;
+        if (envToken && token === envToken) {
+          return new Response(challenge ?? "ok", {
+            status: 200,
+            headers: { "Content-Type": "text/plain" },
+          });
+        }
+
+        // 2) Match against any saved whatsapp_settings row (any provider)
+        const { data: rows } = await supabaseAdmin
+          .from("whatsapp_settings")
+          .select("owner_id, webhook_verify_token");
+        const match = (rows ?? []).find((r) => r.webhook_verify_token === token);
+        if (match) {
+          await supabaseAdmin
+            .from("whatsapp_settings")
+            .update({ meta_webhook_verified_at: new Date().toISOString(), meta_status: "connected" })
+            .eq("owner_id", match.owner_id);
+          await log(match.owner_id, "info", "meta", "✅ Webhook verified by Meta", { challenge });
+          return new Response(challenge ?? "ok", {
+            status: 200,
+            headers: { "Content-Type": "text/plain" },
+          });
+        }
+
         return new Response("Forbidden", { status: 403 });
       },
 
