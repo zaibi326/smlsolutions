@@ -186,7 +186,7 @@ export const Route = createFileRoute("/api/public/integrations/meta/webhook")({
               if (!text) continue;
               await handleInboundMessage({
                 ownerId: integ.owner_id, integ, senderId, text,
-                platform: integ.config?.ig_business_account_id === pageId ? "instagram" : "facebook",
+                platform: (integ.config as any)?.ig_business_account_id === pageId ? "instagram" : "facebook",
                 providerMessageId: msg.message?.mid,
               });
             }
