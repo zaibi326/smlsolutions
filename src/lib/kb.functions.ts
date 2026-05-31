@@ -155,11 +155,62 @@ export const deleteKbDocument = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// Add a manual text snippet (no file upload) — chunks + embeds it directly
+export const createKbSnippet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    name: z.string().min(1).max(200),
+    content: z.string().min(10).max(50_000),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ownerId = context.userId;
+    const { data: doc, error: docErr } = await supabaseAdmin.from("kb_documents").insert({
+      owner_id: ownerId, name: data.name, mime_type: "text/plain",
+      size_bytes: data.content.length, status: "processing",
+    }).select("*").single();
+    if (docErr || !doc) throw new Error(docErr?.message ?? "Could not create snippet");
+    try {
+      const chunks = chunkText(data.content);
+      if (chunks.length === 0) throw new Error("Snippet too short to index");
+      const rows: any[] = [];
+      const BATCH = 64;
+      for (let i = 0; i < chunks.length; i += BATCH) {
+        const slice = chunks.slice(i, i + BATCH);
+        const vectors = await embedTexts(slice);
+        slice.forEach((c, j) => rows.push({
+          document_id: doc.id, owner_id: ownerId,
+          chunk_index: i + j, content: c, embedding: vectors[j],
+        }));
+      }
+      const { error: chunkErr } = await supabaseAdmin.from("kb_chunks").insert(rows);
+      if (chunkErr) throw new Error(chunkErr.message);
+      await supabaseAdmin.from("kb_documents").update({
+        status: "ready", chunk_count: rows.length, error: null,
+      }).eq("id", doc.id);
+      return { id: doc.id, chunks: rows.length };
+    } catch (e) {
+      const msg = (e as Error).message;
+      await supabaseAdmin.from("kb_documents").update({ status: "failed", error: msg }).eq("id", doc.id);
+      throw new Error(msg);
+    }
+  });
+
+// Playground: search KB chunks for a query and return matches with similarity
+export const searchKbPlayground = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    query: z.string().min(1).max(2000),
+    k: z.number().int().min(1).max(15).default(5),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const hits = await searchKb(context.userId, data.query, data.k);
+    return { hits };
+  });
+
 // Used by the WhatsApp pipeline to fetch top-k relevant chunks for a query.
 export async function searchKb(ownerId: string, query: string, k = 5): Promise<{ content: string; similarity: number }[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  // skip if no docs (cheap guard)
   const { count } = await supabaseAdmin.from("kb_chunks")
     .select("id", { count: "exact", head: true }).eq("owner_id", ownerId);
   if (!count) return [];
@@ -176,3 +227,4 @@ export async function searchKb(ownerId: string, query: string, k = 5): Promise<{
     return [];
   }
 }
+
