@@ -75,6 +75,7 @@ export const saveAppointment = createServerFn({ method: "POST" })
       customer_email: rest.customer_email || null,
       external_url: rest.external_url || null,
       scheduled_at: rest.scheduled_at || null,
+      outcome: rest.outcome || null,
     };
     let saved;
     if (id) {
