@@ -777,7 +777,7 @@ function IntegrationCard({
                 hint={f.hint ?? (f.secret ? (isSet ? "Saved — leave blank to keep" : "Required") : undefined)}
               >
                 <Input
-                  type={f.secret ? "password" : "text"}
+                  type={f.secret ? "password" : (f.type ?? "text")}
                   value={values[f.key]}
                   onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
                   placeholder={f.secret && isSet ? (cfg[f.key] as string) ?? "••••" : f.placeholder}
