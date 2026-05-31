@@ -85,7 +85,7 @@ function BusinessPage() {
         if (payload[k] === null) payload[k] = "";
       });
       await save({ data: payload });
-      toast.success("Business profile saved — AI will use it on next reply");
+      toast.success("Business profile saved — Agent will use it on next reply");
       qc.invalidateQueries({ queryKey: ["business-profile"] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -101,9 +101,9 @@ function BusinessPage() {
           <div className="flex items-center gap-2 text-xs uppercase text-muted-foreground">
             <Building2 className="h-3.5 w-3.5" /> Business
           </div>
-          <h1 className="font-display text-2xl font-semibold">Business Profile & AI Personality</h1>
+          <h1 className="font-display text-2xl font-semibold">Business Profile & Agent Personality</h1>
           <p className="text-sm text-muted-foreground">
-            AI ko ye sab info pata hogi jab WhatsApp pe reply karega.
+            Agent ko ye sab info pata hogi jab WhatsApp pe reply karega.
           </p>
         </div>
         <Button onClick={onSave} disabled={saving}>
@@ -236,7 +236,7 @@ function BusinessPage() {
         </Field>
       </Section>
 
-      <Section title="AI Personality" icon={<Sparkles className="h-3.5 w-3.5" />}>
+      <Section title="Agent Personality" icon={<Sparkles className="h-3.5 w-3.5" />}>
         <Field label="Tone">
           <Select value={f.ai_tone} onValueChange={(v) => set("ai_tone", v)}>
             <SelectTrigger>

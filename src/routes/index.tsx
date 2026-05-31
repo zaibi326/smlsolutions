@@ -6,8 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Inboxly — AI WhatsApp Agent for ERP & Tax Consultancy" },
-      { name: "description", content: "Turn WhatsApp into a 24/7 AI sales & support desk. Multimodal AI handles text, voice, images and PDFs — qualifies leads automatically." },
+      { title: "Inboxly — Agent WhatsApp Agent for ERP & Tax Consultancy" },
+      { name: "description", content: "Turn WhatsApp into a 24/7 Agent sales & support desk. Multimodal Agent handles text, voice, images and PDFs — qualifies leads automatically." },
     ],
   }),
   beforeLoad: async () => {
@@ -47,7 +47,7 @@ function Landing() {
             <Sparkles className="h-3 w-3 text-primary" /> Built for ERP, Tax & Accounting consultancies
           </div>
           <h1 className="mt-6 text-5xl font-bold tracking-tight md:text-6xl">
-            Your <span className="text-gradient">AI WhatsApp Agent</span>,<br />always on duty.
+            Your <span className="text-gradient">Agent WhatsApp Agent</span>,<br />always on duty.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
             Inboxly replies to WhatsApp leads in seconds — handling text, voice notes, images and PDFs. It qualifies prospects, answers ERP & tax questions, and hands off to humans when it matters.
@@ -61,7 +61,7 @@ function Landing() {
               <div className="grid gap-4 md:grid-cols-3">
                 {[
                   { icon: MessageSquare, label: "Live conversations", val: "1,284" },
-                  { icon: Bot, label: "AI replies sent", val: "8,927" },
+                  { icon: Bot, label: "Agent replies sent", val: "8,927" },
                   { icon: BarChart3, label: "Leads qualified", val: "342" },
                 ].map((s) => (
                   <div key={s.label} className="rounded-lg border border-border/50 bg-card p-4 text-left shadow-soft">
@@ -84,11 +84,11 @@ function Landing() {
           </div>
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[
-              { i: Bot, t: "AI agent with memory", d: "Context-aware replies with conversation memory window. Specializes in ERP, tax, POS, CRM, HR/payroll." },
-              { i: Mic, t: "Voice in, voice out", d: "Transcribes voice notes and replies with natural AI-generated audio. Voice-to-voice support." },
+              { i: Bot, t: "Agent agent with memory", d: "Context-aware replies with conversation memory window. Specializes in ERP, tax, POS, CRM, HR/payroll." },
+              { i: Mic, t: "Voice in, voice out", d: "Transcribes voice notes and replies with natural Agent-generated audio. Voice-to-voice support." },
               { i: FileText, t: "PDF & image analysis", d: "Extracts and summarizes documents, reads invoices, analyzes screenshots." },
               { i: Zap, t: "Real-time inbox", d: "Live conversations with typing indicators, message status and instant updates." },
-              { i: Shield, t: "Human handoff", d: "Toggle AI/human anytime. Admin takeover with full context preserved." },
+              { i: Shield, t: "Human handoff", d: "Toggle Agent/human anytime. Admin takeover with full context preserved." },
               { i: BarChart3, t: "Built-in CRM", d: "Auto lead scoring, qualification, tags, follow-up reminders and analytics." },
             ].map((f) => (
               <div key={f.t} className="rounded-xl border border-border bg-card p-6 shadow-soft transition hover:shadow-elevated">
@@ -132,7 +132,7 @@ function Landing() {
               <Link to="/login"><Button className="gradient-brand border-0 text-white">Get started</Button></Link>
             </div>
             <ul className="mt-6 space-y-2 text-sm">
-              {["Unlimited conversations during beta", "Multimodal AI (text, voice, images, PDFs)", "Twilio & Meta WhatsApp support", "CRM with lead scoring", "Real-time inbox & analytics"].map((f) => (
+              {["Unlimited conversations during beta", "Multimodal Agent (text, voice, images, PDFs)", "Twilio & Meta WhatsApp support", "CRM with lead scoring", "Real-time inbox & analytics"].map((f) => (
                 <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 text-success" /> {f}</li>
               ))}
             </ul>
@@ -141,7 +141,7 @@ function Landing() {
       </section>
 
       <footer className="border-t border-border/60 py-10 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Inboxly. AI WhatsApp Agent for modern consultancies.
+        © {new Date().getFullYear()} Inboxly. Agent WhatsApp Agent for modern consultancies.
       </footer>
     </div>
   );
