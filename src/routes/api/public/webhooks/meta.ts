@@ -28,8 +28,16 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge");
 
+        // Health check (no params) — browser visits get 200 instead of "Forbidden"
+        if (!mode && !token && !challenge) {
+          return new Response(
+            "Meta WhatsApp webhook endpoint is live. Waiting for Meta verification request.",
+            { status: 200, headers: { "Content-Type": "text/plain" } },
+          );
+        }
+
         if (mode !== "subscribe" || !token) {
-          return new Response("Forbidden", { status: 403 });
+          return new Response("Forbidden: invalid mode or missing token", { status: 403 });
         }
 
         // 1) Env fallback (works even before any settings row exists)
