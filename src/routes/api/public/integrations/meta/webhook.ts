@@ -158,7 +158,7 @@ export const Route = createFileRoute("/api/public/integrations/meta/webhook")({
 
         const { data: rows } = await supabaseAdmin.from("integrations").select("*")
           .eq("provider", "meta_messenger");
-        const match = (rows ?? []).find((r: any) => r.config?.verify_token === token);
+        const match: any = (rows ?? []).find((r: any) => (r.config as any)?.verify_token === token);
         if (!match) return new Response("Forbidden", { status: 403 });
 
         await supabaseAdmin.from("integrations").update({

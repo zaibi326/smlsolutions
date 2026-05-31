@@ -24,8 +24,12 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
+import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
+import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
+import { Route as ApiPublicIntegrationsGoogleCallbackRouteImport } from './routes/api/public/integrations/google/callback'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -102,6 +106,12 @@ const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   path: '/api/public/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksSyncIntegrationsRoute =
+  ApiPublicHooksSyncIntegrationsRouteImport.update({
+    id: '/api/public/hooks/sync-integrations',
+    path: '/api/public/hooks/sync-integrations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRunFollowupsRoute =
   ApiPublicHooksRunFollowupsRouteImport.update({
     id: '/api/public/hooks/run-followups',
@@ -112,6 +122,24 @@ const ApiPublicHooksDrainAiJobsRoute =
   ApiPublicHooksDrainAiJobsRouteImport.update({
     id: '/api/public/hooks/drain-ai-jobs',
     path: '/api/public/hooks/drain-ai-jobs',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicIntegrationsOutlookCallbackRoute =
+  ApiPublicIntegrationsOutlookCallbackRouteImport.update({
+    id: '/api/public/integrations/outlook/callback',
+    path: '/api/public/integrations/outlook/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicIntegrationsMetaWebhookRoute =
+  ApiPublicIntegrationsMetaWebhookRouteImport.update({
+    id: '/api/public/integrations/meta/webhook',
+    path: '/api/public/integrations/meta/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicIntegrationsGoogleCallbackRoute =
+  ApiPublicIntegrationsGoogleCallbackRouteImport.update({
+    id: '/api/public/integrations/google/callback',
+    path: '/api/public/integrations/google/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -130,8 +158,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
+  '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
+  '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
+  '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
+  '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -148,8 +180,12 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
+  '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
+  '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
+  '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
+  '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -168,8 +204,12 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
+  '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
+  '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
+  '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
+  '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -188,8 +228,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/run-followups'
+    | '/api/public/hooks/sync-integrations'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
+    | '/api/public/integrations/google/callback'
+    | '/api/public/integrations/meta/webhook'
+    | '/api/public/integrations/outlook/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -206,8 +250,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/run-followups'
+    | '/api/public/hooks/sync-integrations'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
+    | '/api/public/integrations/google/callback'
+    | '/api/public/integrations/meta/webhook'
+    | '/api/public/integrations/outlook/callback'
   id:
     | '__root__'
     | '/'
@@ -225,8 +273,12 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/run-followups'
+    | '/api/public/hooks/sync-integrations'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
+    | '/api/public/integrations/google/callback'
+    | '/api/public/integrations/meta/webhook'
+    | '/api/public/integrations/outlook/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -235,8 +287,12 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ApiPublicHooksDrainAiJobsRoute: typeof ApiPublicHooksDrainAiJobsRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
+  ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
+  ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
+  ApiPublicIntegrationsMetaWebhookRoute: typeof ApiPublicIntegrationsMetaWebhookRoute
+  ApiPublicIntegrationsOutlookCallbackRoute: typeof ApiPublicIntegrationsOutlookCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -346,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/sync-integrations': {
+      id: '/api/public/hooks/sync-integrations'
+      path: '/api/public/hooks/sync-integrations'
+      fullPath: '/api/public/hooks/sync-integrations'
+      preLoaderRoute: typeof ApiPublicHooksSyncIntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/run-followups': {
       id: '/api/public/hooks/run-followups'
       path: '/api/public/hooks/run-followups'
@@ -358,6 +421,27 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/drain-ai-jobs'
       fullPath: '/api/public/hooks/drain-ai-jobs'
       preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/integrations/outlook/callback': {
+      id: '/api/public/integrations/outlook/callback'
+      path: '/api/public/integrations/outlook/callback'
+      fullPath: '/api/public/integrations/outlook/callback'
+      preLoaderRoute: typeof ApiPublicIntegrationsOutlookCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/integrations/meta/webhook': {
+      id: '/api/public/integrations/meta/webhook'
+      path: '/api/public/integrations/meta/webhook'
+      fullPath: '/api/public/integrations/meta/webhook'
+      preLoaderRoute: typeof ApiPublicIntegrationsMetaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/integrations/google/callback': {
+      id: '/api/public/integrations/google/callback'
+      path: '/api/public/integrations/google/callback'
+      fullPath: '/api/public/integrations/google/callback'
+      preLoaderRoute: typeof ApiPublicIntegrationsGoogleCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -399,8 +483,14 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ApiPublicHooksDrainAiJobsRoute: ApiPublicHooksDrainAiJobsRoute,
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
+  ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
+  ApiPublicIntegrationsGoogleCallbackRoute:
+    ApiPublicIntegrationsGoogleCallbackRoute,
+  ApiPublicIntegrationsMetaWebhookRoute: ApiPublicIntegrationsMetaWebhookRoute,
+  ApiPublicIntegrationsOutlookCallbackRoute:
+    ApiPublicIntegrationsOutlookCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
