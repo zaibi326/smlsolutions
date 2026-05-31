@@ -42,25 +42,30 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
-const NAV = [
+// Each nav item can opt-in to role gating. Empty `roles` = visible to everyone.
+const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
-  { to: "/contacts", icon: Users, label: "Contacts" },
-  { to: "/pipeline", icon: Kanban, label: "Pipeline" },
+  { to: "/contacts", icon: Users, label: "Contacts", roles: ["admin", "manager", "sales"] },
+  { to: "/pipeline", icon: Kanban, label: "Pipeline", roles: ["admin", "manager", "sales"] },
   { to: "/reminders", icon: Bell, label: "Reminders" },
-  { to: "/analytics", icon: BarChart3, label: "Analytics" },
-  { to: "/business", icon: Building2, label: "Business" },
+  { to: "/analytics", icon: BarChart3, label: "Analytics", roles: ["admin", "manager"] },
+  { to: "/business", icon: Building2, label: "Business", roles: ["admin", "manager"] },
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
-  { to: "/prompts", icon: Bot, label: "Agent Prompts" },
-  { to: "/team", icon: Users2, label: "Team" },
-  { to: "/settings", icon: SettingsIcon, label: "Settings" },
-] as const;
+  { to: "/prompts", icon: Bot, label: "Agent Prompts", roles: ["admin", "manager"] },
+  { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
+  { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
+];
 
 function AuthenticatedLayout() {
   const navigate = useNavigate();
   const loc = useLocation();
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState(false);
+  const fetchRole = useServerFn(getMyRole);
+  const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => fetchRole() });
+  const myRole: AppRole = roleQ.data?.role ?? "admin";
+  const visibleNav = NAV.filter((n) => !n.roles || n.roles.includes(myRole));
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
