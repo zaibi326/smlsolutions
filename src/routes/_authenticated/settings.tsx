@@ -17,8 +17,11 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
+  Calendar as CalendarIcon, Mail, Instagram,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
+
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
 const logsOpts = queryOptions({ queryKey: ["provider-logs"], queryFn: () => getLogs(), refetchInterval: 5000 });
@@ -211,10 +214,16 @@ function SettingsPage() {
         <Tabs defaultValue="providers">
           <TabsList>
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
+            <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
             <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
             <TabsTrigger value="logs"><Webhook className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="integrations" className="space-y-4">
+            <IntegrationsPanel />
+          </TabsContent>
+
 
           {/* Providers */}
           <TabsContent value="providers" className="space-y-4">
@@ -543,4 +552,263 @@ function StatusMonitor({ s }: { s: any }) {
     </div>
   );
 }
+
+// ============================================================
+// Integrations panel: Google Calendar, Outlook Calendar, Meta Messenger
+// ============================================================
+
+type ProviderSpec = {
+  id: "google_calendar" | "outlook_calendar" | "meta_messenger";
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  brandClass: string;
+  fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string }[];
+  webhookPath?: string;
+  helpUrl?: string;
+};
+
+const PROVIDER_SPECS: ProviderSpec[] = [
+  {
+    id: "google_calendar",
+    title: "Google Calendar",
+    description: "Two-way sync appointments with the user's Google Calendar.",
+    icon: CalendarIcon,
+    brandClass: "from-blue-500/15 to-emerald-500/10 text-blue-600",
+    fields: [
+      { key: "client_id", label: "OAuth Client ID", placeholder: "xxx.apps.googleusercontent.com" },
+      { key: "client_secret", label: "OAuth Client Secret", placeholder: "GOCSPX-…", secret: true },
+      { key: "calendar_id", label: "Calendar ID", placeholder: "primary", hint: "Leave 'primary' for the default calendar" },
+      { key: "refresh_token", label: "OAuth Refresh Token", placeholder: "Paste after completing OAuth", secret: true, hint: "Required to keep access; obtained from Google OAuth playground or your own flow" },
+    ],
+    webhookPath: "/api/public/integrations/google/callback",
+    helpUrl: "https://console.cloud.google.com/apis/credentials",
+  },
+  {
+    id: "outlook_calendar",
+    title: "Outlook Calendar",
+    description: "Two-way sync appointments with Microsoft 365 / Outlook calendars.",
+    icon: Mail,
+    brandClass: "from-sky-500/15 to-indigo-500/10 text-sky-600",
+    fields: [
+      { key: "client_id", label: "Application (Client) ID", placeholder: "00000000-0000-0000-…" },
+      { key: "client_secret", label: "Client Secret Value", placeholder: "Paste from Entra App Registration", secret: true },
+      { key: "tenant_id", label: "Tenant ID", placeholder: "common", hint: "'common' for personal + work accounts" },
+      { key: "refresh_token", label: "OAuth Refresh Token", placeholder: "Paste after completing OAuth", secret: true },
+    ],
+    webhookPath: "/api/public/integrations/outlook/callback",
+    helpUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+  },
+  {
+    id: "meta_messenger",
+    title: "Meta Messenger & Instagram DM",
+    description: "Receive and reply to Facebook Page messages and Instagram DMs.",
+    icon: Instagram,
+    brandClass: "from-pink-500/15 to-purple-500/10 text-pink-600",
+    fields: [
+      { key: "page_id", label: "Facebook Page ID", placeholder: "1234567890" },
+      { key: "page_access_token", label: "Page Access Token", placeholder: "EAAG…", secret: true, hint: "Long-lived token from Meta for Developers" },
+      { key: "ig_business_account_id", label: "Instagram Business Account ID", placeholder: "Optional — for IG DMs" },
+      { key: "verify_token", label: "Webhook Verify Token", placeholder: "Pick any secret string" },
+    ],
+    webhookPath: "/api/public/integrations/meta/webhook",
+    helpUrl: "https://developers.facebook.com/apps",
+  },
+];
+
+const integrationsOpts = queryOptions({
+  queryKey: ["integrations"],
+  queryFn: () => listIntegrations(),
+  refetchInterval: 15000,
+});
+
+function IntegrationsPanel() {
+  const { data } = useQuery(integrationsOpts);
+  const qc = useQueryClient();
+  const save = useServerFn(saveIntegration);
+  const test = useServerFn(testIntegration);
+  const disc = useServerFn(disconnectIntegration);
+  const rows: any[] = data?.integrations ?? [];
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-dashed bg-secondary/30 p-4 text-xs text-muted-foreground">
+        <strong className="text-foreground">Optional integrations.</strong> Inboxly fully works without these.
+        Connect when you're ready — credentials are stored encrypted per workspace and never leave the server.
+      </div>
+
+      {PROVIDER_SPECS.map((spec) => {
+        const row = rows.find((r) => r.provider === spec.id);
+        return (
+          <IntegrationCard
+            key={spec.id}
+            spec={spec}
+            row={row}
+            onSave={async (config) => {
+              await save({ data: { provider: spec.id, config } });
+              qc.invalidateQueries({ queryKey: ["integrations"] });
+              toast.success(`${spec.title} saved`);
+            }}
+            onTest={async () => {
+              const r: any = await test({ data: { provider: spec.id } });
+              qc.invalidateQueries({ queryKey: ["integrations"] });
+              r?.ok ? toast.success(`${spec.title} connected ✓`) : toast.error(r?.error ?? "Test failed");
+            }}
+            onDisconnect={async () => {
+              await disc({ data: { provider: spec.id } });
+              qc.invalidateQueries({ queryKey: ["integrations"] });
+              toast.success(`${spec.title} disconnected`);
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function IntegrationCard({
+  spec, row, onSave, onTest, onDisconnect,
+}: {
+  spec: ProviderSpec; row?: any;
+  onSave: (cfg: Record<string, any>) => Promise<void>;
+  onTest: () => Promise<void>;
+  onDisconnect: () => Promise<void>;
+}) {
+  const cfg = (row?.config ?? {}) as Record<string, any>;
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const f of spec.fields) {
+      if (f.secret) initial[f.key] = "";
+      else initial[f.key] = (cfg[f.key] as string) ?? "";
+    }
+    return initial;
+  });
+  const [busy, setBusy] = useState<"save" | "test" | "dc" | null>(null);
+  const Icon = spec.icon;
+  const status = row?.status ?? "pending";
+  const webhookUrl = spec.webhookPath && typeof window !== "undefined"
+    ? `${window.location.origin}${spec.webhookPath}`
+    : "";
+
+  const copy = (t: string) => { navigator.clipboard.writeText(t); toast.success("Copied"); };
+
+  const handleSave = async () => {
+    setBusy("save");
+    try {
+      const payload: Record<string, any> = {};
+      for (const f of spec.fields) {
+        if (f.secret) {
+          if (values[f.key]) payload[f.key] = values[f.key];
+        } else {
+          payload[f.key] = values[f.key] || null;
+        }
+      }
+      await onSave(payload);
+      // clear secret inputs so they don't linger
+      const reset: Record<string, string> = { ...values };
+      for (const f of spec.fields) if (f.secret) reset[f.key] = "";
+      setValues(reset);
+    } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
+    finally { setBusy(null); }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className={cn("flex items-start justify-between gap-3 bg-gradient-to-br p-5", spec.brandClass)}>
+        <div className="flex items-start gap-3">
+          <div className="rounded-lg bg-background/80 p-2 shadow-sm">
+            <Icon className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="font-display text-base font-semibold text-foreground">{spec.title}</h3>
+              <StatusBadge status={status} />
+            </div>
+            <p className="mt-0.5 text-xs text-foreground/70">{spec.description}</p>
+            {row?.last_tested_at && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Last tested {new Date(row.last_tested_at).toLocaleString()}
+              </p>
+            )}
+            {row?.last_error && (
+              <p className="mt-1 text-[11px] text-destructive">{row.last_error}</p>
+            )}
+          </div>
+        </div>
+        {spec.helpUrl && (
+          <a
+            href={spec.helpUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[11px] font-medium text-primary hover:underline"
+          >
+            Get credentials →
+          </a>
+        )}
+      </div>
+
+      <div className="space-y-4 p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {spec.fields.map((f) => {
+            const isSet = !!cfg[`${f.key}_set`];
+            return (
+              <Field
+                key={f.key}
+                label={f.label}
+                hint={f.hint ?? (f.secret ? (isSet ? "Saved — leave blank to keep" : "Required") : undefined)}
+              >
+                <Input
+                  type={f.secret ? "password" : "text"}
+                  value={values[f.key]}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                  placeholder={f.secret && isSet ? (cfg[f.key] as string) ?? "••••" : f.placeholder}
+                />
+              </Field>
+            );
+          })}
+        </div>
+
+        {webhookUrl && (
+          <div className="rounded-md border border-dashed border-border bg-secondary/40 p-3">
+            <div className="mb-1 flex items-center justify-between">
+              <div className="text-xs font-medium">
+                {spec.id === "meta_messenger" ? "Webhook URL" : "OAuth Redirect URI"}
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => copy(webhookUrl)}>
+                <Copy className="h-3 w-3" />Copy
+              </Button>
+            </div>
+            <code className="block break-all text-xs text-muted-foreground">{webhookUrl}</code>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Paste this into your {spec.title} app configuration.
+            </p>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleSave} disabled={busy === "save"} className="gradient-brand border-0 text-white">
+            {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
+            Save
+          </Button>
+          <Button variant="outline" onClick={async () => { setBusy("test"); try { await onTest(); } finally { setBusy(null); } }} disabled={busy === "test"}>
+            {busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+            Test connection
+          </Button>
+          {row && (
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={async () => { setBusy("dc"); try { await onDisconnect(); } finally { setBusy(null); } }}
+              disabled={busy === "dc"}
+            >
+              {busy === "dc" ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+              Disconnect
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 

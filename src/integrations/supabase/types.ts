@@ -493,6 +493,45 @@ export type Database = {
         }
         Relationships: []
       }
+      integrations: {
+        Row: {
+          config: Json
+          created_at: string
+          id: string
+          is_connected: boolean
+          last_error: string | null
+          last_tested_at: string | null
+          owner_id: string
+          provider: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          id?: string
+          is_connected?: boolean
+          last_error?: string | null
+          last_tested_at?: string | null
+          owner_id: string
+          provider: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          id?: string
+          is_connected?: boolean
+          last_error?: string | null
+          last_tested_at?: string | null
+          owner_id?: string
+          provider?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       kb_chunks: {
         Row: {
           chunk_index: number
