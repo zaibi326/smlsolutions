@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { listPipeline, updateContactStage, updateContactCrm, STAGES } from "@/lib/crm.functions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { initials } from "@/lib/format";
 import { toast } from "sonner";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Search, Flame } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const opts = queryOptions({ queryKey: ["pipeline"], queryFn: () => listPipeline() });
 
@@ -20,13 +21,13 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
   component: PipelinePage,
 });
 
-const STAGE_META: Record<string, { label: string; color: string }> = {
-  new: { label: "New", color: "bg-muted text-muted-foreground" },
-  contacted: { label: "Contacted", color: "bg-blue-500/15 text-blue-600" },
-  qualified: { label: "Qualified", color: "bg-emerald-500/15 text-emerald-600" },
-  proposal: { label: "Proposal", color: "bg-amber-500/15 text-amber-600" },
-  won: { label: "Won", color: "bg-primary/15 text-primary" },
-  lost: { label: "Lost", color: "bg-destructive/15 text-destructive" },
+const STAGE_META: Record<string, { label: string; color: string; accent: string }> = {
+  new: { label: "New", color: "bg-muted text-muted-foreground", accent: "border-t-muted-foreground/40" },
+  contacted: { label: "Contacted", color: "bg-blue-500/15 text-blue-600", accent: "border-t-blue-500" },
+  qualified: { label: "Qualified", color: "bg-emerald-500/15 text-emerald-600", accent: "border-t-emerald-500" },
+  proposal: { label: "Proposal", color: "bg-amber-500/15 text-amber-600", accent: "border-t-amber-500" },
+  won: { label: "Won", color: "bg-primary/15 text-primary", accent: "border-t-primary" },
+  lost: { label: "Lost", color: "bg-destructive/15 text-destructive", accent: "border-t-destructive" },
 };
 
 function PipelinePage() {
@@ -34,88 +35,129 @@ function PipelinePage() {
   const qc = useQueryClient();
   const moveFn = useServerFn(updateContactStage);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [overStage, setOverStage] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [hotOnly, setHotOnly] = useState(false);
+
+  const filtered = useMemo(() => data.contacts.filter((c: any) => {
+    if (hotOnly && (c.lead_score ?? 0) < 70) return false;
+    if (!q) return true;
+    const text = [c.name, c.phone, c.email, ...(c.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
+    return text.includes(q.toLowerCase());
+  }), [data.contacts, q, hotOnly]);
 
   const grouped = STAGES.reduce((acc, s) => {
-    acc[s] = data.contacts.filter((c: any) => (c.lead_stage ?? "new") === s);
+    acc[s] = filtered.filter((c: any) => (c.lead_stage ?? "new") === s);
     return acc;
   }, {} as Record<string, any[]>);
 
   const onDrop = async (stage: string) => {
+    setOverStage(null);
     if (!draggingId) return;
     const id = draggingId;
     setDraggingId(null);
+    const current = data.contacts.find((c: any) => c.id === id);
+    if (current?.lead_stage === stage) return;
     try {
       qc.setQueryData(["pipeline"], (old: any) => ({
         contacts: (old?.contacts ?? []).map((c: any) => c.id === id ? { ...c, lead_stage: stage } : c),
       }));
       await moveFn({ data: { id, lead_stage: stage as any } });
-      toast.success("Stage updated");
+      toast.success(`Moved to ${STAGE_META[stage].label}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Move failed");
       qc.invalidateQueries({ queryKey: ["pipeline"] });
     }
   };
 
-  const totalValue = data.contacts
-    .filter((c: any) => c.lead_stage !== "lost" && c.lead_stage !== "won")
+  const totalValue = filtered.filter((c: any) => c.lead_stage !== "lost" && c.lead_stage !== "won")
     .reduce((s: number, c: any) => s + (Number(c.deal_value) || 0), 0);
-  const wonValue = data.contacts
-    .filter((c: any) => c.lead_stage === "won")
+  const wonValue = filtered.filter((c: any) => c.lead_stage === "won")
     .reduce((s: number, c: any) => s + (Number(c.deal_value) || 0), 0);
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between border-b border-border bg-card px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
         <div>
           <h1 className="font-display text-2xl font-semibold">Sales Pipeline</h1>
-          <p className="text-sm text-muted-foreground">Drag leads between stages · {data.contacts.length} total</p>
+          <p className="text-sm text-muted-foreground">Drag leads between stages · {filtered.length} of {data.contacts.length}</p>
         </div>
-        <div className="flex gap-6 text-sm">
-          <div><div className="text-xs text-muted-foreground">Pipeline value</div><div className="font-semibold">${totalValue.toLocaleString()}</div></div>
-          <div><div className="text-xs text-muted-foreground">Won</div><div className="font-semibold text-primary">${wonValue.toLocaleString()}</div></div>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Search leads..." value={q} onChange={(e) => setQ(e.target.value)} className="h-9 w-56 pl-8" />
+          </div>
+          <Button variant={hotOnly ? "default" : "outline"} size="sm" onClick={() => setHotOnly(v => !v)} className="gap-1">
+            <Flame className="h-3.5 w-3.5" /> Hot
+          </Button>
+          <div className="flex gap-5 text-sm">
+            <div><div className="text-xs text-muted-foreground">Pipeline</div><div className="font-semibold">${totalValue.toLocaleString()}</div></div>
+            <div><div className="text-xs text-muted-foreground">Won</div><div className="font-semibold text-primary">${wonValue.toLocaleString()}</div></div>
+          </div>
         </div>
       </header>
 
       <div className="scrollbar-thin flex-1 overflow-auto p-4">
         <div className="flex gap-3 min-w-max">
-          {STAGES.map((stage) => (
-            <div
-              key={stage}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => onDrop(stage)}
-              className="w-72 shrink-0 rounded-lg border border-border bg-card"
-            >
-              <div className="flex items-center justify-between border-b border-border p-3">
-                <div className="flex items-center gap-2">
-                  <Badge className={STAGE_META[stage].color}>{STAGE_META[stage].label}</Badge>
-                  <span className="text-xs text-muted-foreground">{grouped[stage].length}</span>
+          {STAGES.map((stage) => {
+            const stageValue = grouped[stage].reduce((s: number, c: any) => s + (Number(c.deal_value) || 0), 0);
+            const isOver = overStage === stage && draggingId !== null;
+            return (
+              <div
+                key={stage}
+                onDragOver={(e) => { e.preventDefault(); if (overStage !== stage) setOverStage(stage); }}
+                onDragLeave={() => setOverStage(o => o === stage ? null : o)}
+                onDrop={() => onDrop(stage)}
+                className={cn(
+                  "w-72 shrink-0 rounded-lg border bg-card border-t-4 transition-all",
+                  STAGE_META[stage].accent,
+                  isOver ? "border-primary ring-2 ring-primary/30 bg-primary/5" : "border-border"
+                )}
+              >
+                <div className="flex items-center justify-between border-b border-border p-3">
+                  <div className="flex items-center gap-2">
+                    <Badge className={STAGE_META[stage].color}>{STAGE_META[stage].label}</Badge>
+                    <span className="text-xs text-muted-foreground">{grouped[stage].length}</span>
+                  </div>
+                  {stageValue > 0 && <span className="text-xs font-medium text-muted-foreground">${stageValue.toLocaleString()}</span>}
+                </div>
+                <div className="space-y-2 p-2 min-h-[200px]">
+                  {grouped[stage].map((c: any) => (
+                    <LeadCard key={c.id} contact={c} dragging={draggingId === c.id}
+                      onDragStart={() => setDraggingId(c.id)}
+                      onDragEnd={() => { setDraggingId(null); setOverStage(null); }} />
+                  ))}
+                  {grouped[stage].length === 0 && (
+                    <div className={cn("py-8 text-center text-xs", isOver ? "text-primary font-medium" : "text-muted-foreground")}>
+                      {isOver ? "Drop here" : "No leads"}
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className="space-y-2 p-2 min-h-[200px]">
-                {grouped[stage].map((c: any) => (
-                  <LeadCard key={c.id} contact={c} onDragStart={() => setDraggingId(c.id)} />
-                ))}
-                {grouped[stage].length === 0 && (
-                  <div className="py-8 text-center text-xs text-muted-foreground">Drop leads here</div>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
   );
 }
 
-function LeadCard({ contact, onDragStart }: { contact: any; onDragStart: () => void }) {
+function LeadCard({ contact, dragging, onDragStart, onDragEnd }: { contact: any; dragging: boolean; onDragStart: () => void; onDragEnd: () => void }) {
   const [open, setOpen] = useState(false);
   const overdue = contact.next_followup_at && new Date(contact.next_followup_at) < new Date();
+  const score = contact.lead_score ?? 0;
+  const isHot = score >= 70;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <div
         draggable
         onDragStart={onDragStart}
-        className="cursor-grab rounded-md border border-border bg-background p-3 text-sm shadow-soft hover:border-primary/40 active:cursor-grabbing"
+        onDragEnd={onDragEnd}
+        className={cn(
+          "cursor-grab rounded-md border bg-background p-3 text-sm shadow-soft transition-all hover:border-primary/40 active:cursor-grabbing",
+          dragging ? "opacity-40 scale-95" : "opacity-100",
+          isHot ? "border-destructive/40" : "border-border"
+        )}
       >
         <div className="flex items-start gap-2">
           <GripVertical className="mt-0.5 h-3 w-3 text-muted-foreground" />
@@ -123,7 +165,10 @@ function LeadCard({ contact, onDragStart }: { contact: any; onDragStart: () => v
             <div className="flex items-center gap-2">
               <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-[10px] font-semibold uppercase text-primary">{initials(contact.name, contact.phone)}</div>
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{contact.name || contact.phone}</div>
+                <div className="flex items-center gap-1 truncate font-medium">
+                  {isHot && <Flame className="h-3 w-3 text-destructive shrink-0" />}
+                  <span className="truncate">{contact.name || contact.phone}</span>
+                </div>
                 <div className="truncate text-[11px] text-muted-foreground">{contact.phone}</div>
               </div>
             </div>
@@ -131,7 +176,7 @@ function LeadCard({ contact, onDragStart }: { contact: any; onDragStart: () => v
               {Number(contact.deal_value) > 0 && (
                 <Badge variant="secondary" className="text-[10px]">${Number(contact.deal_value).toLocaleString()}</Badge>
               )}
-              <Badge variant="outline" className="text-[10px]">Score {contact.lead_score ?? 0}</Badge>
+              <Badge variant="outline" className={cn("text-[10px]", isHot && "border-destructive/40 text-destructive")}>Score {score}</Badge>
               {overdue && <Badge className="bg-destructive/15 text-[10px] text-destructive">Overdue</Badge>}
             </div>
             <SheetTrigger asChild>
