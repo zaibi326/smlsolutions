@@ -106,6 +106,7 @@ export const savePrompt = createServerFn({ method: "POST" })
     category: z.string().min(1).max(40).optional(),
     intent_keywords: z.array(z.string().min(1).max(60)).max(40).optional(),
     description: z.string().max(500).optional().nullable(),
+    ab_variant: z.string().max(40).optional().nullable(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -123,6 +124,7 @@ export const savePrompt = createServerFn({ method: "POST" })
       category,
       intent_keywords: data.intent_keywords ?? [],
       description: data.description ?? null,
+      ab_variant: data.ab_variant ?? null,
     };
     if (data.id) {
       const { error } = await supabase.from("ai_prompts").update(payload)
