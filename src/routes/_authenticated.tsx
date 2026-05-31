@@ -101,7 +101,7 @@ function AuthenticatedLayout() {
           </button>
         </div>
         <nav className="flex-1 space-y-1 p-3">
-          {NAV.map((n) => {
+          {visibleNav.map((n) => {
             const active = loc.pathname.startsWith(n.to);
             return (
               <Link
