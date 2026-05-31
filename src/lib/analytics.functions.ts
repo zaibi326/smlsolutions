@@ -16,7 +16,6 @@ export const getAnalytics = createServerFn({ method: "GET" })
       supabase.from("messages").select("created_at, sender").eq("owner_id", userId).gte("created_at", since).order("created_at"),
     ]);
 
-    // Bucket by day
     const days: Record<string, { in: number; ai: number }> = {};
     for (let i = 13; i >= 0; i--) {
       const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
@@ -41,4 +40,93 @@ export const getAnalytics = createServerFn({ method: "GET" })
       },
       series,
     };
+  });
+
+// Deep analytics: source performance, AI vs Human split, response speed by day
+export const getDeepAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+
+    const [contactsRes, msgsRes, convosRes] = await Promise.all([
+      supabase.from("contacts").select("lead_source, lead_stage, deal_value, qualification, created_at").eq("owner_id", userId),
+      supabase.from("messages").select("sender, conversation_id, created_at").eq("owner_id", userId).gte("created_at", since).order("created_at"),
+      supabase.from("conversations").select("mode").eq("owner_id", userId),
+    ]);
+
+    const contacts = contactsRes.data ?? [];
+    const msgs = msgsRes.data ?? [];
+    const convos = convosRes.data ?? [];
+
+    // ---- Source performance
+    const sources: Record<string, { leads: number; won: number; value: number }> = {};
+    for (const c of contacts) {
+      const src = (c.lead_source as string) || "Unknown";
+      if (!sources[src]) sources[src] = { leads: 0, won: 0, value: 0 };
+      sources[src].leads++;
+      if (c.lead_stage === "won") {
+        sources[src].won++;
+        sources[src].value += Number(c.deal_value) || 0;
+      }
+    }
+    const sourcePerformance = Object.entries(sources)
+      .map(([source, v]) => ({ source, leads: v.leads, won: v.won, value: v.value, conversion: v.leads ? Math.round((v.won / v.leads) * 100) : 0 }))
+      .sort((a, b) => b.leads - a.leads)
+      .slice(0, 8);
+
+    // ---- AI vs Human handled (by message count + conversation mode)
+    let aiCount = 0, humanCount = 0, contactCount = 0;
+    for (const m of msgs) {
+      if (m.sender === "ai") aiCount++;
+      else if (m.sender === "user") humanCount++;
+      else if (m.sender === "contact") contactCount++;
+    }
+    const aiVsHuman = [
+      { name: "AI Agent", value: aiCount, color: "var(--color-primary)" },
+      { name: "Human", value: humanCount, color: "var(--color-chart-2)" },
+    ];
+    const modeBreakdown = {
+      ai: convos.filter((c) => c.mode === "ai").length,
+      manual: convos.filter((c) => c.mode === "manual").length,
+    };
+
+    // ---- Response speed by day (avg first-AI/user reply after each inbound, per day)
+    const byDay: Record<string, { inbound: { cid: string; at: number }[]; outbound: { cid: string; at: number }[] }> = {};
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      byDay[d] = { inbound: [], outbound: [] };
+    }
+    for (const m of msgs) {
+      const d = (m.created_at as string).slice(0, 10);
+      if (!byDay[d]) continue;
+      const at = new Date(m.created_at as string).getTime();
+      if (m.sender === "contact") byDay[d].inbound.push({ cid: m.conversation_id as string, at });
+      else byDay[d].outbound.push({ cid: m.conversation_id as string, at });
+    }
+    const responseSpeed = Object.entries(byDay).map(([date, v]) => {
+      let totalDelay = 0, n = 0;
+      for (const inb of v.inbound) {
+        const reply = v.outbound.find((o) => o.cid === inb.cid && o.at >= inb.at);
+        if (reply) { totalDelay += (reply.at - inb.at) / 1000; n++; }
+      }
+      return { date: date.slice(5), avgSec: n ? Math.round(totalDelay / n) : 0, replies: n };
+    });
+
+    // ---- Lead growth (cumulative)
+    const leadsByDay: Record<string, number> = {};
+    for (let i = 13; i >= 0; i--) {
+      leadsByDay[new Date(Date.now() - i * 86400000).toISOString().slice(0, 10)] = 0;
+    }
+    for (const c of contacts) {
+      const d = (c.created_at as string).slice(0, 10);
+      if (leadsByDay[d] !== undefined) leadsByDay[d]++;
+    }
+    let cum = 0;
+    const leadGrowth = Object.entries(leadsByDay).map(([date, n]) => {
+      cum += n;
+      return { date: date.slice(5), new: n, total: cum };
+    });
+
+    return { sourcePerformance, aiVsHuman, modeBreakdown, responseSpeed, leadGrowth };
   });
