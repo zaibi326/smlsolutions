@@ -112,10 +112,15 @@ export type Database = {
           duration_minutes: number
           external_event_id: string | null
           external_url: string | null
+          followup_sent_at: string | null
           id: string
           metadata: Json
           notes: string | null
+          outcome: string | null
+          outcome_notes: string | null
           owner_id: string
+          reminder_sent_1h_at: string | null
+          reminder_sent_24h_at: string | null
           scheduled_at: string | null
           source: string
           status: string
@@ -132,10 +137,15 @@ export type Database = {
           duration_minutes?: number
           external_event_id?: string | null
           external_url?: string | null
+          followup_sent_at?: string | null
           id?: string
           metadata?: Json
           notes?: string | null
+          outcome?: string | null
+          outcome_notes?: string | null
           owner_id: string
+          reminder_sent_1h_at?: string | null
+          reminder_sent_24h_at?: string | null
           scheduled_at?: string | null
           source?: string
           status?: string
@@ -152,10 +162,15 @@ export type Database = {
           duration_minutes?: number
           external_event_id?: string | null
           external_url?: string | null
+          followup_sent_at?: string | null
           id?: string
           metadata?: Json
           notes?: string | null
+          outcome?: string | null
+          outcome_notes?: string | null
           owner_id?: string
+          reminder_sent_1h_at?: string | null
+          reminder_sent_24h_at?: string | null
           scheduled_at?: string | null
           source?: string
           status?: string
@@ -682,40 +697,49 @@ export type Database = {
       }
       lead_reminders: {
         Row: {
+          assigned_agent: string | null
           completed_at: string | null
           contact_id: string
           conversation_id: string | null
           created_at: string
           due_at: string
+          escalated_at: string | null
           id: string
           note: string | null
           owner_id: string
+          reminder_type: string | null
           status: string
           title: string
           updated_at: string
         }
         Insert: {
+          assigned_agent?: string | null
           completed_at?: string | null
           contact_id: string
           conversation_id?: string | null
           created_at?: string
           due_at: string
+          escalated_at?: string | null
           id?: string
           note?: string | null
           owner_id: string
+          reminder_type?: string | null
           status?: string
           title: string
           updated_at?: string
         }
         Update: {
+          assigned_agent?: string | null
           completed_at?: string | null
           contact_id?: string
           conversation_id?: string | null
           created_at?: string
           due_at?: string
+          escalated_at?: string | null
           id?: string
           note?: string | null
           owner_id?: string
+          reminder_type?: string | null
           status?: string
           title?: string
           updated_at?: string
