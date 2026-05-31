@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
+import { startOAuth } from "@/lib/integrations-oauth.functions";
 
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
