@@ -438,6 +438,20 @@ async function drainConversation(ctx: {
         else if (q.qualification === "warm") updates.lead_stage = "contacted";
       }
       await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
+
+      // Persist AI intelligence onto the conversation row for the inbox
+      const priority =
+        (q.lead_score ?? 0) +
+        (q.urgency === "high" ? 30 : q.urgency === "medium" ? 15 : 0) +
+        (q.is_hot_lead ? 25 : 0);
+      await supabaseAdmin.from("conversations").update({
+        ai_summary: q.summary?.slice(0, 600) ?? null,
+        urgency: q.urgency ?? null,
+        buying_intent: q.intent ?? null,
+        ai_priority: priority,
+        ai_analyzed_at: new Date().toISOString(),
+      } as any).eq("id", convoId);
+
       await supabaseAdmin.from("lead_activities").insert({
         owner_id: ownerId, contact_id: contactId, activity_type: "qualification",
         description: q.summary, metadata: q as any,
