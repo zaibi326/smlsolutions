@@ -61,43 +61,55 @@ export type Database = {
       }
       ai_prompts: {
         Row: {
+          ab_variant: string | null
           category: string
           created_at: string
           description: string | null
           id: string
           intent_keywords: string[] | null
           is_active: boolean | null
+          last_used_at: string | null
           model: string
           name: string
           owner_id: string
+          success_count: number
           system_prompt: string
           updated_at: string
+          usage_count: number
         }
         Insert: {
+          ab_variant?: string | null
           category?: string
           created_at?: string
           description?: string | null
           id?: string
           intent_keywords?: string[] | null
           is_active?: boolean | null
+          last_used_at?: string | null
           model?: string
           name: string
           owner_id: string
+          success_count?: number
           system_prompt: string
           updated_at?: string
+          usage_count?: number
         }
         Update: {
+          ab_variant?: string | null
           category?: string
           created_at?: string
           description?: string | null
           id?: string
           intent_keywords?: string[] | null
           is_active?: boolean | null
+          last_used_at?: string | null
           model?: string
           name?: string
           owner_id?: string
+          success_count?: number
           system_prompt?: string
           updated_at?: string
+          usage_count?: number
         }
         Relationships: []
       }
@@ -194,6 +206,7 @@ export type Database = {
           faqs: string | null
           id: string
           industry: string | null
+          notification_prefs: Json
           owner_id: string
           phone: string | null
           pricing: string | null
@@ -220,6 +233,7 @@ export type Database = {
           faqs?: string | null
           id?: string
           industry?: string | null
+          notification_prefs?: Json
           owner_id: string
           phone?: string | null
           pricing?: string | null
@@ -246,6 +260,7 @@ export type Database = {
           faqs?: string | null
           id?: string
           industry?: string | null
+          notification_prefs?: Json
           owner_id?: string
           phone?: string | null
           pricing?: string | null

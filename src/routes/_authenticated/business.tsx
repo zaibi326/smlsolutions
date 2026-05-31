@@ -52,6 +52,13 @@ const EMPTY: Form = {
   ai_response_style: "concise",
   ai_forbidden_topics: "",
   ai_extra_instructions: "",
+  notification_prefs: {
+    email_new_lead: true,
+    email_hot_lead: true,
+    email_appointment: true,
+    email_escalation: true,
+    inapp_all: true,
+  },
 };
 
 function BusinessPage() {
@@ -310,6 +317,26 @@ function BusinessPage() {
             placeholder="Always ask for budget before quoting…"
           />
         </Field>
+      </Section>
+
+      <Section title="Notifications">
+        {[
+          ["email_new_lead", "Email me on new lead"],
+          ["email_hot_lead", "Email me when a lead turns Hot"],
+          ["email_appointment", "Email me on appointment booked / completed"],
+          ["email_escalation", "Email me on escalations"],
+          ["inapp_all", "Show in-app toasts for all of the above"],
+        ].map(([k, label]) => (
+          <label key={k} className="flex cursor-pointer items-center justify-between rounded-md border border-border bg-background px-3 py-2 sm:col-span-2">
+            <span className="text-sm">{label}</span>
+            <input
+              type="checkbox"
+              checked={!!f.notification_prefs?.[k]}
+              onChange={(e) => set("notification_prefs", { ...(f.notification_prefs ?? {}), [k]: e.target.checked })}
+              className="h-4 w-4 accent-primary"
+            />
+          </label>
+        ))}
       </Section>
 
       <div className="flex justify-end">

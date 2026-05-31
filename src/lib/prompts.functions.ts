@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { DEFAULT_ERP_TAX_PROMPT } from "./ai.server";
+import { DEFAULT_ERP_TAX_PROMPT, callAI } from "./ai.server";
 
 const MODELS = [
   "google/gemini-3-flash-preview",
@@ -106,6 +106,7 @@ export const savePrompt = createServerFn({ method: "POST" })
     category: z.string().min(1).max(40).optional(),
     intent_keywords: z.array(z.string().min(1).max(60)).max(40).optional(),
     description: z.string().max(500).optional().nullable(),
+    ab_variant: z.string().max(40).optional().nullable(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -123,6 +124,7 @@ export const savePrompt = createServerFn({ method: "POST" })
       category,
       intent_keywords: data.intent_keywords ?? [],
       description: data.description ?? null,
+      ab_variant: data.ab_variant ?? null,
     };
     if (data.id) {
       const { error } = await supabase.from("ai_prompts").update(payload)
@@ -164,4 +166,40 @@ export const createFromTemplate = createServerFn({ method: "POST" })
     }).select("id").single();
     if (error) throw new Error(error.message);
     return { id: created.id };
+  });
+
+// Phase E: sandbox — test a prompt against a sample inbound message
+export const testPrompt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    system_prompt: z.string().min(5).max(20000),
+    model: z.string().min(2).max(80),
+    user_message: z.string().min(1).max(2000),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const started = Date.now();
+    try {
+      const reply = await callAI(
+        [
+          { role: "system", content: data.system_prompt },
+          { role: "user", content: data.user_message },
+        ],
+        data.model,
+      );
+      return { ok: true as const, reply, latency_ms: Date.now() - started };
+    } catch (e) {
+      return { ok: false as const, error: (e as Error).message, latency_ms: Date.now() - started };
+    }
+  });
+
+// Phase E: per-prompt usage stats
+export const getPromptStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("ai_prompts")
+      .select("id,name,category,usage_count,success_count,last_used_at,ab_variant")
+      .eq("owner_id", context.userId)
+      .order("usage_count", { ascending: false });
+    return { stats: data ?? [] };
   });
