@@ -23,6 +23,7 @@ import {
   Calendar,
   Kanban,
   Bell,
+  Users2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,7 @@ const NAV = [
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
   { to: "/prompts", icon: Bot, label: "Agent Prompts" },
+  { to: "/team", icon: Users2, label: "Team" },
   { to: "/settings", icon: SettingsIcon, label: "Settings" },
 ] as const;
 

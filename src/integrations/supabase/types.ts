@@ -61,8 +61,11 @@ export type Database = {
       }
       ai_prompts: {
         Row: {
+          category: string
           created_at: string
+          description: string | null
           id: string
+          intent_keywords: string[] | null
           is_active: boolean | null
           model: string
           name: string
@@ -71,8 +74,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          category?: string
           created_at?: string
+          description?: string | null
           id?: string
+          intent_keywords?: string[] | null
           is_active?: boolean | null
           model?: string
           name: string
@@ -81,8 +87,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          category?: string
           created_at?: string
+          description?: string | null
           id?: string
+          intent_keywords?: string[] | null
           is_active?: boolean | null
           model?: string
           name?: string
@@ -865,6 +874,72 @@ export type Database = {
         }
         Relationships: []
       }
+      team_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          role: Database["public"]["Enums"]["app_role"]
+          status: string
+          token: string
+          workspace_owner_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by: string
+          role?: Database["public"]["Enums"]["app_role"]
+          status?: string
+          token?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          status?: string
+          token?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          created_at: string
+          id: string
+          member_user_id: string
+          role: Database["public"]["Enums"]["app_role"]
+          workspace_owner_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          member_user_id: string
+          role?: Database["public"]["Enums"]["app_role"]
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          member_user_id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -998,6 +1073,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_workspace_member: {
+        Args: { _user_id: string; _workspace_owner: string }
+        Returns: boolean
+      }
       match_kb_chunks: {
         Args: {
           _match_count?: number
@@ -1013,7 +1092,14 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "agent" | "member" | "manager" | "sales_agent"
+      app_role:
+        | "admin"
+        | "agent"
+        | "member"
+        | "manager"
+        | "sales_agent"
+        | "sales"
+        | "support"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1141,7 +1227,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "agent", "member", "manager", "sales_agent"],
+      app_role: [
+        "admin",
+        "agent",
+        "member",
+        "manager",
+        "sales_agent",
+        "sales",
+        "support",
+      ],
     },
   },
 } as const
