@@ -851,3 +851,168 @@ function IntegrationCard({
 }
 
 
+
+function ApiKeysPanel() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["api-keys"], queryFn: () => listApiKeys() });
+  const create = useServerFn(createApiKey);
+  const revoke = useServerFn(revokeApiKey);
+  const [name, setName] = useState("");
+  const [newToken, setNewToken] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleCreate = async () => {
+    if (!name.trim()) return toast.error("Name required");
+    setBusy(true);
+    try {
+      const r = await create({ data: { name } });
+      setNewToken(r.token); setName("");
+      qc.invalidateQueries({ queryKey: ["api-keys"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="rounded-xl border bg-card p-6 space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold flex items-center gap-2"><KeyRound className="h-5 w-5 text-primary" />API Keys</h2>
+        <p className="text-sm text-muted-foreground">Let external systems push leads into Inboxly via the public API. Use the <code className="rounded bg-secondary px-1">X-API-Key</code> header on <code className="rounded bg-secondary px-1">POST /api/public/v1/leads</code> and <code className="rounded bg-secondary px-1">/api/public/v1/events</code>.</p>
+      </div>
+
+      {newToken && (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3">
+          <div className="text-xs font-medium text-amber-700 mb-1">Copy this key now — it won't be shown again</div>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 overflow-x-auto rounded bg-background px-2 py-1 text-xs">{newToken}</code>
+            <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(newToken); toast.success("Copied"); }}><Copy className="h-3 w-3" /></Button>
+            <Button size="sm" variant="ghost" onClick={() => setNewToken(null)}>Dismiss</Button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name e.g. Website form" />
+        <Button onClick={handleCreate} disabled={busy} className="gradient-brand border-0 text-white">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plug className="h-4 w-4" />} Create
+        </Button>
+      </div>
+
+      <div className="space-y-2">
+        {list.data?.keys.length === 0 && <p className="text-xs text-muted-foreground">No keys yet.</p>}
+        {list.data?.keys.map((k: any) => (
+          <div key={k.id} className="flex items-center justify-between rounded border p-3">
+            <div className="min-w-0">
+              <div className="font-medium text-sm flex items-center gap-2">
+                {k.name}
+                {!k.is_active && <Badge variant="outline" className="text-xs">Revoked</Badge>}
+              </div>
+              <div className="text-xs text-muted-foreground"><code>{k.key_prefix}…</code> · created {new Date(k.created_at).toLocaleDateString()} · {k.last_used_at ? `used ${new Date(k.last_used_at).toLocaleString()}` : "never used"}</div>
+            </div>
+            {k.is_active && (
+              <Button size="sm" variant="ghost" onClick={async () => {
+                if (!confirm("Revoke this key?")) return;
+                await revoke({ data: { id: k.id } });
+                qc.invalidateQueries({ queryKey: ["api-keys"] });
+              }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const HOOK_EVENTS = ["lead.created", "lead.qualified", "lead.stage_changed", "appointment.booked", "message.received"];
+
+function WebhooksPanel() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["webhooks"], queryFn: () => listWebhooks(), refetchInterval: 8000 });
+  const save = useServerFn(saveWebhook);
+  const del = useServerFn(deleteWebhook);
+  const [url, setUrl] = useState("");
+  const [events, setEvents] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
+
+  const handleAdd = async () => {
+    if (!url.startsWith("http")) return toast.error("Valid URL required");
+    setBusy(true);
+    try {
+      const r: any = await save({ data: { url, events: events as any, is_active: true } });
+      if (r?.secret) setSecret(r.secret);
+      setUrl(""); setEvents([]);
+      qc.invalidateQueries({ queryKey: ["webhooks"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  };
+
+  const toggle = (e: string) => setEvents(events.includes(e) ? events.filter(x => x !== e) : [...events, e]);
+
+  return (
+    <div className="rounded-xl border bg-card p-6 space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold flex items-center gap-2"><Webhook className="h-5 w-5 text-primary" />Outgoing Webhooks</h2>
+        <p className="text-sm text-muted-foreground">POST signed JSON to your URL on CRM events. Header: <code className="rounded bg-secondary px-1">X-Lovable-Signature</code> = HMAC-SHA256(secret, body).</p>
+      </div>
+
+      {secret && (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3">
+          <div className="text-xs font-medium text-amber-700 mb-1">Signing secret — copy it now</div>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 overflow-x-auto rounded bg-background px-2 py-1 text-xs">{secret}</code>
+            <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(secret); toast.success("Copied"); }}><Copy className="h-3 w-3" /></Button>
+            <Button size="sm" variant="ghost" onClick={() => setSecret(null)}>Dismiss</Button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourapp.com/webhooks/inboxly" />
+        <div className="flex flex-wrap gap-2">
+          {HOOK_EVENTS.map(e => (
+            <button key={e} onClick={() => toggle(e)} className={cn("rounded border px-2 py-1 text-xs", events.includes(e) ? "border-primary bg-primary/10 text-primary" : "border-border")}>{e}</button>
+          ))}
+        </div>
+        <Button onClick={handleAdd} disabled={busy} className="gradient-brand border-0 text-white">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plug className="h-4 w-4" />} Add endpoint
+        </Button>
+      </div>
+
+      <div className="space-y-2">
+        {list.data?.webhooks.length === 0 && <p className="text-xs text-muted-foreground">No endpoints yet.</p>}
+        {list.data?.webhooks.map((w: any) => (
+          <div key={w.id} className="rounded border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{w.url}</div>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {(w.events?.length ? w.events : ["all events"]).map((e: string) => <Badge key={e} variant="outline" className="text-xs">{e}</Badge>)}
+                </div>
+              </div>
+              <Button size="sm" variant="ghost" onClick={async () => {
+                if (!confirm("Delete endpoint?")) return;
+                await del({ data: { id: w.id } });
+                qc.invalidateQueries({ queryKey: ["webhooks"] });
+              }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {(list.data?.deliveries.length ?? 0) > 0 && (
+        <div>
+          <h3 className="text-sm font-medium mb-2">Recent deliveries</h3>
+          <div className="space-y-1 max-h-60 overflow-y-auto">
+            {list.data!.deliveries.map((d: any) => (
+              <div key={d.id} className="flex items-center justify-between text-xs rounded border bg-background px-2 py-1">
+                <span className="truncate">{d.event}</span>
+                <span className={cn("font-mono", d.status === "success" ? "text-success" : "text-destructive")}>{d.response_code ?? d.status}</span>
+                <span className="text-muted-foreground">{new Date(d.created_at).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
