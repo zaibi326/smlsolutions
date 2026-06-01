@@ -43,7 +43,7 @@ export const listMessages = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const [{ data: conv }, { data: msgs }] = await Promise.all([
       context.supabase.from("conversations")
-        .select("id, mode, status, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
+        .select("id, mode, status, channel, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
         .eq("id", data.conversation_id).maybeSingle(),
       context.supabase.from("messages").select("*").eq("conversation_id", data.conversation_id).order("created_at", { ascending: true }).limit(500),
     ]);
