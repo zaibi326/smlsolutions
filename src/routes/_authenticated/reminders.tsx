@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,11 +10,13 @@ import {
   deleteReminder,
 } from "@/lib/crm.functions";
 import { listContacts } from "@/lib/contacts.functions";
+import { listStaleLeads } from "@/lib/ai-suggestions.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -30,10 +32,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Bell, Check, Trash2, Plus } from "lucide-react";
+import { Bell, Check, Trash2, Plus, Snowflake, MessageSquare } from "lucide-react";
 
 const remOpts = queryOptions({ queryKey: ["reminders"], queryFn: () => listReminders() });
 const contactsOpts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
+const staleOpts = queryOptions({ queryKey: ["stale-leads"], queryFn: () => listStaleLeads(), refetchInterval: 60000 });
 
 export const Route = createFileRoute("/_authenticated/reminders")({
   head: () => ({ meta: [{ title: "Reminders — Inboxly" }] }),
@@ -92,31 +95,98 @@ function RemindersPage() {
         <NewReminderDialog contacts={c.contacts} />
       </header>
 
-      <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-6 pb-24">
-        <Section
-          title="Overdue"
-          tone="destructive"
-          items={overdue}
-          onDone={(id: string) => handle(doneFn, id, "Marked done")}
-          onDel={(id: string) => handle(delFn, id, "Deleted")}
-        />
-        <Section
-          title="Upcoming"
-          tone="primary"
-          items={upcoming}
-          onDone={(id: string) => handle(doneFn, id, "Marked done")}
-          onDel={(id: string) => handle(delFn, id, "Deleted")}
-        />
-        <Section
-          title="Completed"
-          tone="muted"
-          items={done}
-          onDel={(id: string) => handle(delFn, id, "Deleted")}
-        />
-      </div>
+      <Tabs defaultValue="reminders" className="flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 border-b border-border bg-card px-6">
+          <TabsList className="bg-transparent">
+            <TabsTrigger value="reminders" className="gap-2">
+              <Bell className="h-3.5 w-3.5" /> Reminders
+            </TabsTrigger>
+            <TabsTrigger value="stale" className="gap-2">
+              <Snowflake className="h-3.5 w-3.5" /> Stale leads
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="reminders" className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-6 pb-24 m-0">
+          <Section
+            title="Overdue"
+            tone="destructive"
+            items={overdue}
+            onDone={(id: string) => handle(doneFn, id, "Marked done")}
+            onDel={(id: string) => handle(delFn, id, "Deleted")}
+          />
+          <Section
+            title="Upcoming"
+            tone="primary"
+            items={upcoming}
+            onDone={(id: string) => handle(doneFn, id, "Marked done")}
+            onDel={(id: string) => handle(delFn, id, "Deleted")}
+          />
+          <Section
+            title="Completed"
+            tone="muted"
+            items={done}
+            onDel={(id: string) => handle(delFn, id, "Deleted")}
+          />
+        </TabsContent>
+
+        <TabsContent value="stale" className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-24 m-0">
+          <StaleLeadsPanel />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
+
+function StaleLeadsPanel() {
+  const staleQ = useQuery(staleOpts);
+  const contacts = staleQ.data?.contacts ?? [];
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      <div className="flex items-center gap-2 border-b border-border p-4">
+        <Snowflake className="h-4 w-4 text-primary" />
+        <h2 className="font-display text-lg font-semibold">Leads with no contact in 48h+</h2>
+        <Badge variant="secondary">{contacts.length}</Badge>
+      </div>
+      {staleQ.isLoading ? (
+        <div className="p-6 text-sm text-muted-foreground">Loading…</div>
+      ) : contacts.length === 0 ? (
+        <div className="p-6 text-sm text-muted-foreground">No stale leads — everyone has been touched recently. 🎉</div>
+      ) : (
+        <ul className="divide-y divide-border">
+          {contacts.map((c: any) => (
+            <li key={c.id} className="flex items-center gap-3 p-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium truncate">{c.name || c.phone}</span>
+                  <Badge variant="outline" className="capitalize text-[10px] h-4">{c.lead_stage}</Badge>
+                  {c.qualification && (
+                    <Badge variant="outline" className="capitalize text-[10px] h-4">{c.qualification}</Badge>
+                  )}
+                  {typeof c.lead_score === "number" && c.lead_score > 0 && (
+                    <Badge variant="secondary" className="text-[10px] h-4">score {c.lead_score}</Badge>
+                  )}
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  Last contacted{" "}
+                  {c.last_contacted_at
+                    ? new Date(c.last_contacted_at).toLocaleString()
+                    : "never"}
+                </div>
+              </div>
+              <Link to="/contacts">
+                <Button size="sm" variant="outline">
+                  <MessageSquare className="h-3 w-3 mr-1" /> Open
+                </Button>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 
 function Section({ title, tone, items, onDone, onDel }: any) {
   if (items.length === 0) return null;
