@@ -46,4 +46,15 @@ export async function ingestTwilioCall(args: {
   return { ok: true, contactId };
 }
 
-// TODO Phase 12+: outbound dial via Twilio Voice + ElevenLabs/Deepgram realtime AI.
+// SCAFFOLD — outbound voice (Phase 12+). Not wired to UI yet.
+// Stub interface so future Twilio Voice + ElevenLabs realtime can plug in
+// without rewriting callers.
+export interface OutboundCallArgs {
+  ownerId: string;
+  contactId?: string;
+  to: string;
+  scriptPrompt?: string;
+}
+export async function placeOutboundCall(_args: OutboundCallArgs): Promise<{ callSid: string } | { skipped: true; reason: string }> {
+  return { skipped: true, reason: "outbound_voice_not_enabled" };
+}
