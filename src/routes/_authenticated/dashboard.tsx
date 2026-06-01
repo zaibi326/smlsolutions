@@ -89,6 +89,12 @@ function Dashboard() {
     refetchInterval: 30_000,
   });
   const agents = useQuery({ queryKey: ["workspace-agents"], queryFn: () => agentsFn() });
+  const slaFn = useServerFn(getResponseMetrics);
+  const sla = useQuery({
+    queryKey: ["sla-metrics", 14],
+    queryFn: () => slaFn({ data: { days: 14, slaMinutes: 60 } }),
+    refetchInterval: 60_000,
+  });
 
   if (overview.isLoading || !overview.data) {
     return (
