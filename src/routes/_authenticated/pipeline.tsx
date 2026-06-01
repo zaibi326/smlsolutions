@@ -347,21 +347,3 @@ function CrmEditor({ contact, onClose }: { contact: any; onClose: () => void }) 
   );
 }
 
-function PipelineExportButton() {
-  const exportFn = useServerFn(exportPipelineCsv);
-  const [busy, setBusy] = useState(false);
-  const onClick = async () => {
-    setBusy(true);
-    try {
-      const r = await exportFn();
-      downloadCsv(r.csv, r.filename);
-      toast.success(`Exported ${r.count} leads`);
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setBusy(false); }
-  };
-  return (
-    <Button variant="outline" size="sm" className="gap-1" onClick={onClick} disabled={busy}>
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Export
-    </Button>
-  );
-}
