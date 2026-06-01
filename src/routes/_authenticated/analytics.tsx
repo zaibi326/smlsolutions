@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useSuspenseQuery, useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { getAnalytics, getDeepAnalytics } from "@/lib/analytics.functions";
 import { getCrmAnalytics } from "@/lib/crm.functions";
+import { getRevenueMetrics } from "@/lib/revenue-analytics.functions";
 import {
   LineChart, Line, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts";
-import { MessageSquare, Bot, Users, CheckCircle2, Activity, DollarSign, Clock, Calendar, AlertCircle, TrendingUp, Zap, User } from "lucide-react";
+import { MessageSquare, Bot, Users, CheckCircle2, Activity, DollarSign, Clock, Calendar, AlertCircle, TrendingUp, Zap, User, Receipt } from "lucide-react";
 
 const opts = queryOptions({ queryKey: ["analytics"], queryFn: () => getAnalytics() });
 const crmOpts = queryOptions({ queryKey: ["crm-analytics"], queryFn: () => getCrmAnalytics() });
@@ -35,6 +37,8 @@ function AnalyticsPage() {
   const { data } = useSuspenseQuery(opts);
   const { data: crm } = useSuspenseQuery(crmOpts);
   const { data: deep } = useSuspenseQuery(deepOpts);
+  const revFn = useServerFn(getRevenueMetrics);
+  const { data: revenue } = useQuery({ queryKey: ["revenue"], queryFn: () => revFn() });
   const t = data.totals;
 
   const stats = [
@@ -83,6 +87,54 @@ function AnalyticsPage() {
           </div>
         ))}
       </div>
+
+      {revenue && (
+        <>
+          <h2 className="mt-8 font-display text-lg font-semibold">Revenue</h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <DollarSign className="h-4 w-4 text-primary" />
+              <div className="mt-2 text-2xl font-semibold">{revenue.currency} {(revenue.collected_cents / 100).toLocaleString()}</div>
+              <div className="text-xs text-muted-foreground">Collected (90d)</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <Clock className="h-4 w-4 text-primary" />
+              <div className="mt-2 text-2xl font-semibold">{revenue.currency} {(revenue.outstanding_cents / 100).toLocaleString()}</div>
+              <div className="text-xs text-muted-foreground">Outstanding</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <AlertCircle className="h-4 w-4 text-primary" />
+              <div className="mt-2 text-2xl font-semibold">{revenue.overdue_count}</div>
+              <div className="text-xs text-muted-foreground">Unpaid invoices</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <Receipt className="h-4 w-4 text-primary" />
+              <div className="mt-2 text-2xl font-semibold">{revenue.invoice_count}</div>
+              <div className="text-xs text-muted-foreground">Total invoices</div>
+            </div>
+          </div>
+          <div className="mt-4 rounded-xl border border-border bg-card p-6 shadow-soft">
+            <h3 className="font-display text-base font-semibold">Weekly collected</h3>
+            <div className="mt-4 h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={revenue.weekly}>
+                  <defs>
+                    <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.4} />
+                      <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                  <XAxis dataKey="week" stroke="var(--color-muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--color-muted-foreground)" fontSize={12} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Area type="monotone" dataKey="collected" stroke="var(--color-primary)" fill="url(#revGrad)" name="Collected" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Message volume (14d)">
