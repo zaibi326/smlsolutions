@@ -75,7 +75,7 @@ function InboxPage() {
   );
 }
 
-type FilterKey = "all" | "unread" | "hot" | "warm" | "vip" | "ai" | "human" | "urgent" | "followup" | "booked" | "closed";
+type FilterKey = "all" | "unread" | "hot" | "warm" | "vip" | "ai" | "human" | "urgent" | "followup" | "booked" | "closed" | "pricing" | "demo";
 
 function ConversationList({ convos, activeId, onSelect, connected }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void; connected: boolean }) {
   const [q, setQ] = useState("");
@@ -97,6 +97,8 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
     followup: convos.filter((c) => c.followup_stage && !["none", "stopped", "completed"].includes(c.followup_stage)).length,
     booked: convos.filter((c) => c.lead_stage === "won").length,
     closed: convos.filter((c) => c.lead_stage === "lost").length,
+    pricing: convos.filter((c) => c.buying_intent === "pricing").length,
+    demo: convos.filter((c) => c.buying_intent === "demo").length,
   }), [convos]);
 
   const filtered = convos.filter((c) => {
@@ -113,6 +115,8 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
     if (filter === "followup") return c.followup_stage && !["none", "stopped", "completed"].includes(c.followup_stage);
     if (filter === "booked") return c.lead_stage === "won";
     if (filter === "closed") return c.lead_stage === "lost";
+    if (filter === "pricing") return c.buying_intent === "pricing";
+    if (filter === "demo") return c.buying_intent === "demo";
     return true;
   });
 
@@ -123,6 +127,8 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
     { key: "warm", label: "Warm", tone: "bg-orange-400/10 text-orange-600 border-orange-400/30" },
     { key: "vip", label: "VIP", tone: "bg-violet-500/10 text-violet-600 border-violet-500/30" },
     { key: "urgent", label: "Urgent", tone: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
+    { key: "pricing", label: "Pricing", tone: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" },
+    { key: "demo", label: "Demo", tone: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" },
     { key: "followup", label: "Follow-up" },
     { key: "booked", label: "Won" },
     { key: "closed", label: "Lost" },
