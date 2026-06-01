@@ -383,7 +383,20 @@ function EditContactForm({ contact }: { contact: any }) {
         <div><Label>Lead source</Label><Input placeholder="instagram, meta ads…" value={source} onChange={(e) => setSource(e.target.value)} /></div>
         <div><Label>Campaign</Label><Input value={campaign} onChange={(e) => setCampaign(e.target.value)} /></div>
       </div>
-      <div><Label>Service interest</Label><Input value={service} onChange={(e) => setService(e.target.value)} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Service interest</Label><Input value={service} onChange={(e) => setService(e.target.value)} /></div>
+        <div><Label>Priority</Label>
+          <Select value={priority} onValueChange={setPriority}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="low">Low</SelectItem>
+              <SelectItem value="normal">Normal</SelectItem>
+              <SelectItem value="high">High</SelectItem>
+              <SelectItem value="vip">VIP</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
       <div><Label>Follow-up stage</Label>
         <Select value={followupStage} onValueChange={setFollowupStage}>
           <SelectTrigger><SelectValue /></SelectTrigger>
