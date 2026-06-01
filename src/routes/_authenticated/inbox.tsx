@@ -38,15 +38,17 @@ function InboxPage() {
   const [activeId, setActiveId] = useState<string | null>(data.conversations[0]?.id ?? null);
   const [listConnected, setListConnected] = useState(true);
 
+  const invalidateConvos = useThrottledInvalidate(qc, ["conversations"], 1000);
+
   useEffect(() => {
     const ch = supabase.channel(`inbox-conversations-list-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, invalidateConvos)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, invalidateConvos)
       .subscribe((status) => {
         if (status === "SUBSCRIBED") setListConnected(true);
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setListConnected(false);
       });
-    const onFocus = () => qc.invalidateQueries({ queryKey: ["conversations"] });
+    const onFocus = () => invalidateConvos();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {
@@ -54,7 +56,7 @@ function InboxPage() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
     };
-  }, [qc]);
+  }, [invalidateConvos]);
 
   useEffect(() => {
     if (!activeId && data.conversations[0]) setActiveId(data.conversations[0].id);
