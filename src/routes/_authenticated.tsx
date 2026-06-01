@@ -31,6 +31,8 @@ import {
   LayoutDashboard,
   FolderKanban,
   Repeat,
+  Receipt,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -65,6 +67,8 @@ const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/projects", icon: FolderKanban, label: "Projects", roles: ["admin", "manager", "sales", "support"] },
   { to: "/workflows", icon: Zap, label: "Workflows", roles: ["admin", "manager"] },
   { to: "/sequences", icon: Repeat, label: "Sequences", roles: ["admin", "manager"] },
+  { to: "/invoices", icon: Receipt, label: "Invoices", roles: ["admin", "manager", "sales"] },
+  { to: "/proposals", icon: FileText, label: "Proposals", roles: ["admin", "manager", "sales"] },
   { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
   { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
 ];
