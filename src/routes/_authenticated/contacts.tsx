@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { listContacts, updateContact, getContactDetail, quickContactAction } from "@/lib/contacts.functions";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RealtimeStatus } from "@/components/realtime-status";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
 import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell } from "lucide-react";
@@ -46,6 +48,7 @@ function ContactsPage() {
   const [scoreBucket, setScoreBucket] = useState<ScoreBucket>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [rtConnected, setRtConnected] = useState(true);
 
   // Realtime: contacts + lead_activities + lead_reminders
   useEffect(() => {
@@ -57,8 +60,18 @@ function ContactsPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "lead_reminders" }, (p: any) => {
         qc.invalidateQueries({ queryKey: ["contact-detail", p.new?.contact_id ?? p.old?.contact_id] });
       })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") setRtConnected(true);
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRtConnected(false);
+      });
+    const onFocus = () => qc.invalidateQueries({ queryKey: ["contacts"] });
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
+    return () => {
+      supabase.removeChannel(ch);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
+    };
   }, [qc]);
 
   const allTags = useMemo(() => {
