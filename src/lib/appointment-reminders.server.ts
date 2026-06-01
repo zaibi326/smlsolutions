@@ -266,21 +266,28 @@ export async function runEscalations() {
 }
 
 // Delay warnings — emits a one-time `reminder_overdue` in-app notification for
-// any manual reminder still pending past its due_at. Idempotent via
-// lead_reminders.metadata.overdue_notified_at.
+// any manual reminder still pending past its due_at. Dedup via the notifications
+// table (metadata.reminder_id).
 export async function runOverdueReminderWarnings(limit = 100) {
   const nowIso = new Date().toISOString();
   const { data: overdue } = await supabaseAdmin
     .from("lead_reminders")
-    .select("id, owner_id, contact_id, title, due_at, assigned_agent, metadata")
+    .select("id, owner_id, contact_id, title, due_at, assigned_agent")
     .eq("status", "pending")
     .lt("due_at", nowIso)
     .limit(limit);
 
   let notified = 0;
   for (const r of overdue ?? []) {
-    const meta = (r.metadata ?? {}) as Record<string, any>;
-    if (meta.overdue_notified_at) continue;
+    const { data: existing } = await supabaseAdmin
+      .from("notifications")
+      .select("id")
+      .eq("owner_id", r.owner_id)
+      .eq("type", "reminder_overdue")
+      .contains("metadata", { reminder_id: r.id })
+      .limit(1)
+      .maybeSingle();
+    if (existing) continue;
     await emitNotification({
       ownerId: r.owner_id,
       type: "reminder_overdue",
@@ -289,13 +296,10 @@ export async function runOverdueReminderWarnings(limit = 100) {
       link: r.contact_id ? `/contacts?focus=${r.contact_id}` : "/reminders",
       metadata: { reminder_id: r.id, contact_id: r.contact_id, assigned_agent: r.assigned_agent },
     });
-    await supabaseAdmin
-      .from("lead_reminders")
-      .update({ metadata: { ...meta, overdue_notified_at: nowIso } })
-      .eq("id", r.id);
     notified++;
   }
   return { overdue_notified: notified };
 }
+
 
 
