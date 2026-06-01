@@ -66,6 +66,18 @@ export async function runDueFollowups(limit = 20) {
         continue;
       }
 
+      // Stop the nurture sequence if an appointment has been booked/scheduled.
+      const { data: appt } = await supabaseAdmin.from("appointments")
+        .select("id, status")
+        .eq("contact_id", c.id)
+        .in("status", ["requested", "scheduled", "confirmed", "completed"])
+        .limit(1).maybeSingle();
+      if (appt) {
+        await supabaseAdmin.from("contacts").update(resetFollowupPatch()).eq("id", c.id);
+        continue;
+      }
+
+
       // Build a short, polite follow-up using last 20 messages for context
       const [{ data: settings }, { data: hist }, { data: biz }] = await Promise.all([
         supabaseAdmin.from("whatsapp_settings").select("*").eq("owner_id", c.owner_id).maybeSingle(),
