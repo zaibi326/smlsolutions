@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getAnalytics, getDeepAnalytics } from "@/lib/analytics.functions";
+import { getAnalytics, getDeepAnalytics, getEmailEngagementMetrics } from "@/lib/analytics.functions";
 import { getCrmAnalytics } from "@/lib/crm.functions";
 import { getRevenueMetrics } from "@/lib/revenue-analytics.functions";
 import {
@@ -39,6 +39,8 @@ function AnalyticsPage() {
   const { data: deep } = useSuspenseQuery(deepOpts);
   const revFn = useServerFn(getRevenueMetrics);
   const { data: revenue } = useQuery({ queryKey: ["revenue"], queryFn: () => revFn() });
+  const emailFn = useServerFn(getEmailEngagementMetrics);
+  const { data: emailEng } = useQuery({ queryKey: ["email-engagement"], queryFn: () => emailFn() });
   const t = data.totals;
 
   const stats = [
