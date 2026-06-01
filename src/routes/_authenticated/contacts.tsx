@@ -168,6 +168,18 @@ function ContactsPage() {
           <Button variant="outline" size="sm" className="gap-2" onClick={onExport} disabled={busy !== null}>
             {busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
           </Button>
+          <SavedViewsMenu
+            scope="contacts"
+            currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter }}
+            onApply={(f) => {
+              if (typeof f.q === "string") setQ(f.q);
+              if (Array.isArray(f.qualFilter)) setQualFilter(f.qualFilter);
+              if (Array.isArray(f.stageFilter)) setStageFilter(f.stageFilter);
+              if (Array.isArray(f.tagFilter)) setTagFilter(f.tagFilter);
+              if (f.scoreBucket) setScoreBucket(f.scoreBucket as ScoreBucket);
+              if (typeof f.sourceFilter === "string") setSourceFilter(f.sourceFilter);
+            }}
+          />
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2">
