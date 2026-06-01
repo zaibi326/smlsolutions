@@ -144,7 +144,19 @@ export async function runEscalations() {
       .eq("status", "pending").maybeSingle();
     if (existing) continue;
 
-    // Primary: in-app notification for the assigned agent's workspace.
+    // Internal reminder row for the assigned agent's task list.
+    await supabaseAdmin.from("lead_reminders").insert({
+      owner_id: c.owner_id,
+      contact_id: c.id,
+      assigned_agent: c.assigned_agent,
+      title: `⚠ Escalate: ${c.name || c.phone} not responding`,
+      note: "All automated follow-ups (1h/24h/72h/7d) exhausted. Manual outreach needed.",
+      due_at: nowIso,
+      reminder_type: "escalation",
+      escalated_at: nowIso,
+      status: "pending",
+    });
+    // Primary: in-app notification for the workspace.
     await emitNotification({
       ownerId: c.owner_id,
       type: "escalation",
@@ -153,6 +165,7 @@ export async function runEscalations() {
       link: `/contacts?focus=${c.id}`,
       metadata: { contact_id: c.id, assigned_agent: c.assigned_agent },
     });
+
     created++;
 
     const arr = perOwner.get(c.owner_id) ?? [];
