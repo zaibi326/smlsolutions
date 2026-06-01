@@ -32,6 +32,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { NotificationBell } from "@/components/notification-bell";
+
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
