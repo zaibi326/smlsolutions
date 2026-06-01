@@ -1,2 +1,35 @@
-// TODO Phase 11+: Electronic signature flows (DocuSign / native).
-export const ESIGN_PLACEHOLDER = true;
+// Lightweight click-to-sign for proposals. No third-party dependency.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export async function signProposal(token: string, signerName: string, signerIp: string) {
+  if (!signerName || signerName.length < 2 || signerName.length > 120) {
+    throw new Error("Invalid signer name");
+  }
+  const { data: p, error } = await supabaseAdmin
+    .from("proposals")
+    .select("id, status")
+    .eq("public_token", token)
+    .maybeSingle();
+  if (error || !p) throw new Error("Proposal not found");
+  if (p.status === "signed") return { ok: true, alreadySigned: true };
+
+  const { error: uErr } = await supabaseAdmin
+    .from("proposals")
+    .update({
+      status: "signed",
+      signed_at: new Date().toISOString(),
+      signer_name: signerName.slice(0, 120),
+      signer_ip: signerIp.slice(0, 64),
+    })
+    .eq("id", p.id);
+  if (uErr) throw new Error(uErr.message);
+  return { ok: true };
+}
+
+export async function markProposalViewed(token: string) {
+  await supabaseAdmin
+    .from("proposals")
+    .update({ viewed_at: new Date().toISOString() })
+    .eq("public_token", token)
+    .is("viewed_at", null);
+}
