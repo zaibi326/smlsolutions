@@ -36,6 +36,9 @@ const schema = z.object({
   ai_response_style: z.string().min(1).max(40),
   ai_forbidden_topics: str(2000),
   ai_extra_instructions: str(4000),
+  escalation_webhook_url: z.string().trim().url().max(500).optional().nullable().or(z.literal("")),
+  default_currency: z.string().trim().max(8).optional().nullable(),
+  default_tax_rate: z.number().min(0).max(100).optional().nullable(),
   notification_prefs: z.object({
     email_new_lead: z.boolean().optional(),
     email_hot_lead: z.boolean().optional(),

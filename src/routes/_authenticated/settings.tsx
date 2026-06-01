@@ -1101,9 +1101,11 @@ function NotificationsPanel() {
   const save = useServerFn(saveBusinessProfile);
   const profile: any = data?.profile ?? {};
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
+  const [webhook, setWebhook] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [taxRate, setTaxRate] = useState<number>(0);
   const [saving, setSaving] = useState(false);
 
-  // Initialise from server profile once loaded
   useMemo(() => {
     if (data?.profile) {
       const p = (data.profile as any).notification_prefs ?? {};
@@ -1114,6 +1116,9 @@ function NotificationsPanel() {
         email_escalation: p.email_escalation ?? true,
         inapp_all: p.inapp_all ?? true,
       });
+      setWebhook((data.profile as any).escalation_webhook_url ?? "");
+      setCurrency((data.profile as any).default_currency ?? "USD");
+      setTaxRate(Number((data.profile as any).default_tax_rate ?? 0));
     }
   }, [data?.profile]);
 
@@ -1142,9 +1147,12 @@ function NotificationsPanel() {
         ai_forbidden_topics: profile.ai_forbidden_topics ?? null,
         ai_extra_instructions: profile.ai_extra_instructions ?? null,
         notification_prefs: prefs,
+        escalation_webhook_url: webhook || null,
+        default_currency: (currency || "USD").toUpperCase(),
+        default_tax_rate: Number.isFinite(taxRate) ? taxRate : 0,
       }});
       qc.invalidateQueries({ queryKey: ["business-profile"] });
-      toast.success("Notification preferences saved");
+      toast.success("Preferences saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");
     } finally {
@@ -1164,20 +1172,46 @@ function NotificationsPanel() {
       {isLoading ? (
         <div className="py-6 text-center text-sm text-muted-foreground"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
       ) : (
-        <div className="divide-y divide-border rounded-md border">
-          {PREF_ROWS.map((r) => (
-            <div key={r.key} className="flex items-center justify-between gap-4 p-4">
-              <div className="min-w-0">
-                <div className="text-sm font-medium">{r.label}</div>
-                <div className="text-xs text-muted-foreground">{r.desc}</div>
+        <>
+          <div className="divide-y divide-border rounded-md border">
+            {PREF_ROWS.map((r) => (
+              <div key={r.key} className="flex items-center justify-between gap-4 p-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">{r.label}</div>
+                  <div className="text-xs text-muted-foreground">{r.desc}</div>
+                </div>
+                <Switch
+                  checked={!!prefs[r.key]}
+                  onCheckedChange={(v) => setPrefs((p) => ({ ...p, [r.key]: v }))}
+                />
               </div>
-              <Switch
-                checked={!!prefs[r.key]}
-                onCheckedChange={(v) => setPrefs((p) => ({ ...p, [r.key]: v }))}
-              />
+            ))}
+          </div>
+
+          <div className="space-y-2 rounded-md border p-4">
+            <div className="text-sm font-medium">SLA escalation digest</div>
+            <div className="text-xs text-muted-foreground">Slack/Teams/Zapier incoming webhook URL — Inboxly will POST <code>{`{ text }`}</code> when leads stall after all follow-ups.</div>
+            <Input
+              type="url"
+              placeholder="https://hooks.slack.com/services/..."
+              value={webhook}
+              onChange={(e) => setWebhook(e.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Default currency</div>
+              <div className="text-xs text-muted-foreground">Used on new invoices & proposals.</div>
+              <Input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={8} />
             </div>
-          ))}
-        </div>
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Default tax rate (%)</div>
+              <div className="text-xs text-muted-foreground">Applied as a default on new deals.</div>
+              <Input type="number" min={0} max={100} step="0.1" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} />
+            </div>
+          </div>
+        </>
       )}
       <div className="flex justify-end">
         <Button onClick={persist} disabled={saving} className="gradient-brand border-0 text-white">

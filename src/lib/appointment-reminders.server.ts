@@ -133,8 +133,9 @@ export async function runEscalations() {
     .limit(50);
 
   let created = 0;
+  const perOwner = new Map<string, Array<{ name: string; phone: string }>>();
+
   for (const c of stale ?? []) {
-    // Already has an open escalation?
     const { data: existing } = await supabaseAdmin.from("lead_reminders")
       .select("id").eq("contact_id", c.id).eq("reminder_type", "escalation")
       .eq("status", "pending").maybeSingle();
@@ -152,6 +153,30 @@ export async function runEscalations() {
       status: "pending",
     });
     created++;
+
+    const arr = perOwner.get(c.owner_id) ?? [];
+    arr.push({ name: c.name ?? "—", phone: c.phone ?? "—" });
+    perOwner.set(c.owner_id, arr);
   }
-  return { escalations_created: created };
+
+  // Post a digest per owner to their escalation_webhook_url (Slack-compatible payload).
+  for (const [ownerId, items] of perOwner) {
+    const { data: prof } = await supabaseAdmin.from("business_profiles")
+      .select("escalation_webhook_url, business_name").eq("owner_id", ownerId).maybeSingle();
+    const url = (prof as { escalation_webhook_url?: string } | null)?.escalation_webhook_url;
+    if (!url) continue;
+    const lines = items.slice(0, 20).map((i) => `• *${i.name}* — ${i.phone}`).join("\n");
+    const text = `🚨 *Inboxly SLA digest* — ${items.length} stalled lead${items.length === 1 ? "" : "s"} need manual outreach\n${lines}`;
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+    } catch (e) {
+      console.error("[escalations] webhook post failed", e);
+    }
+  }
+
+  return { escalations_created: created, digests_sent: perOwner.size };
 }
