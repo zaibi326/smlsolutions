@@ -8,13 +8,13 @@ export const listConversations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("conversations")
-      .select("id, mode, status, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent, lead_priority, lead_stage)")
+      .select("id, mode, status, channel, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent, lead_priority, lead_stage)")
       .order("ai_priority", { ascending: false, nullsFirst: false })
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(200);
     if (error) throw new Error(error.message);
     const conversations = (data ?? []).map((c: any) => ({
-      id: c.id, mode: c.mode, status: c.status,
+      id: c.id, mode: c.mode, status: c.status, channel: c.channel ?? "whatsapp",
       last_message_at: c.last_message_at, last_message_preview: c.last_message_preview, unread_count: c.unread_count,
       contact_id: c.contact_id,
       contact_name: c.contacts?.name ?? null,
@@ -43,7 +43,7 @@ export const listMessages = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const [{ data: conv }, { data: msgs }] = await Promise.all([
       context.supabase.from("conversations")
-        .select("id, mode, status, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
+        .select("id, mode, status, channel, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
         .eq("id", data.conversation_id).maybeSingle(),
       context.supabase.from("messages").select("*").eq("conversation_id", data.conversation_id).order("created_at", { ascending: true }).limit(500),
     ]);
@@ -51,7 +51,7 @@ export const listMessages = createServerFn({ method: "POST" })
     const c: any = conv;
     return {
       conversation: {
-        id: c.id, mode: c.mode, status: c.status,
+        id: c.id, mode: c.mode, status: c.status, channel: c.channel ?? "whatsapp", contact_id: c.contact_id,
         ai_summary: c.ai_summary ?? null,
         urgency: c.urgency ?? null,
         buying_intent: c.buying_intent ?? null,

@@ -14,8 +14,12 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff, Flame, Zap, TrendingUp, HandMetal, ChevronDown, ChevronUp } from "lucide-react";
+import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff, Flame, Zap, TrendingUp, HandMetal, ChevronDown, ChevronUp, History } from "lucide-react";
 import { RealtimeStatus } from "@/components/realtime-status";
+import { ChannelBadge, ChannelIcon } from "@/components/channel-badge";
+import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
+import { SavedViewsMenu } from "@/components/saved-views-menu";
+import { useThrottledInvalidate } from "@/lib/use-throttled-invalidate";
 import { formatRelativeTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -34,15 +38,17 @@ function InboxPage() {
   const [activeId, setActiveId] = useState<string | null>(data.conversations[0]?.id ?? null);
   const [listConnected, setListConnected] = useState(true);
 
+  const invalidateConvos = useThrottledInvalidate(qc, ["conversations"], 1000);
+
   useEffect(() => {
     const ch = supabase.channel(`inbox-conversations-list-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, invalidateConvos)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, invalidateConvos)
       .subscribe((status) => {
         if (status === "SUBSCRIBED") setListConnected(true);
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setListConnected(false);
       });
-    const onFocus = () => qc.invalidateQueries({ queryKey: ["conversations"] });
+    const onFocus = () => invalidateConvos();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {
@@ -50,7 +56,7 @@ function InboxPage() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
     };
-  }, [qc]);
+  }, [invalidateConvos]);
 
   useEffect(() => {
     if (!activeId && data.conversations[0]) setActiveId(data.conversations[0].id);
@@ -129,6 +135,11 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
         <RealtimeStatus connected={connected} />
+        <SavedViewsMenu
+          scope="inbox"
+          currentFilters={{ filter, q }}
+          onApply={(f) => { if (f.filter) setFilter(f.filter as FilterKey); if (typeof f.q === "string") setQ(f.q); }}
+        />
         <NewConversationDialog />
       </div>
       <div className="scrollbar-thin flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
@@ -169,7 +180,10 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="truncate text-sm font-medium">{c.contact_name || c.contact_phone}</div>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <ChannelIcon channel={c.channel} className="shrink-0 opacity-70" />
+                    <div className="truncate text-sm font-medium">{c.contact_name || c.contact_phone}</div>
+                  </div>
                   <div className="shrink-0 text-[10px] text-muted-foreground">{c.last_message_at ? formatRelativeTime(c.last_message_at) : ""}</div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -256,6 +270,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const [connected, setConnected] = useState(true);
   const [aiTyping, setAiTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
 
 
   // Mark conversation read on open
@@ -417,11 +432,17 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
               {conv.contact_name || conv.contact_phone}
               {conv.qualification === "hot" && <Flame className="h-3.5 w-3.5 text-red-500" />}
+              <ChannelBadge channel={(conv as any).channel} />
             </div>
             <div className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {conv.contact_phone}</div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {(conv as any).contact_id && (
+            <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => setTimelineOpen(true)}>
+              <History className="h-3.5 w-3.5" />Timeline
+            </Button>
+          )}
           {!connected && (
             <span title="Reconnecting realtime…" className="hidden items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive sm:flex">
               <WifiOff className="h-3 w-3" /> offline
@@ -517,6 +538,9 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · ✨ AI suggest · Toggle Agent off to type as yourself</div>
       </div>
 
+      {(conv as any).contact_id && (
+        <ContactTimelineSheet contactId={(conv as any).contact_id} open={timelineOpen} onOpenChange={setTimelineOpen} />
+      )}
     </div>
   );
 }

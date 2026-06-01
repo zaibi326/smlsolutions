@@ -17,11 +17,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RealtimeStatus } from "@/components/realtime-status";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
-import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2 } from "lucide-react";
+import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
 import { downloadCsv } from "@/lib/csv-download";
+import { SavedViewsMenu } from "@/components/saved-views-menu";
+import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
+import { useThrottledInvalidate } from "@/lib/use-throttled-invalidate";
 
 const opts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
 
@@ -51,12 +54,15 @@ function ContactsPage() {
   const [scoreBucket, setScoreBucket] = useState<ScoreBucket>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [timelineId, setTimelineId] = useState<string | null>(null);
   const [rtConnected, setRtConnected] = useState(true);
 
-  // Realtime: contacts + lead_activities + lead_reminders
+  const invalidateContacts = useThrottledInvalidate(qc, ["contacts"], 1200);
+
+  // Realtime: contacts + lead_activities + lead_reminders (throttled to prevent storms)
   useEffect(() => {
     const ch = supabase.channel(`contacts-rt-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, () => qc.invalidateQueries({ queryKey: ["contacts"] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, invalidateContacts)
       .on("postgres_changes", { event: "*", schema: "public", table: "lead_activities" }, (p: any) => {
         qc.invalidateQueries({ queryKey: ["contact-detail", p.new?.contact_id ?? p.old?.contact_id] });
       })
@@ -67,7 +73,7 @@ function ContactsPage() {
         if (status === "SUBSCRIBED") setRtConnected(true);
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRtConnected(false);
       });
-    const onFocus = () => qc.invalidateQueries({ queryKey: ["contacts"] });
+    const onFocus = () => invalidateContacts();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {
@@ -75,7 +81,7 @@ function ContactsPage() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
     };
-  }, [qc]);
+  }, [qc, invalidateContacts]);
 
   const allTags = useMemo(() => {
     const s = new Set<string>();
@@ -162,6 +168,18 @@ function ContactsPage() {
           <Button variant="outline" size="sm" className="gap-2" onClick={onExport} disabled={busy !== null}>
             {busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
           </Button>
+          <SavedViewsMenu
+            scope="contacts"
+            currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter }}
+            onApply={(f) => {
+              if (typeof f.q === "string") setQ(f.q);
+              if (Array.isArray(f.qualFilter)) setQualFilter(f.qualFilter);
+              if (Array.isArray(f.stageFilter)) setStageFilter(f.stageFilter);
+              if (Array.isArray(f.tagFilter)) setTagFilter(f.tagFilter);
+              if (f.scoreBucket) setScoreBucket(f.scoreBucket as ScoreBucket);
+              if (typeof f.sourceFilter === "string") setSourceFilter(f.sourceFilter);
+            }}
+          />
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2">
@@ -217,9 +235,14 @@ function ContactsPage() {
         </div>
       </header>
       <div className="flex-1 min-h-0 p-4 sm:p-6">
-        <VirtualContactTable rows={filtered} onOpen={setActiveId} />
+        <VirtualContactTable rows={filtered} onOpen={setActiveId} onTimeline={setTimelineId} />
       </div>
       {activeId && <ContactDetailSheet id={activeId} onClose={() => setActiveId(null)} />}
+      <ContactTimelineSheet
+        contactId={timelineId ?? ""}
+        open={!!timelineId}
+        onOpenChange={(o) => !o && setTimelineId(null)}
+      />
     </div>
   );
 }
@@ -228,7 +251,7 @@ function ContactsPage() {
 // Falls back to stacked cards on mobile.
 const COLS = "minmax(180px,2fr) 110px 80px 120px 140px 140px 80px";
 
-function VirtualContactTable({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
+function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen: (id: string) => void; onTimeline: (id: string) => void }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const isDesktop = !useIsMobile();
   const virt = useVirtualizer({
@@ -307,7 +330,8 @@ function VirtualContactTable({ rows, onOpen }: { rows: any[]; onOpen: (id: strin
                       ? <span className={overdue ? "font-medium text-destructive" : ""}>{formatRelativeTime(c.next_followup_at)}</span>
                       : <span className="text-muted-foreground">—</span>}
                   </div>
-                  <div className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <div className="text-right flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" variant="ghost" onClick={() => onTimeline(c.id)} title="Timeline"><History className="h-3.5 w-3.5" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => onOpen(c.id)}>Open</Button>
                   </div>
                 </div>
