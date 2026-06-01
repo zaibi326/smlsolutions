@@ -4,6 +4,8 @@ import crypto from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runWorkflowsForEvent } from "@/lib/workflows.server";
 import { emitEvent } from "@/lib/webhooks-out.server";
+import { emitNotification } from "@/lib/notifications.server";
+
 
 const leadSchema = z.object({
   phone: z.string().min(5).max(30),
