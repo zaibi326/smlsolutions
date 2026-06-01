@@ -13,12 +13,12 @@ export async function generateProposalDraft(
   let contactCtx = "";
   if (args.contactId) {
     const { data: c } = await supabaseAdmin
-      .from("contacts").select("name, company, notes, tags").eq("id", args.contactId).maybeSingle();
-    if (c) contactCtx = `Client: ${c.name ?? ""}${c.company ? ` (${c.company})` : ""}\nNotes: ${c.notes ?? ""}\nTags: ${(c.tags ?? []).join(", ")}`;
+      .from("contacts").select("name, notes, tags").eq("id", args.contactId).maybeSingle();
+    if (c) contactCtx = `Client: ${c.name ?? ""}\nNotes: ${c.notes ?? ""}\nTags: ${(c.tags ?? []).join(", ")}`;
   }
 
   const { data: biz } = await supabaseAdmin
-    .from("business_profiles").select("business_name, services_offered, tone").eq("owner_id", ownerId).maybeSingle();
+    .from("business_profiles").select("business_name, notes").eq("owner_id", ownerId).maybeSingle();
 
   const system = `You are a senior sales consultant drafting a concise, professional client proposal in Markdown.
 Output strictly Markdown with sections: Overview, Scope of Work, Deliverables, Timeline, Investment, Next Steps.
