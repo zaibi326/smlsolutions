@@ -270,6 +270,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const [connected, setConnected] = useState(true);
   const [aiTyping, setAiTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
 
 
   // Mark conversation read on open
