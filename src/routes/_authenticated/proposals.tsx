@@ -25,7 +25,7 @@ function ProposalsPage() {
   const contactsFn = useServerFn(listContacts);
 
   const { data, isLoading } = useQuery({ queryKey: ["proposals"], queryFn: () => listFn() });
-  const { data: cd } = useQuery({ queryKey: ["contacts-min"], queryFn: () => contactsFn({ data: {} } as never) });
+  const { data: cd } = useQuery({ queryKey: ["contacts-min"], queryFn: () => contactsFn() });
   const contacts = (cd as { contacts?: Array<{ id: string; name?: string; email?: string }> })?.contacts ?? [];
 
   const [open, setOpen] = useState(false);

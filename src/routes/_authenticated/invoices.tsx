@@ -27,7 +27,7 @@ function InvoicesPage() {
   const contactsFn = useServerFn(listContacts);
 
   const { data, isLoading } = useQuery({ queryKey: ["invoices"], queryFn: () => listFn() });
-  const { data: contactsData } = useQuery({ queryKey: ["contacts-min"], queryFn: () => contactsFn({ data: {} } as never) });
+  const { data: contactsData } = useQuery({ queryKey: ["contacts-min"], queryFn: () => contactsFn() });
   const contacts = (contactsData as { contacts?: Array<{ id: string; name?: string; email?: string }> })?.contacts ?? [];
 
   const [open, setOpen] = useState(false);
