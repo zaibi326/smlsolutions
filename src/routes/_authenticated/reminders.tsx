@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,11 +10,13 @@ import {
   deleteReminder,
 } from "@/lib/crm.functions";
 import { listContacts } from "@/lib/contacts.functions";
+import { listStaleLeads } from "@/lib/ai-suggestions.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -30,10 +32,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Bell, Check, Trash2, Plus } from "lucide-react";
+import { Bell, Check, Trash2, Plus, Snowflake, MessageSquare } from "lucide-react";
 
 const remOpts = queryOptions({ queryKey: ["reminders"], queryFn: () => listReminders() });
 const contactsOpts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
+const staleOpts = queryOptions({ queryKey: ["stale-leads"], queryFn: () => listStaleLeads(), refetchInterval: 60000 });
 
 export const Route = createFileRoute("/_authenticated/reminders")({
   head: () => ({ meta: [{ title: "Reminders — Inboxly" }] }),
