@@ -180,7 +180,10 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="truncate text-sm font-medium">{c.contact_name || c.contact_phone}</div>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <ChannelIcon channel={c.channel} className="shrink-0 opacity-70" />
+                    <div className="truncate text-sm font-medium">{c.contact_name || c.contact_phone}</div>
+                  </div>
                   <div className="shrink-0 text-[10px] text-muted-foreground">{c.last_message_at ? formatRelativeTime(c.last_message_at) : ""}</div>
                 </div>
                 <div className="flex items-center gap-2">
