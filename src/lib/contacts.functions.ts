@@ -11,7 +11,7 @@ export const listContacts = createServerFn({ method: "GET" })
     return { contacts: data ?? [] };
   });
 
-const STAGES = ["new", "contacted", "qualified", "follow_up", "booked", "closed", "lost"] as const;
+const STAGES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
 const FOLLOWUPS = ["none", "scheduled", "in_progress", "completed", "stopped"] as const;
 
 export const updateContact = createServerFn({ method: "POST" })
