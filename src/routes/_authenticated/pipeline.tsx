@@ -14,8 +14,10 @@ import { RealtimeStatus } from "@/components/realtime-status";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { initials } from "@/lib/format";
 import { toast } from "sonner";
-import { GripVertical, Search, Flame } from "lucide-react";
+import { GripVertical, Search, Flame, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { exportPipelineCsv } from "@/lib/exports.functions";
+import { downloadCsv } from "@/lib/csv-download";
 
 const opts = queryOptions({ queryKey: ["pipeline"], queryFn: () => listPipeline() });
 
