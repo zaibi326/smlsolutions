@@ -35,6 +35,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { NotificationBell } from "@/components/notification-bell";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { CommandPalette } from "@/components/command-palette";
 
 
 export const Route = createFileRoute("/_authenticated")({
@@ -165,7 +167,9 @@ function AuthenticatedLayout() {
           <Link to="/inbox" className="font-display text-base font-semibold lg:hidden">
             Inboxly
           </Link>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-2">
+            <CommandPalette />
+            <WorkspaceSwitcher />
             <NotificationBell />
           </div>
         </div>
