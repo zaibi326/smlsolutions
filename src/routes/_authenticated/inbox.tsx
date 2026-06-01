@@ -248,12 +248,15 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const toggle = useServerFn(setConversationMode);
   const markRead = useServerFn(markConversationRead);
   const regen = useServerFn(regenerateAIReply);
+  const suggest = useServerFn(suggestFollowup);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [optimistic, setOptimistic] = useState<OptimisticMsg[]>([]);
   const [connected, setConnected] = useState(true);
   const [aiTyping, setAiTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
 
   // Mark conversation read on open
   useEffect(() => { markRead({ data: { conversation_id: conversationId } }).catch(() => {}); }, [conversationId, markRead]);
