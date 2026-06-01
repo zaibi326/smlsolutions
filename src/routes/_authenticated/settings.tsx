@@ -1099,12 +1099,15 @@ function NotificationsPanel() {
   const { data, isLoading } = useQuery(businessOpts);
   const qc = useQueryClient();
   const save = useServerFn(saveBusinessProfile);
+  const testHook = useServerFn(testEscalationWebhook);
   const profile: any = data?.profile ?? {};
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
   const [webhook, setWebhook] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [taxRate, setTaxRate] = useState<number>(0);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<null | { ok: boolean; status: number; statusText: string; ms: number; responsePreview: string }>(null);
 
   useMemo(() => {
     if (data?.profile) {
