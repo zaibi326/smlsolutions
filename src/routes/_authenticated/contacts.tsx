@@ -332,6 +332,7 @@ function EditContactForm({ contact }: { contact: any }) {
   const [notes, setNotes] = useState(contact.notes ?? "");
   const [tags, setTags] = useState((contact.tags ?? []).join(", "));
   const [dealValue, setDealValue] = useState(contact.deal_value ?? 0);
+  const [priority, setPriority] = useState(contact.lead_priority ?? "normal");
   const fn = useServerFn(updateContact);
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
