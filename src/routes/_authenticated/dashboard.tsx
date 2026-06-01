@@ -1,10 +1,47 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDashboardOverview } from "@/lib/projects.functions";
+import {
+  getManagerControls,
+  completeReminder,
+  reassignContact,
+  listWorkspaceAgents,
+} from "@/lib/manager.functions";
 import { Card } from "@/components/ui/card";
-import { Loader2, TrendingUp, Users, MessageSquare, AlertCircle, FolderKanban, Bell, DollarSign, Clock } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Loader2,
+  TrendingUp,
+  Users,
+  MessageSquare,
+  AlertCircle,
+  FolderKanban,
+  Bell,
+  DollarSign,
+  Clock,
+  Flame,
+  Snowflake,
+  CheckCircle2,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({ component: Dashboard });
 
@@ -25,23 +62,72 @@ function Stat({ icon: Icon, label, value, sub, color = "text-primary" }: any) {
   );
 }
 
+function timeAgo(iso?: string | null) {
+  if (!iso) return "—";
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
 function Dashboard() {
   const fn = useServerFn(getDashboardOverview);
-  const { data, isLoading } = useQuery({ queryKey: ["dashboard-overview"], queryFn: () => fn() });
+  const mgrFn = useServerFn(getManagerControls);
+  const agentsFn = useServerFn(listWorkspaceAgents);
+  const completeFn = useServerFn(completeReminder);
+  const reassignFn = useServerFn(reassignContact);
+  const qc = useQueryClient();
 
-  if (isLoading || !data) {
-    return <div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  const overview = useQuery({ queryKey: ["dashboard-overview"], queryFn: () => fn() });
+  const controls = useQuery({
+    queryKey: ["manager-controls"],
+    queryFn: () => mgrFn(),
+    refetchInterval: 30_000,
+  });
+  const agents = useQuery({ queryKey: ["workspace-agents"], queryFn: () => agentsFn() });
+
+  if (overview.isLoading || !overview.data) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
   }
 
-  const { stats, months, leaderboard } = data;
+  const { stats, months, leaderboard } = overview.data;
   const fmt = (n: number) => new Intl.NumberFormat().format(n);
   const money = (n: number) => `$${fmt(Math.round(n))}`;
+
+  const handleComplete = async (id: string) => {
+    try {
+      await completeFn({ data: { id } });
+      toast.success("Reminder completed");
+      qc.invalidateQueries({ queryKey: ["manager-controls"] });
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed");
+    }
+  };
+
+  const handleReassign = async (contact_id: string, agent_id: string) => {
+    try {
+      await reassignFn({ data: { contact_id, agent_id: agent_id === "__unassign" ? null : agent_id } });
+      toast.success("Reassigned");
+      qc.invalidateQueries({ queryKey: ["manager-controls"] });
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed");
+    }
+  };
 
   return (
     <div className="h-full overflow-auto p-6">
       <div className="mb-6">
-        <h1 className="font-display text-2xl font-semibold">Operations dashboard</h1>
-        <p className="text-sm text-muted-foreground">Workspace-wide overview across leads, deals, projects, and team.</p>
+        <h1 className="font-display text-2xl font-semibold">Manager dashboard</h1>
+        <p className="text-sm text-muted-foreground">
+          Workspace-wide visibility across inbox, leads, deals, and team performance.
+        </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -86,6 +172,135 @@ function Dashboard() {
                   <div className="text-right">
                     <div className="text-sm font-semibold">{money(a.value)}</div>
                     <div className="text-[10px] text-muted-foreground">{a.won}/{a.leads} • {a.conversion}%</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {/* Team-wide inbox overview */}
+      <Card className="mt-6 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-base font-semibold flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-blue-500" /> Team inbox overview
+          </h2>
+          <Link to="/inbox" className="text-xs text-primary hover:underline">Open inbox →</Link>
+        </div>
+        {controls.isLoading ? (
+          <div className="py-6 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /></div>
+        ) : (controls.data?.inbox.length ?? 0) === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">No recent conversations.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr><th className="py-2 pr-3">Contact</th><th className="pr-3">Agent</th><th className="pr-3">Last message</th><th className="pr-3">Preview</th><th className="pr-3">Priority</th><th></th></tr>
+              </thead>
+              <tbody>
+                {controls.data!.inbox.map((c) => (
+                  <tr key={c.id} className="border-t border-border">
+                    <td className="py-2 pr-3 font-medium">{c.contact_name}<div className="text-[10px] text-muted-foreground">{c.contact_phone}</div></td>
+                    <td className="pr-3 text-muted-foreground">{c.agent}</td>
+                    <td className="pr-3 text-muted-foreground">{timeAgo(c.last_message_at)}</td>
+                    <td className="pr-3 truncate max-w-[260px] text-muted-foreground">{c.preview || "—"}</td>
+                    <td className="pr-3">
+                      {c.priority >= 80 || c.urgency === "high" ? (
+                        <Badge variant="destructive" className="text-[10px]">URGENT</Badge>
+                      ) : c.unread > 0 ? (
+                        <Badge className="text-[10px]">{c.unread} new</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">{c.mode}</Badge>
+                      )}
+                    </td>
+                    <td className="text-right">
+                      <Button asChild size="sm" variant="ghost"><Link to="/inbox">Open</Link></Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Urgent + overdue controls */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Card className="p-4">
+          <h2 className="mb-3 font-display text-base font-semibold flex items-center gap-2">
+            <Flame className="h-4 w-4 text-orange-500" /> Urgent leads
+          </h2>
+          {(controls.data?.urgentLeads.length ?? 0) === 0 ? (
+            <p className="text-sm text-muted-foreground">No urgent leads.</p>
+          ) : (
+            <ul className="space-y-2">
+              {controls.data!.urgentLeads.slice(0, 8).map((l: any) => (
+                <li key={l.id} className="rounded-md border border-border bg-background p-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium truncate">{l.name ?? l.phone}</span>
+                    <Badge variant="destructive" className="text-[10px]">score {l.lead_score ?? 0}</Badge>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-muted-foreground truncate">{l.agent_name}</span>
+                    <Select onValueChange={(v) => handleReassign(l.id, v)}>
+                      <SelectTrigger className="h-7 w-[120px] text-xs"><SelectValue placeholder="Reassign" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__unassign">Unassign</SelectItem>
+                        {(agents.data?.agents ?? []).map((a) => (
+                          <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="p-4">
+          <h2 className="mb-3 font-display text-base font-semibold flex items-center gap-2">
+            <Clock className="h-4 w-4 text-red-500" /> Overdue follow-ups
+          </h2>
+          {(controls.data?.overdueReminders.length ?? 0) === 0 ? (
+            <p className="text-sm text-muted-foreground">No overdue reminders.</p>
+          ) : (
+            <ul className="space-y-2">
+              {controls.data!.overdueReminders.slice(0, 8).map((r: any) => (
+                <li key={r.id} className="rounded-md border border-border bg-background p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium truncate">{r.title}</span>
+                    <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => handleComplete(r.id)}>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                    </Button>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Due {timeAgo(r.due_at)} • {r.agent_name}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="p-4">
+          <h2 className="mb-3 font-display text-base font-semibold flex items-center gap-2">
+            <Snowflake className="h-4 w-4 text-cyan-500" /> Stale leads (48h+)
+          </h2>
+          {(controls.data?.staleLeads.length ?? 0) === 0 ? (
+            <p className="text-sm text-muted-foreground">No stale leads.</p>
+          ) : (
+            <ul className="space-y-2">
+              {controls.data!.staleLeads.slice(0, 8).map((l: any) => (
+                <li key={l.id} className="rounded-md border border-border bg-background p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium truncate">{l.name ?? l.phone}</span>
+                    <Badge variant="outline" className="text-[10px]">{l.lead_stage}</Badge>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-[11px] text-muted-foreground truncate">{l.agent_name}</span>
+                    <span className="text-[11px] text-muted-foreground">{timeAgo(l.last_contacted_at)}</span>
                   </div>
                 </li>
               ))}
