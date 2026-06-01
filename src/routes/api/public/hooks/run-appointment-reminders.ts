@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { runAppointmentReminders, runEscalations } from "@/lib/appointment-reminders.server";
+import { runAppointmentReminders, runEscalations, runOverdueReminderWarnings } from "@/lib/appointment-reminders.server";
+
 
 export const Route = createFileRoute("/api/public/hooks/run-appointment-reminders")({
   server: {
