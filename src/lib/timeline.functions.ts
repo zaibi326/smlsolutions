@@ -66,7 +66,7 @@ export const getContactTimeline = createServerFn({ method: "POST" })
       });
     }
     for (const a of activitiesRes.data ?? []) {
-      items.push({ id: `act-${a.id}`, kind: "activity", at: a.created_at, title: a.activity_type, body: a.description, meta: a.metadata });
+      items.push({ id: `act-${a.id}`, kind: "activity", at: a.created_at, title: a.activity_type, body: a.description, meta: (a.metadata as any) ?? undefined });
     }
     for (const r of remindersRes.data ?? []) {
       items.push({
