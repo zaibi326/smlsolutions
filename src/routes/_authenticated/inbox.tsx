@@ -190,6 +190,9 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
                   {c.followup_stage && c.followup_stage !== "none" && c.followup_stage !== "stopped" && (
                     <Badge variant="outline" className="h-4 border-amber-400 text-[10px] text-amber-600">⏱ {c.followup_stage}</Badge>
                   )}
+                  {c.lead_priority === "vip" && (
+                    <Badge variant="outline" className="h-4 border-violet-500 text-[10px] text-violet-600">★ VIP</Badge>
+                  )}
                   {c.lead_source && (
                     <Badge variant="secondary" className="h-4 text-[10px] capitalize">{c.lead_source}</Badge>
                   )}
