@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { listConversations, listMessages } from "@/lib/inbox.queries";
 import { sendOutboundMessage, setConversationMode, markConversationRead, regenerateAIReply, sendInboundDemo, summarizeConversation } from "@/lib/inbox.functions";
+import { suggestFollowup } from "@/lib/ai-suggestions.functions";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -246,12 +248,15 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const toggle = useServerFn(setConversationMode);
   const markRead = useServerFn(markConversationRead);
   const regen = useServerFn(regenerateAIReply);
+  const suggest = useServerFn(suggestFollowup);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [optimistic, setOptimistic] = useState<OptimisticMsg[]>([]);
   const [connected, setConnected] = useState(true);
   const [aiTyping, setAiTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
 
   // Mark conversation read on open
   useEffect(() => { markRead({ data: { conversation_id: conversationId } }).catch(() => {}); }, [conversationId, markRead]);
@@ -486,11 +491,32 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
           <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message..." rows={2}
             className="min-w-0 flex-1 resize-none"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }} />
-          <Button onClick={handleSend} disabled={sending || !text.trim()} className="shrink-0 gradient-brand border-0 text-white"><Send className="h-4 w-4" /></Button>
+          <div className="flex shrink-0 flex-col gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={suggesting}
+              onClick={async () => {
+                setSuggesting(true);
+                try {
+                  const r = await suggest({ data: { conversation_id: conversationId } });
+                  if (r?.suggestion) setText(r.suggestion);
+                  else toast.error("No suggestion returned");
+                } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+                finally { setSuggesting(false); }
+              }}
+              title="AI suggest reply"
+            >
+              <Sparkles className={cn("h-4 w-4", suggesting && "animate-pulse")} />
+            </Button>
+            <Button onClick={handleSend} disabled={sending || !text.trim()} className="gradient-brand border-0 text-white" size="sm"><Send className="h-4 w-4" /></Button>
+          </div>
         </div>
 
-        <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · Toggle Agent off to type as yourself</div>
+        <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · ✨ AI suggest · Toggle Agent off to type as yourself</div>
       </div>
+
     </div>
   );
 }

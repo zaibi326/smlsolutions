@@ -7,6 +7,8 @@ import {
   typingDelayMs, DEFAULT_ERP_TAX_PROMPT,
 } from "@/lib/ai.server";
 import { searchKb } from "@/lib/kb.functions";
+import { emitNotification } from "@/lib/notifications.server";
+
 
 const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
 const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
@@ -482,14 +484,36 @@ async function drainConversation(ctx: {
       const mentionsMeeting = /\b(zoom|google ?meet|meet link|teams|calendly|schedule|call|meeting|demo)\b/.test(lastUser);
       if (mentionsMeeting) {
         await log(ownerId, "warn", "admin", `📅 MEETING REQUESTED by ${phone}`, { preview: mergedPreview.slice(0, 200) });
+        await emitNotification({
+          ownerId, type: "appointment_booked",
+          title: `Meeting requested by ${contact.name ?? phone}`,
+          body: mergedPreview.slice(0, 200),
+          link: `/inbox?c=${convoId}`,
+          metadata: { conversation_id: convoId, contact_id: contactId },
+        });
       }
       if (q.is_hot_lead) {
         await log(ownerId, "warn", "admin", `🔥 HOT LEAD: ${phone} — ${q.summary}`, q as any);
+        await emitNotification({
+          ownerId, type: "hot_lead",
+          title: `🔥 Hot lead: ${contact.name ?? phone}`,
+          body: q.summary,
+          link: `/inbox?c=${convoId}`,
+          metadata: { conversation_id: convoId, contact_id: contactId, lead_score: q.lead_score },
+        });
       }
       if (q.needs_human) {
         // Do NOT auto-switch to human — admin must toggle manually. Just notify.
         await log(ownerId, "warn", "admin", `🙋 Suggest human review: ${phone}`, { reason: q.summary });
+        await emitNotification({
+          ownerId, type: "escalation",
+          title: `Human review suggested: ${contact.name ?? phone}`,
+          body: q.summary,
+          link: `/inbox?c=${convoId}`,
+          metadata: { conversation_id: convoId, contact_id: contactId },
+        });
       }
+
     }).catch(() => {});
 
     // 9. Refresh lock TTL before next iteration (long drains)

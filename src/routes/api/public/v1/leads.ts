@@ -4,6 +4,8 @@ import crypto from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runWorkflowsForEvent } from "@/lib/workflows.server";
 import { emitEvent } from "@/lib/webhooks-out.server";
+import { emitNotification } from "@/lib/notifications.server";
+
 
 const leadSchema = z.object({
   phone: z.string().min(5).max(30),
@@ -80,6 +82,16 @@ export const Route = createFileRoute("/api/public/v1/leads")({
 
         await runWorkflowsForEvent(ownerId, existing.data ? "lead_score_threshold" : "lead_created", { contactId, contact });
         await emitEvent(ownerId, "lead.created", { contact });
+        if (!existing.data) {
+          await emitNotification({
+            ownerId, type: "new_lead",
+            title: `New lead: ${(contact as any)?.name ?? (contact as any)?.phone ?? "Unknown"}`,
+            body: (contact as any)?.lead_source ? `Source: ${(contact as any).lead_source}` : null,
+            link: `/contacts?c=${contactId}`,
+            metadata: { contact_id: contactId },
+          });
+        }
+
 
         return json({ ok: true, contact_id: contactId, created: !existing.data });
       },
