@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RealtimeStatus } from "@/components/realtime-status";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { initials } from "@/lib/format";
+import { ChannelBadge } from "@/components/channel-badge";
+import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
 import { toast } from "sonner";
 import { GripVertical, Search, Flame, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -286,10 +288,12 @@ function MobileLeadRow({ contact, onMove }: { contact: any; onMove: (stage: stri
 
 function LeadCard({ contact, dragging, onDragStart, onDragEnd }: { contact: any; dragging: boolean; onDragStart: () => void; onDragEnd: () => void }) {
   const [open, setOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const overdue = contact.next_followup_at && new Date(contact.next_followup_at) < new Date();
   const score = contact.lead_score ?? 0;
   const isHot = score >= 70;
   return (
+    <>
     <Sheet open={open} onOpenChange={setOpen}>
       <div
         draggable
@@ -310,6 +314,7 @@ function LeadCard({ contact, dragging, onDragStart, onDragEnd }: { contact: any;
                 <div className="flex items-center gap-1 truncate font-medium">
                   {isHot && <Flame className="h-3 w-3 text-destructive shrink-0" />}
                   <span className="truncate">{contact.name || contact.phone}</span>
+                  <ChannelBadge channel={contact.channel} />
                 </div>
                 <div className="truncate text-[11px] text-muted-foreground">{contact.phone}</div>
               </div>
@@ -323,9 +328,12 @@ function LeadCard({ contact, dragging, onDragStart, onDragEnd }: { contact: any;
               {contact.lead_source && <Badge variant="secondary" className="text-[10px] capitalize">{contact.lead_source}</Badge>}
               {overdue && <Badge className="bg-destructive/15 text-[10px] text-destructive">Overdue</Badge>}
             </div>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" className="mt-2 h-6 w-full text-[11px]">Edit</Button>
-            </SheetTrigger>
+            <div className="mt-2 flex gap-1">
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-6 flex-1 text-[11px]">Edit</Button>
+              </SheetTrigger>
+              <Button variant="ghost" size="sm" className="h-6 flex-1 text-[11px]" onClick={() => setTimelineOpen(true)}>Timeline</Button>
+            </div>
           </div>
         </div>
       </div>
@@ -334,8 +342,11 @@ function LeadCard({ contact, dragging, onDragStart, onDragEnd }: { contact: any;
         <CrmEditor contact={contact} onClose={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
+    <ContactTimelineSheet contactId={contact.id} open={timelineOpen} onOpenChange={setTimelineOpen} />
+    </>
   );
 }
+
 
 function CrmEditor({ contact, onClose }: { contact: any; onClose: () => void }) {
   const [value, setValue] = useState(contact.deal_value ?? 0);
