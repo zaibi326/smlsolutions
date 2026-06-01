@@ -24,7 +24,7 @@ import { listIntegrations, saveIntegration, testIntegration, disconnectIntegrati
 import { startOAuth } from "@/lib/integrations-oauth.functions";
 import { listApiKeys, createApiKey, revokeApiKey, listWebhooks, saveWebhook, deleteWebhook } from "@/lib/api-keys.functions";
 import { getIntegrationHealth } from "@/lib/integration-health.functions";
-import { getBusinessProfile, saveBusinessProfile } from "@/lib/business.functions";
+import { getBusinessProfile, saveBusinessProfile, testEscalationWebhook } from "@/lib/business.functions";
 
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
