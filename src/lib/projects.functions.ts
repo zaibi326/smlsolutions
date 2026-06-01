@@ -115,7 +115,7 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
       supabaseAdmin.from("conversations").select("id, last_message_at, ai_priority, urgency").eq("owner_id", owner),
       supabaseAdmin.from("projects").select("status, priority, due_date").eq("owner_id", owner),
       supabaseAdmin.from("project_tasks").select("status, due_date").eq("owner_id", owner),
-      supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("owner_id", owner).eq("is_read", false),
+      supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("owner_id", owner).is("read_at", null),
     ]);
     const contacts = contactsRes.data ?? [];
     const projects = projectsRes.data ?? [];

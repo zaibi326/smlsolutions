@@ -125,7 +125,7 @@ function ProjectsPage() {
 
       <ProjectDialog
         open={open}
-        onOpenChange={(v) => { setOpen(v); if (!v) setEditing(null); }}
+        onOpenChange={(v: boolean) => { setOpen(v); if (!v) setEditing(null); }}
         initial={editing}
         onSubmit={onSave}
       />
