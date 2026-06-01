@@ -17,11 +17,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RealtimeStatus } from "@/components/realtime-status";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
-import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2 } from "lucide-react";
+import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
 import { downloadCsv } from "@/lib/csv-download";
+import { SavedViewsMenu } from "@/components/saved-views-menu";
+import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
+import { useThrottledInvalidate } from "@/lib/use-throttled-invalidate";
 
 const opts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
 
