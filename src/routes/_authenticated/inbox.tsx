@@ -68,7 +68,7 @@ function InboxPage() {
 
 type FilterKey = "all" | "unread" | "hot" | "warm" | "vip" | "ai" | "human" | "urgent" | "followup" | "booked" | "closed";
 
-function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void }) {
+function ConversationList({ convos, activeId, onSelect, connected }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void; connected: boolean }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<FilterKey>(() => {
     if (typeof window === "undefined") return "all";
