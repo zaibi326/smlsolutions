@@ -97,15 +97,26 @@ export const saveAppointment = createServerFn({ method: "POST" })
         if (synced) saved = synced;
       }
     }
-    // Send confirmation email if customer has email + workspace has SMTP integration
-    if (saved && saved.customer_email && !id) {
-      try {
-        const { sendOwnerEmail } = await import("@/lib/email-sender.server");
-        const when = saved.scheduled_at ? new Date(saved.scheduled_at).toLocaleString() : "TBD";
-        await sendOwnerEmail(context.userId, saved.customer_email, `Appointment confirmed: ${saved.title || "meeting"}`, {
-          text: `Hi ${saved.customer_name || "there"},\n\nYour ${saved.title || "appointment"} is confirmed for ${when}.\n\n${saved.external_url ? `Join link: ${saved.external_url}\n\n` : ""}See you then!`,
-        });
-      } catch (e) { console.error("[appt] confirmation email failed:", e); }
+    // Auto-confirmation: email + WhatsApp (new appointments only)
+    if (saved && !id) {
+      const when = saved.scheduled_at ? new Date(saved.scheduled_at).toLocaleString() : "TBD";
+      const greeting = `Hi ${saved.customer_name || "there"}`;
+      const line = `Your ${saved.title || "appointment"} is confirmed for ${when}.`;
+      const link = saved.external_url ? `\nJoin link: ${saved.external_url}` : "";
+      if (saved.customer_email) {
+        try {
+          const { sendOwnerEmail } = await import("@/lib/email-sender.server");
+          await sendOwnerEmail(context.userId, saved.customer_email, `Appointment confirmed: ${saved.title || "meeting"}`, {
+            text: `${greeting},\n\n${line}${link}\n\nSee you then!`,
+          });
+        } catch (e) { console.error("[appt] confirmation email failed:", e); }
+      }
+      if (saved.customer_phone) {
+        try {
+          const { sendOwnerWhatsApp } = await import("@/lib/whatsapp-sender.server");
+          await sendOwnerWhatsApp(context.userId, saved.customer_phone, `${greeting}! ${line}${link}`);
+        } catch (e) { console.error("[appt] confirmation WhatsApp failed:", e); }
+      }
     }
     return { appointment: saved };
   });

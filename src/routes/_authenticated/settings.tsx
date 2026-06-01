@@ -17,12 +17,14 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
-  Calendar as CalendarIcon, Mail, Instagram,
+  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
 import { listApiKeys, createApiKey, revokeApiKey, listWebhooks, saveWebhook, deleteWebhook } from "@/lib/api-keys.functions";
+import { getIntegrationHealth } from "@/lib/integration-health.functions";
+import { getBusinessProfile, saveBusinessProfile } from "@/lib/business.functions";
 
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
@@ -218,6 +220,8 @@ function SettingsPage() {
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
+            <TabsTrigger value="health"><HeartPulse className="mr-2 h-4 w-4" />Connection Health</TabsTrigger>
+            <TabsTrigger value="notifications"><Bell className="mr-2 h-4 w-4" />Notifications</TabsTrigger>
             <TabsTrigger value="api"><KeyRound className="mr-2 h-4 w-4" />API Keys</TabsTrigger>
             <TabsTrigger value="webhooks"><Webhook className="mr-2 h-4 w-4" />Webhooks</TabsTrigger>
             <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
@@ -228,6 +232,11 @@ function SettingsPage() {
           <TabsContent value="integrations" className="space-y-4">
             <IntegrationsPanel />
           </TabsContent>
+
+          <TabsContent value="health" className="space-y-4"><HealthPanel /></TabsContent>
+          <TabsContent value="notifications" className="space-y-4"><NotificationsPanel /></TabsContent>
+
+
 
 
           {/* Providers */}
@@ -1013,6 +1022,169 @@ function WebhooksPanel() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ============================================================
+// Connection Health panel — aggregate provider/integration status
+// ============================================================
+const healthOpts = queryOptions({
+  queryKey: ["integration-health"],
+  queryFn: () => getIntegrationHealth(),
+  refetchInterval: 15000,
+});
+
+function HealthPanel() {
+  const { data, isLoading, refetch, isFetching } = useQuery(healthOpts);
+  const rows = data?.rows ?? [];
+  const connected = rows.filter((r) => r.connected).length;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between rounded-xl border bg-card p-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <HeartPulse className="h-4 w-4 text-primary" />
+            <h2 className="font-display text-base font-semibold">Connection Health</h2>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {isLoading ? "Loading…" : `${connected} of ${rows.length} channels connected · auto-refreshes every 15s`}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          {isFetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCw className="h-3 w-3" />} Refresh
+        </Button>
+      </div>
+      {rows.length === 0 && !isLoading && (
+        <div className="rounded-xl border border-dashed bg-secondary/30 p-6 text-center text-sm text-muted-foreground">
+          No providers configured yet. Connect WhatsApp, Calendar or Messenger to see health here.
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {rows.map((r) => (
+          <div key={`${r.provider}-${r.label}`} className="rounded-xl border bg-card p-4">
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <div>
+                <div className="text-sm font-semibold capitalize">{r.label}</div>
+                <div className="text-[11px] text-muted-foreground">{r.provider}</div>
+              </div>
+              <StatusBadge status={r.connected ? r.status : "pending"} />
+            </div>
+            <dl className="space-y-1 text-xs">
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Last tested</dt><dd className="truncate font-medium">{r.last_tested_at ? new Date(r.last_tested_at).toLocaleString() : "—"}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Last inbound</dt><dd className="truncate font-medium">{r.last_inbound_at ? new Date(r.last_inbound_at).toLocaleString() : "—"}</dd></div>
+            </dl>
+            {r.last_error && <p className="mt-2 text-[11px] text-destructive break-all">{r.last_error}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// Notification Preferences panel
+// ============================================================
+const businessOpts = queryOptions({ queryKey: ["business-profile"], queryFn: () => getBusinessProfile() });
+
+const PREF_ROWS: { key: string; label: string; desc: string }[] = [
+  { key: "email_new_lead", label: "Email me on new leads", desc: "When a new contact arrives from any channel" },
+  { key: "email_hot_lead", label: "Email me on hot leads", desc: "When the Agent qualifies a contact as hot or high-intent" },
+  { key: "email_appointment", label: "Email me on appointments", desc: "When an appointment is booked, rescheduled or cancelled" },
+  { key: "email_escalation", label: "Email me on escalations", desc: "When the Agent escalates a conversation to a human" },
+  { key: "inapp_all", label: "In-app notifications", desc: "Show all events in the notification bell" },
+];
+
+function NotificationsPanel() {
+  const { data, isLoading } = useQuery(businessOpts);
+  const qc = useQueryClient();
+  const save = useServerFn(saveBusinessProfile);
+  const profile: any = data?.profile ?? {};
+  const [prefs, setPrefs] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
+
+  // Initialise from server profile once loaded
+  useMemo(() => {
+    if (data?.profile) {
+      const p = (data.profile as any).notification_prefs ?? {};
+      setPrefs({
+        email_new_lead: p.email_new_lead ?? true,
+        email_hot_lead: p.email_hot_lead ?? true,
+        email_appointment: p.email_appointment ?? true,
+        email_escalation: p.email_escalation ?? true,
+        inapp_all: p.inapp_all ?? true,
+      });
+    }
+  }, [data?.profile]);
+
+  const persist = async () => {
+    setSaving(true);
+    try {
+      await save({ data: {
+        business_name: profile.business_name ?? null,
+        industry: profile.industry ?? null,
+        tagline: profile.tagline ?? null,
+        description: profile.description ?? null,
+        services: profile.services ?? null,
+        pricing: profile.pricing ?? null,
+        faqs: profile.faqs ?? null,
+        working_hours: profile.working_hours ?? null,
+        timezone: profile.timezone ?? null,
+        support_email: profile.support_email ?? null,
+        phone: profile.phone ?? null,
+        website: profile.website ?? null,
+        social_links: profile.social_links ?? {},
+        ai_tone: profile.ai_tone ?? "friendly",
+        ai_language: profile.ai_language ?? "English",
+        ai_greeting: profile.ai_greeting ?? null,
+        ai_sales_style: profile.ai_sales_style ?? "consultative",
+        ai_response_style: profile.ai_response_style ?? "concise",
+        ai_forbidden_topics: profile.ai_forbidden_topics ?? null,
+        ai_extra_instructions: profile.ai_extra_instructions ?? null,
+        notification_prefs: prefs,
+      }});
+      qc.invalidateQueries({ queryKey: ["business-profile"] });
+      toast.success("Notification preferences saved");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4 rounded-xl border bg-card p-6">
+      <div className="flex items-center gap-2">
+        <Bell className="h-5 w-5 text-primary" />
+        <h2 className="font-display text-lg font-semibold">Notification preferences</h2>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Choose which events should ping you by email or in the notification bell. Email channels require SMTP under Integrations.
+      </p>
+      {isLoading ? (
+        <div className="py-6 text-center text-sm text-muted-foreground"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
+      ) : (
+        <div className="divide-y divide-border rounded-md border">
+          {PREF_ROWS.map((r) => (
+            <div key={r.key} className="flex items-center justify-between gap-4 p-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium">{r.label}</div>
+                <div className="text-xs text-muted-foreground">{r.desc}</div>
+              </div>
+              <Switch
+                checked={!!prefs[r.key]}
+                onCheckedChange={(v) => setPrefs((p) => ({ ...p, [r.key]: v }))}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex justify-end">
+        <Button onClick={persist} disabled={saving} className="gradient-brand border-0 text-white">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
+          Save preferences
+        </Button>
+      </div>
     </div>
   );
 }
