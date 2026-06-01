@@ -251,7 +251,7 @@ function ContactsPage() {
 // Falls back to stacked cards on mobile.
 const COLS = "minmax(180px,2fr) 110px 80px 120px 140px 140px 80px";
 
-function VirtualContactTable({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
+function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen: (id: string) => void; onTimeline: (id: string) => void }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const isDesktop = !useIsMobile();
   const virt = useVirtualizer({
