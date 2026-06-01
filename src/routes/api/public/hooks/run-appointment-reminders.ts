@@ -7,12 +7,14 @@ export const Route = createFileRoute("/api/public/hooks/run-appointment-reminder
     handlers: {
       POST: async () => {
         try {
-          const [reminders, escalations] = await Promise.all([
+          const [reminders, escalations, overdue] = await Promise.all([
             runAppointmentReminders(),
             runEscalations(),
+            runOverdueReminderWarnings(),
           ]);
           return new Response(
-            JSON.stringify({ ok: true, ...reminders, ...escalations }),
+            JSON.stringify({ ok: true, ...reminders, ...escalations, ...overdue }),
+
             { headers: { "Content-Type": "application/json" } },
           );
         } catch (e) {
