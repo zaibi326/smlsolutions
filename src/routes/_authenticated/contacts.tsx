@@ -149,6 +149,19 @@ function ContactsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Input placeholder="Search name, phone, tag, service..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])}
+          />
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
+            {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Import
+          </Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={onExport} disabled={busy !== null}>
+            {busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
+          </Button>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2">
