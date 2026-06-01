@@ -174,7 +174,7 @@ function StaleLeadsPanel() {
                     : "never"}
                 </div>
               </div>
-              <Link to="/contacts" search={{ q: c.phone } as any}>
+              <Link to="/contacts">
                 <Button size="sm" variant="outline">
                   <MessageSquare className="h-3 w-3 mr-1" /> Open
                 </Button>
