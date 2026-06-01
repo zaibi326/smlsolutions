@@ -301,7 +301,7 @@ function QuickActions({ contactId }: { contactId: string }) {
     <div className="mt-4 flex flex-wrap gap-2">
       <Button size="sm" variant="outline" className="gap-1" onClick={() => run("mark_contacted", undefined, "Marked contacted")}><CheckCircle2 className="h-3.5 w-3.5" />Contacted</Button>
       <Button size="sm" variant="outline" className="gap-1" onClick={() => run("mark_qualified", undefined, "Qualified")}><Flame className="h-3.5 w-3.5" />Qualified</Button>
-      <Button size="sm" variant="outline" className="gap-1" onClick={() => run("mark_booked", undefined, "Booked")}>Booked</Button>
+      <Button size="sm" variant="outline" className="gap-1" onClick={() => run("mark_booked", undefined, "Won")}>Won</Button>
       <Popover>
         <PopoverTrigger asChild>
           <Button size="sm" variant="outline" className="gap-1"><CalendarClock className="h-3.5 w-3.5" />Schedule follow-up</Button>
