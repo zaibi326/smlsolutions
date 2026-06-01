@@ -135,6 +135,11 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
         <RealtimeStatus connected={connected} />
+        <SavedViewsMenu
+          scope="inbox"
+          currentFilters={{ filter, q }}
+          onApply={(f) => { if (f.filter) setFilter(f.filter as FilterKey); if (typeof f.q === "string") setQ(f.q); }}
+        />
         <NewConversationDialog />
       </div>
       <div className="scrollbar-thin flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
