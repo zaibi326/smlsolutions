@@ -14,8 +14,10 @@ import { RealtimeStatus } from "@/components/realtime-status";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { initials } from "@/lib/format";
 import { toast } from "sonner";
-import { GripVertical, Search, Flame } from "lucide-react";
+import { GripVertical, Search, Flame, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { exportPipelineCsv } from "@/lib/exports.functions";
+import { downloadCsv } from "@/lib/csv-download";
 
 const opts = queryOptions({ queryKey: ["pipeline"], queryFn: () => listPipeline() });
 
@@ -137,6 +139,8 @@ function PipelinePage() {
           <Button variant={hotOnly ? "default" : "outline"} size="sm" onClick={() => setHotOnly(v => !v)} className="gap-1">
             <Flame className="h-3.5 w-3.5" /> Hot
           </Button>
+          <PipelineExportButton />
+
           <div className="flex gap-5 text-sm">
             <div><div className="text-xs text-muted-foreground">Pipeline</div><div className="font-semibold">${totalValue.toLocaleString()}</div></div>
             <div><div className="text-xs text-muted-foreground">Won</div><div className="font-semibold text-primary">${wonValue.toLocaleString()}</div></div>
@@ -340,5 +344,24 @@ function CrmEditor({ contact, onClose }: { contact: any; onClose: () => void }) 
       <div><Label>Next follow-up</Label><Input type="datetime-local" value={followup} onChange={(e) => setFollowup(e.target.value)} /></div>
       <Button onClick={save} className="w-full gradient-brand border-0 text-white">Save</Button>
     </div>
+  );
+}
+
+function PipelineExportButton() {
+  const exportFn = useServerFn(exportPipelineCsv);
+  const [busy, setBusy] = useState(false);
+  const onClick = async () => {
+    setBusy(true);
+    try {
+      const r = await exportFn();
+      downloadCsv(r.csv, r.filename);
+      toast.success(`Exported ${r.count} leads`);
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Button variant="outline" size="sm" className="gap-1" onClick={onClick} disabled={busy}>
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Export
+    </Button>
   );
 }

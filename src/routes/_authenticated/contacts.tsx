@@ -17,9 +17,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RealtimeStatus } from "@/components/realtime-status";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
-import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell } from "lucide-react";
+import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
+import { downloadCsv } from "@/lib/csv-download";
 
 const opts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
 
@@ -107,6 +109,34 @@ function ContactsPage() {
   const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0);
   const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); };
 
+  const exportFn = useServerFn(exportContactsCsv);
+  const importFn = useServerFn(importContactsCsv);
+  const [busy, setBusy] = useState<"export" | "import" | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onExport = async () => {
+    setBusy("export");
+    try {
+      const r = await exportFn();
+      downloadCsv(r.csv, r.filename);
+      toast.success(`Exported ${r.count} contacts`);
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(null); }
+  };
+
+  const onImport = async (file: File) => {
+    if (file.size > 2_000_000) return toast.error("CSV too large (2 MB max)");
+    setBusy("import");
+    try {
+      const csv = await file.text();
+      const r = await importFn({ data: { csv } });
+      toast.success(`Imported ${r.inserted} new, updated ${r.updated}${r.errors.length ? ` · ${r.errors.length} errors` : ""}`);
+      if (r.errors.length) console.warn("Import errors:", r.errors);
+      qc.invalidateQueries({ queryKey: ["contacts"] });
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(null); if (fileRef.current) fileRef.current.value = ""; }
+  };
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
@@ -119,6 +149,19 @@ function ContactsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Input placeholder="Search name, phone, tag, service..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])}
+          />
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
+            {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Import
+          </Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={onExport} disabled={busy !== null}>
+            {busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
+          </Button>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2">
