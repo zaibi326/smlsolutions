@@ -187,6 +187,8 @@ function LeadCard({ contact, dragging, onDragStart, onDragEnd }: { contact: any;
                 <Badge variant="secondary" className="text-[10px]">${Number(contact.deal_value).toLocaleString()}</Badge>
               )}
               <Badge variant="outline" className={cn("text-[10px]", isHot && "border-destructive/40 text-destructive")}>Score {score}</Badge>
+              {contact.lead_priority === "vip" && <Badge variant="outline" className="text-[10px] border-violet-500 text-violet-600">★ VIP</Badge>}
+              {contact.lead_source && <Badge variant="secondary" className="text-[10px] capitalize">{contact.lead_source}</Badge>}
               {overdue && <Badge className="bg-destructive/15 text-[10px] text-destructive">Overdue</Badge>}
             </div>
             <SheetTrigger asChild>
