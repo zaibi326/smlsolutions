@@ -345,6 +345,7 @@ function EditContactForm({ contact }: { contact: any }) {
         lead_stage: stage as any, lead_score: Number(score), notes: notes || null,
         lead_source: source || null, campaign_name: campaign || null, service_interest: service || null,
         followup_stage: followupStage as any, deal_value: Number(dealValue) || 0,
+        lead_priority: priority as any,
         tags: tags.split(",").map((t: string) => t.trim()).filter(Boolean),
       }});
       qc.invalidateQueries({ queryKey: ["contacts"] });
