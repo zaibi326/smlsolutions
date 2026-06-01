@@ -154,14 +154,18 @@ function AuthenticatedLayout() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 lg:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+        <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4">
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
-          <Link to="/inbox" className="font-display text-base font-semibold">
+          <Link to="/inbox" className="font-display text-base font-semibold lg:hidden">
             Inboxly
           </Link>
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
+          </div>
         </div>
+
         <div className="min-h-0 flex-1 overflow-hidden">
           <Outlet />
         </div>
