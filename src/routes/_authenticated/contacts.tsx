@@ -18,6 +18,7 @@ import { RealtimeStatus } from "@/components/realtime-status";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
 import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 const opts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
