@@ -265,3 +265,41 @@ export async function runEscalations() {
   return { escalations_created: created, emails_sent: emailsSent, whatsapp_sent: waSent, webhooks_sent: webhooksSent };
 }
 
+// Delay warnings — emits a one-time `reminder_overdue` in-app notification for
+// any manual reminder still pending past its due_at. Dedup via the notifications
+// table (metadata.reminder_id).
+export async function runOverdueReminderWarnings(limit = 100) {
+  const nowIso = new Date().toISOString();
+  const { data: overdue } = await supabaseAdmin
+    .from("lead_reminders")
+    .select("id, owner_id, contact_id, title, due_at, assigned_agent")
+    .eq("status", "pending")
+    .lt("due_at", nowIso)
+    .limit(limit);
+
+  let notified = 0;
+  for (const r of overdue ?? []) {
+    const { data: existing } = await supabaseAdmin
+      .from("notifications")
+      .select("id")
+      .eq("owner_id", r.owner_id)
+      .eq("type", "reminder_overdue")
+      .contains("metadata", { reminder_id: r.id })
+      .limit(1)
+      .maybeSingle();
+    if (existing) continue;
+    await emitNotification({
+      ownerId: r.owner_id,
+      type: "reminder_overdue",
+      title: `⏰ Overdue reminder: ${r.title}`,
+      body: `Was due ${new Date(r.due_at as string).toLocaleString()}.`,
+      link: r.contact_id ? `/contacts?focus=${r.contact_id}` : "/reminders",
+      metadata: { reminder_id: r.id, contact_id: r.contact_id, assigned_agent: r.assigned_agent },
+    });
+    notified++;
+  }
+  return { overdue_notified: notified };
+}
+
+
+
