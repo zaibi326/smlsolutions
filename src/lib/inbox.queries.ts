@@ -26,6 +26,8 @@ export const listConversations = createServerFn({ method: "GET" })
       followup_stage: c.contacts?.followup_stage ?? null,
       service_interest: c.contacts?.service_interest ?? null,
       assigned_agent: c.contacts?.assigned_agent ?? null,
+      lead_priority: c.contacts?.lead_priority ?? null,
+      lead_stage: c.contacts?.lead_stage ?? null,
       ai_summary: c.ai_summary ?? null,
       urgency: c.urgency ?? null,
       buying_intent: c.buying_intent ?? null,
