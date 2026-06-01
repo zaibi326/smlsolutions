@@ -60,7 +60,7 @@ export const updateInvoiceStatus = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string; status: "draft" | "sent" | "paid" | "void" | "failed"; payment_url?: string }) => d)
   .handler(async ({ context, data }) => {
     const { supabase } = context;
-    const patch: Record<string, unknown> = { status: data.status };
+    const patch: { status: typeof data.status; sent_at?: string; paid_at?: string; payment_url?: string } = { status: data.status };
     if (data.status === "sent") patch.sent_at = new Date().toISOString();
     if (data.status === "paid") patch.paid_at = new Date().toISOString();
     if (data.payment_url) patch.payment_url = data.payment_url;
