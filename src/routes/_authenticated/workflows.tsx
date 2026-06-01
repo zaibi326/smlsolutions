@@ -138,6 +138,8 @@ function WorkflowsPage() {
           </Button>
         </div>
 
+        <TemplatesGallery />
+
         {data.workflows.length === 0 ? (
           <div className="rounded-xl border border-dashed bg-card p-10 text-center">
             <Zap className="mx-auto h-10 w-10 text-muted-foreground" />
