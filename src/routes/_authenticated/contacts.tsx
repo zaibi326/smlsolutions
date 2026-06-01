@@ -330,7 +330,8 @@ function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen
                       ? <span className={overdue ? "font-medium text-destructive" : ""}>{formatRelativeTime(c.next_followup_at)}</span>
                       : <span className="text-muted-foreground">—</span>}
                   </div>
-                  <div className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <div className="text-right flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" variant="ghost" onClick={() => onTimeline(c.id)} title="Timeline"><History className="h-3.5 w-3.5" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => onOpen(c.id)}>Open</Button>
                   </div>
                 </div>
