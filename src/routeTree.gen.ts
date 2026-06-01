@@ -33,13 +33,17 @@ import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/w
 import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
 import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
 import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
+import { Route as ApiPublicHooksTwilioVoiceRouteImport } from './routes/api/public/hooks/twilio-voice'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
+import { Route as ApiPublicHooksStripeWebhookRouteImport } from './routes/api/public/hooks/stripe-webhook'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
 import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/public/hooks/meta-lead-ads'
 import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
+import { Route as ApiPublicV1ProposalsTokenRouteImport } from './routes/api/public/v1/proposals.$token'
 import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
+import { Route as ApiPublicPortalTokenResourceRouteImport } from './routes/api/public/portal/$token.$resource'
 import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
 import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
 import { Route as ApiPublicIntegrationsGoogleCallbackRouteImport } from './routes/api/public/integrations/google/callback'
@@ -165,10 +169,22 @@ const ApiPublicHooksWeeklyDigestRoute =
     path: '/api/public/hooks/weekly-digest',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksTwilioVoiceRoute =
+  ApiPublicHooksTwilioVoiceRouteImport.update({
+    id: '/api/public/hooks/twilio-voice',
+    path: '/api/public/hooks/twilio-voice',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSyncIntegrationsRoute =
   ApiPublicHooksSyncIntegrationsRouteImport.update({
     id: '/api/public/hooks/sync-integrations',
     path: '/api/public/hooks/sync-integrations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksStripeWebhookRoute =
+  ApiPublicHooksStripeWebhookRouteImport.update({
+    id: '/api/public/hooks/stripe-webhook',
+    path: '/api/public/hooks/stripe-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksRunFollowupsRoute =
@@ -201,11 +217,23 @@ const ApiPublicHooksDrainAiJobsRoute =
     path: '/api/public/hooks/drain-ai-jobs',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1ProposalsTokenRoute =
+  ApiPublicV1ProposalsTokenRouteImport.update({
+    id: '/api/public/v1/proposals/$token',
+    path: '/api/public/v1/proposals/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1FormsSlugRoute = ApiPublicV1FormsSlugRouteImport.update({
   id: '/api/public/v1/forms/$slug',
   path: '/api/public/v1/forms/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPortalTokenResourceRoute =
+  ApiPublicPortalTokenResourceRouteImport.update({
+    id: '/api/public/portal/$token/$resource',
+    path: '/api/public/portal/$token/$resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIntegrationsOutlookCallbackRoute =
   ApiPublicIntegrationsOutlookCallbackRouteImport.update({
     id: '/api/public/integrations/outlook/callback',
@@ -249,7 +277,9 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
+  '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
@@ -258,7 +288,9 @@ export interface FileRoutesByFullPath {
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
+  '/api/public/portal/$token/$resource': typeof ApiPublicPortalTokenResourceRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
+  '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -284,7 +316,9 @@ export interface FileRoutesByTo {
   '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
+  '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
@@ -293,7 +327,9 @@ export interface FileRoutesByTo {
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
+  '/api/public/portal/$token/$resource': typeof ApiPublicPortalTokenResourceRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
+  '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -321,7 +357,9 @@ export interface FileRoutesById {
   '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
+  '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
@@ -330,7 +368,9 @@ export interface FileRoutesById {
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
+  '/api/public/portal/$token/$resource': typeof ApiPublicPortalTokenResourceRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
+  '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -358,7 +398,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
+    | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
@@ -367,7 +409,9 @@ export interface FileRouteTypes {
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
+    | '/api/public/portal/$token/$resource'
     | '/api/public/v1/forms/$slug'
+    | '/api/public/v1/proposals/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -393,7 +437,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
+    | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
@@ -402,7 +448,9 @@ export interface FileRouteTypes {
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
+    | '/api/public/portal/$token/$resource'
     | '/api/public/v1/forms/$slug'
+    | '/api/public/v1/proposals/$token'
   id:
     | '__root__'
     | '/'
@@ -429,7 +477,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
+    | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
@@ -438,7 +488,9 @@ export interface FileRouteTypes {
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
+    | '/api/public/portal/$token/$resource'
     | '/api/public/v1/forms/$slug'
+    | '/api/public/v1/proposals/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -451,7 +503,9 @@ export interface RootRouteChildren {
   ApiPublicHooksMetaLeadAdsRoute: typeof ApiPublicHooksMetaLeadAdsRoute
   ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
+  ApiPublicHooksStripeWebhookRoute: typeof ApiPublicHooksStripeWebhookRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
+  ApiPublicHooksTwilioVoiceRoute: typeof ApiPublicHooksTwilioVoiceRoute
   ApiPublicHooksWeeklyDigestRoute: typeof ApiPublicHooksWeeklyDigestRoute
   ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
   ApiPublicV1LeadsRoute: typeof ApiPublicV1LeadsRoute
@@ -460,7 +514,9 @@ export interface RootRouteChildren {
   ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
   ApiPublicIntegrationsMetaWebhookRoute: typeof ApiPublicIntegrationsMetaWebhookRoute
   ApiPublicIntegrationsOutlookCallbackRoute: typeof ApiPublicIntegrationsOutlookCallbackRoute
+  ApiPublicPortalTokenResourceRoute: typeof ApiPublicPortalTokenResourceRoute
   ApiPublicV1FormsSlugRoute: typeof ApiPublicV1FormsSlugRoute
+  ApiPublicV1ProposalsTokenRoute: typeof ApiPublicV1ProposalsTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -633,11 +689,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWeeklyDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/twilio-voice': {
+      id: '/api/public/hooks/twilio-voice'
+      path: '/api/public/hooks/twilio-voice'
+      fullPath: '/api/public/hooks/twilio-voice'
+      preLoaderRoute: typeof ApiPublicHooksTwilioVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-integrations': {
       id: '/api/public/hooks/sync-integrations'
       path: '/api/public/hooks/sync-integrations'
       fullPath: '/api/public/hooks/sync-integrations'
       preLoaderRoute: typeof ApiPublicHooksSyncIntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/stripe-webhook': {
+      id: '/api/public/hooks/stripe-webhook'
+      path: '/api/public/hooks/stripe-webhook'
+      fullPath: '/api/public/hooks/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicHooksStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/run-followups': {
@@ -675,11 +745,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/proposals/$token': {
+      id: '/api/public/v1/proposals/$token'
+      path: '/api/public/v1/proposals/$token'
+      fullPath: '/api/public/v1/proposals/$token'
+      preLoaderRoute: typeof ApiPublicV1ProposalsTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/forms/$slug': {
       id: '/api/public/v1/forms/$slug'
       path: '/api/public/v1/forms/$slug'
       fullPath: '/api/public/v1/forms/$slug'
       preLoaderRoute: typeof ApiPublicV1FormsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/portal/$token/$resource': {
+      id: '/api/public/portal/$token/$resource'
+      path: '/api/public/portal/$token/$resource'
+      fullPath: '/api/public/portal/$token/$resource'
+      preLoaderRoute: typeof ApiPublicPortalTokenResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/integrations/outlook/callback': {
@@ -757,7 +841,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRunAppointmentRemindersRoute:
     ApiPublicHooksRunAppointmentRemindersRoute,
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
+  ApiPublicHooksStripeWebhookRoute: ApiPublicHooksStripeWebhookRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
+  ApiPublicHooksTwilioVoiceRoute: ApiPublicHooksTwilioVoiceRoute,
   ApiPublicHooksWeeklyDigestRoute: ApiPublicHooksWeeklyDigestRoute,
   ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
   ApiPublicV1LeadsRoute: ApiPublicV1LeadsRoute,
@@ -768,7 +854,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicIntegrationsMetaWebhookRoute: ApiPublicIntegrationsMetaWebhookRoute,
   ApiPublicIntegrationsOutlookCallbackRoute:
     ApiPublicIntegrationsOutlookCallbackRoute,
+  ApiPublicPortalTokenResourceRoute: ApiPublicPortalTokenResourceRoute,
   ApiPublicV1FormsSlugRoute: ApiPublicV1FormsSlugRoute,
+  ApiPublicV1ProposalsTokenRoute: ApiPublicV1ProposalsTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
