@@ -14,7 +14,7 @@ export const listConversations = createServerFn({ method: "GET" })
       .limit(200);
     if (error) throw new Error(error.message);
     const conversations = (data ?? []).map((c: any) => ({
-      id: c.id, mode: c.mode, status: c.status,
+      id: c.id, mode: c.mode, status: c.status, channel: c.channel ?? "whatsapp",
       last_message_at: c.last_message_at, last_message_preview: c.last_message_preview, unread_count: c.unread_count,
       contact_id: c.contact_id,
       contact_name: c.contacts?.name ?? null,
