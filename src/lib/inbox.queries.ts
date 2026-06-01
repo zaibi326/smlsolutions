@@ -51,7 +51,7 @@ export const listMessages = createServerFn({ method: "POST" })
     const c: any = conv;
     return {
       conversation: {
-        id: c.id, mode: c.mode, status: c.status,
+        id: c.id, mode: c.mode, status: c.status, channel: c.channel ?? "whatsapp", contact_id: c.contact_id,
         ai_summary: c.ai_summary ?? null,
         urgency: c.urgency ?? null,
         buying_intent: c.buying_intent ?? null,
