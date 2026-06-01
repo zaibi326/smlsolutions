@@ -33,3 +33,16 @@ export async function markProposalViewed(token: string) {
     .eq("public_token", token)
     .is("viewed_at", null);
 }
+
+// SCAFFOLD — external e-signature providers (DocuSign / HelloSign).
+// Today proposals use built-in click-to-sign above. This interface lets us
+// swap in a third-party provider in Phase 12+ without changing call sites.
+export interface SignatureRequestArgs {
+  proposalId: string;
+  signerName: string;
+  signerEmail: string;
+  redirectUrl?: string;
+}
+export async function requestSignature(_args: SignatureRequestArgs): Promise<{ signingUrl: string } | { skipped: true; reason: string }> {
+  return { skipped: true, reason: "external_esign_not_enabled" };
+}

@@ -56,6 +56,7 @@ export async function sendOwnerEmail(
   to: string,
   subject: string,
   body: { text?: string; html?: string },
+  opts?: { contactId?: string | null; track?: boolean },
 ) {
   const { data: row } = await supabaseAdmin
     .from("integrations")
@@ -64,15 +65,32 @@ export async function sendOwnerEmail(
     .eq("provider", "email_smtp")
     .maybeSingle();
   if (!row || !row.is_connected) return { skipped: true as const, reason: "not_connected" };
+
+  // G3 — open/click tracking (best-effort; never break send if it fails)
+  const wantsTrack = opts?.track !== false; // default on
+  let html = body.html;
+  let messageRef: string | null = null;
+  if (wantsTrack && html) {
+    try {
+      const { injectTrackingPixel, rewriteLinks, recordEmailEvent } = await import("@/lib/email-tracking.server");
+      messageRef = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      html = injectTrackingPixel(rewriteLinks(html, { ownerId, messageRef, contactId: opts?.contactId ?? null }),
+        { ownerId, messageRef, contactId: opts?.contactId ?? null });
+      await recordEmailEvent({ ownerId, messageRef, contactId: opts?.contactId ?? null, event: "sent" });
+    } catch (e) {
+      console.warn("[email-sender] tracking inject skipped:", (e as Error).message);
+    }
+  }
+
   try {
     const res = await sendEmailWithIntegration({
       cfg: row.config as SmtpConfig,
       to,
       subject,
       text: body.text,
-      html: body.html,
+      html,
     });
-    return { skipped: false as const, ...res };
+    return { skipped: false as const, ...res, messageRef };
   } catch (e: any) {
     console.error("[email-sender] failed:", e?.message);
     return { skipped: true as const, reason: "send_failed", error: e?.message };

@@ -467,6 +467,7 @@ export type Database = {
           external_id: string | null
           followup_stage: string | null
           id: string
+          inactive_flagged_at: string | null
           last_contacted_at: string | null
           last_followup_at: string | null
           last_seen_at: string | null
@@ -498,6 +499,7 @@ export type Database = {
           external_id?: string | null
           followup_stage?: string | null
           id?: string
+          inactive_flagged_at?: string | null
           last_contacted_at?: string | null
           last_followup_at?: string | null
           last_seen_at?: string | null
@@ -529,6 +531,7 @@ export type Database = {
           external_id?: string | null
           followup_stage?: string | null
           id?: string
+          inactive_flagged_at?: string | null
           last_contacted_at?: string | null
           last_followup_at?: string | null
           last_seen_at?: string | null
@@ -623,6 +626,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      email_events: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          event: string
+          id: string
+          message_ref: string | null
+          metadata: Json
+          owner_id: string
+          url: string | null
+        }
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          message_ref?: string | null
+          metadata?: Json
+          owner_id: string
+          url?: string | null
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          message_ref?: string | null
+          metadata?: Json
+          owner_id?: string
+          url?: string | null
+        }
+        Relationships: []
       }
       followup_sequences: {
         Row: {
@@ -1061,7 +1097,9 @@ export type Database = {
           content: string | null
           conversation_id: string
           created_at: string
+          delivered_at: string | null
           direction: string
+          failed_reason: string | null
           id: string
           media_url: string | null
           metadata: Json | null
@@ -1076,7 +1114,9 @@ export type Database = {
           content?: string | null
           conversation_id: string
           created_at?: string
+          delivered_at?: string | null
           direction: string
+          failed_reason?: string | null
           id?: string
           media_url?: string | null
           metadata?: Json | null
@@ -1091,7 +1131,9 @@ export type Database = {
           content?: string | null
           conversation_id?: string
           created_at?: string
+          delivered_at?: string | null
           direction?: string
+          failed_reason?: string | null
           id?: string
           media_url?: string | null
           metadata?: Json | null

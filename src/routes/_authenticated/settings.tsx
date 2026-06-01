@@ -258,6 +258,11 @@ function SettingsPage() {
                     <Field label="WhatsApp number"><Input value={tPhone} onChange={(e) => setTPhone(e.target.value)} placeholder="whatsapp:+14155238886" /></Field>
                   </div>
                   <WebhookPanel url={webhookUrl} onCopy={copy} />
+                  <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                    <div className="font-medium">Delivery status callback (optional)</div>
+                    <div className="mt-1 text-muted-foreground">In Twilio Messaging → Senders, set <span className="font-mono">Status callback URL</span> to receive delivery / read / failure events:</div>
+                    <code className="mt-2 block break-all rounded bg-background px-2 py-1 font-mono text-[11px]">{(typeof window !== "undefined" ? window.location.origin : "")}/api/public/hooks/twilio-status</code>
+                  </div>
                   <ActionsRow
                     onTest={() => runTest("twilio")} testing={busy === "twilio"}
                     onSave={() => handleSave()} saving={busy === "save"}

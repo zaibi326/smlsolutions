@@ -138,3 +138,34 @@ export async function runDueFollowups(limit = 20) {
   }
   return { picked: due?.length ?? 0, results };
 }
+
+// G5 — Inactive lead detection. Flags contacts with no inbound activity for 14d
+// (and not in a sequence stage). Creates an in-app notification once per contact,
+// tracked via contacts.inactive_flagged_at.
+export async function runInactiveLeadScan(limit = 100) {
+  const cutoff = new Date(Date.now() - 14 * 86400_000).toISOString();
+  const { data: stale } = await supabaseAdmin
+    .from("contacts")
+    .select("id, owner_id, name, phone, last_contacted_at, lead_stage")
+    .lt("last_contacted_at", cutoff)
+    .is("inactive_flagged_at", null)
+    .not("lead_stage", "in", "(won,lost)")
+    .in("followup_stage", ["none", "stopped"])
+    .limit(limit);
+  let flagged = 0;
+  for (const c of stale ?? []) {
+    await supabaseAdmin.from("contacts")
+      .update({ inactive_flagged_at: new Date().toISOString() })
+      .eq("id", c.id);
+    await supabaseAdmin.from("notifications").insert({
+      owner_id: c.owner_id,
+      type: "inactive_lead",
+      title: `Inactive lead: ${c.name || c.phone}`,
+      body: `No contact in 14+ days. Consider re-engaging or marking lost.`,
+      link: `/contacts?focus=${c.id}`,
+      metadata: { contact_id: c.id } as any,
+    });
+    flagged++;
+  }
+  return { flagged };
+}

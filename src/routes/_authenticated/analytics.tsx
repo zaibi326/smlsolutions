@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getAnalytics, getDeepAnalytics } from "@/lib/analytics.functions";
+import { getAnalytics, getDeepAnalytics, getEmailEngagementMetrics } from "@/lib/analytics.functions";
 import { getCrmAnalytics } from "@/lib/crm.functions";
 import { getRevenueMetrics } from "@/lib/revenue-analytics.functions";
 import {
@@ -39,6 +39,8 @@ function AnalyticsPage() {
   const { data: deep } = useSuspenseQuery(deepOpts);
   const revFn = useServerFn(getRevenueMetrics);
   const { data: revenue } = useQuery({ queryKey: ["revenue"], queryFn: () => revFn() });
+  const emailFn = useServerFn(getEmailEngagementMetrics);
+  const { data: emailEng } = useQuery({ queryKey: ["email-engagement"], queryFn: () => emailFn() });
   const t = data.totals;
 
   const stats = [
@@ -87,6 +89,37 @@ function AnalyticsPage() {
           </div>
         ))}
       </div>
+
+      {emailEng && emailEng.counts.sent > 0 && (
+        <>
+          <h2 className="mt-8 font-display text-lg font-semibold">Email engagement</h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <div className="mt-2 text-2xl font-semibold">{emailEng.counts.sent}</div>
+              <div className="text-xs text-muted-foreground">Sent (30d)</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <div className="mt-2 text-2xl font-semibold">{emailEng.openRate}%</div>
+              <div className="text-xs text-muted-foreground">Open rate</div>
+              <div className="mt-1 text-[11px] text-muted-foreground/70">{emailEng.counts.open} opens</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <div className="mt-2 text-2xl font-semibold">{emailEng.clickRate}%</div>
+              <div className="text-xs text-muted-foreground">Click rate</div>
+              <div className="mt-1 text-[11px] text-muted-foreground/70">{emailEng.counts.click} clicks</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <div className="mt-2 text-2xl font-semibold">{emailEng.counts.bounce}</div>
+              <div className="text-xs text-muted-foreground">Bounces</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <div className="mt-2 text-2xl font-semibold">{emailEng.counts.complaint}</div>
+              <div className="text-xs text-muted-foreground">Complaints</div>
+            </div>
+          </div>
+        </>
+      )}
+
 
       {revenue && (
         <>

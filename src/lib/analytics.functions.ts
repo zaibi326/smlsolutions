@@ -171,3 +171,21 @@ export const getDeepAnalytics = createServerFn({ method: "GET" })
 
     return { sourcePerformance, aiVsHuman, modeBreakdown, responseSpeed, leadGrowth, qualificationBreakdown, agentPerformance };
   });
+
+// Email engagement (open/click) — pulled from email_events table.
+export const getEmailEngagementMetrics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const { data } = await supabase
+      .from("email_events" as any)
+      .select("event")
+      .eq("owner_id", userId)
+      .gte("created_at", since);
+    const counts: Record<string, number> = { sent: 0, delivered: 0, open: 0, click: 0, bounce: 0, complaint: 0 };
+    for (const e of (data as any[]) ?? []) counts[e.event] = (counts[e.event] ?? 0) + 1;
+    const openRate = counts.sent ? Math.round((counts.open / counts.sent) * 100) : 0;
+    const clickRate = counts.sent ? Math.round((counts.click / counts.sent) * 100) : 0;
+    return { counts, openRate, clickRate };
+  });
