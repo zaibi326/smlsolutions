@@ -332,6 +332,7 @@ function EditContactForm({ contact }: { contact: any }) {
   const [notes, setNotes] = useState(contact.notes ?? "");
   const [tags, setTags] = useState((contact.tags ?? []).join(", "));
   const [dealValue, setDealValue] = useState(contact.deal_value ?? 0);
+  const [priority, setPriority] = useState(contact.lead_priority ?? "normal");
   const fn = useServerFn(updateContact);
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -344,6 +345,7 @@ function EditContactForm({ contact }: { contact: any }) {
         lead_stage: stage as any, lead_score: Number(score), notes: notes || null,
         lead_source: source || null, campaign_name: campaign || null, service_interest: service || null,
         followup_stage: followupStage as any, deal_value: Number(dealValue) || 0,
+        lead_priority: priority as any,
         tags: tags.split(",").map((t: string) => t.trim()).filter(Boolean),
       }});
       qc.invalidateQueries({ queryKey: ["contacts"] });
@@ -381,7 +383,20 @@ function EditContactForm({ contact }: { contact: any }) {
         <div><Label>Lead source</Label><Input placeholder="instagram, meta ads…" value={source} onChange={(e) => setSource(e.target.value)} /></div>
         <div><Label>Campaign</Label><Input value={campaign} onChange={(e) => setCampaign(e.target.value)} /></div>
       </div>
-      <div><Label>Service interest</Label><Input value={service} onChange={(e) => setService(e.target.value)} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Service interest</Label><Input value={service} onChange={(e) => setService(e.target.value)} /></div>
+        <div><Label>Priority</Label>
+          <Select value={priority} onValueChange={setPriority}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="low">Low</SelectItem>
+              <SelectItem value="normal">Normal</SelectItem>
+              <SelectItem value="high">High</SelectItem>
+              <SelectItem value="vip">VIP</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
       <div><Label>Follow-up stage</Label>
         <Select value={followupStage} onValueChange={setFollowupStage}>
           <SelectTrigger><SelectValue /></SelectTrigger>
