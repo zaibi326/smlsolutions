@@ -54,12 +54,15 @@ function ContactsPage() {
   const [scoreBucket, setScoreBucket] = useState<ScoreBucket>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [timelineId, setTimelineId] = useState<string | null>(null);
   const [rtConnected, setRtConnected] = useState(true);
 
-  // Realtime: contacts + lead_activities + lead_reminders
+  const invalidateContacts = useThrottledInvalidate(qc, ["contacts"], 1200);
+
+  // Realtime: contacts + lead_activities + lead_reminders (throttled to prevent storms)
   useEffect(() => {
     const ch = supabase.channel(`contacts-rt-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, () => qc.invalidateQueries({ queryKey: ["contacts"] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, invalidateContacts)
       .on("postgres_changes", { event: "*", schema: "public", table: "lead_activities" }, (p: any) => {
         qc.invalidateQueries({ queryKey: ["contact-detail", p.new?.contact_id ?? p.old?.contact_id] });
       })
@@ -70,7 +73,7 @@ function ContactsPage() {
         if (status === "SUBSCRIBED") setRtConnected(true);
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRtConnected(false);
       });
-    const onFocus = () => qc.invalidateQueries({ queryKey: ["contacts"] });
+    const onFocus = () => invalidateContacts();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {
@@ -78,7 +81,7 @@ function ContactsPage() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
     };
-  }, [qc]);
+  }, [qc, invalidateContacts]);
 
   const allTags = useMemo(() => {
     const s = new Set<string>();
