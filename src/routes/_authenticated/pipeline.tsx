@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RealtimeStatus } from "@/components/realtime-status";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { initials } from "@/lib/format";
+import { ChannelBadge } from "@/components/channel-badge";
+import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
 import { toast } from "sonner";
 import { GripVertical, Search, Flame, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
