@@ -148,6 +148,34 @@ function Dashboard() {
         <Stat icon={TrendingUp} label="Top agent" value={leaderboard[0]?.agent ?? "—"} sub={leaderboard[0] ? money(leaderboard[0].value) : ""} color="text-emerald-500" />
       </div>
 
+      {sla.data && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+          <Card className="p-4">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Avg first response</div>
+            <div className="mt-1 font-display text-2xl font-semibold">{sla.data.firstResponseAvgMin}m</div>
+            <div className="text-[10px] text-muted-foreground">{sla.data.respondedConvos}/{sla.data.totalConvos} replied</div>
+          </Card>
+          <Card className="p-4">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Avg reply time</div>
+            <div className="mt-1 font-display text-2xl font-semibold">{sla.data.replyAvgMin}m</div>
+          </Card>
+          <Card className="p-4">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">SLA breached (&gt;60m)</div>
+            <div className={`mt-1 font-display text-2xl font-semibold ${sla.data.breachedPct > 20 ? "text-red-500" : sla.data.breachedPct > 10 ? "text-amber-500" : "text-emerald-500"}`}>
+              {sla.data.breachedPct}%
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Waiting now</div>
+            <div className={`mt-1 font-display text-2xl font-semibold ${sla.data.waitingNow > 0 ? "text-amber-500" : ""}`}>
+              {sla.data.waitingNow}
+            </div>
+            <div className="text-[10px] text-muted-foreground">Inbound, no reply yet</div>
+          </Card>
+        </div>
+      )}
+
+
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="p-4 lg:col-span-2">
           <h2 className="mb-3 font-display text-base font-semibold">Revenue, last 6 months</h2>
