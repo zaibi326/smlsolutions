@@ -2,10 +2,21 @@
 // Cron-callable. Sends 24h and 1h before-meeting WhatsApp reminders, and
 // 2h after a completed meeting creates a follow-up reminder for the agent.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendTwilioWhatsApp, sendMetaWhatsApp } from "@/lib/ai.server";
+import { sendTwilioWhatsApp, sendMetaWhatsApp, callAI } from "@/lib/ai.server";
 import { sendOwnerEmail } from "@/lib/email-sender.server";
 import { sendOwnerWhatsApp } from "@/lib/whatsapp-sender.server";
 import { emitNotification } from "@/lib/notifications.server";
+
+// Resolve assigned agent's email/phone via auth.admin lookup (best-effort).
+async function getAgentContact(agentUserId: string | null | undefined): Promise<{ email?: string; phone?: string } | null> {
+  if (!agentUserId) return null;
+  try {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(agentUserId);
+    const u: any = data?.user;
+    if (!u) return null;
+    return { email: u.email ?? undefined, phone: u.phone ?? u.user_metadata?.phone ?? undefined };
+  } catch { return null; }
+}
 
 
 async function sendWa(ownerId: string, to: string, body: string) {
