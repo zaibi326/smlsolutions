@@ -18,7 +18,7 @@ export async function generateProposalDraft(
   }
 
   const { data: biz } = await supabaseAdmin
-    .from("business_profiles").select("business_name, notes").eq("owner_id", ownerId).maybeSingle();
+    .from("business_profiles").select("business_name").eq("owner_id", ownerId).maybeSingle();
 
   const system = `You are a senior sales consultant drafting a concise, professional client proposal in Markdown.
 Output strictly Markdown with sections: Overview, Scope of Work, Deliverables, Timeline, Investment, Next Steps.
