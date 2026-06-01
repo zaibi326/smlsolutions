@@ -109,6 +109,34 @@ function ContactsPage() {
   const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0);
   const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); };
 
+  const exportFn = useServerFn(exportContactsCsv);
+  const importFn = useServerFn(importContactsCsv);
+  const [busy, setBusy] = useState<"export" | "import" | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onExport = async () => {
+    setBusy("export");
+    try {
+      const r = await exportFn();
+      downloadCsv(r.csv, r.filename);
+      toast.success(`Exported ${r.count} contacts`);
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(null); }
+  };
+
+  const onImport = async (file: File) => {
+    if (file.size > 2_000_000) return toast.error("CSV too large (2 MB max)");
+    setBusy("import");
+    try {
+      const csv = await file.text();
+      const r = await importFn({ data: { csv } });
+      toast.success(`Imported ${r.inserted} new, updated ${r.updated}${r.errors.length ? ` · ${r.errors.length} errors` : ""}`);
+      if (r.errors.length) console.warn("Import errors:", r.errors);
+      qc.invalidateQueries({ queryKey: ["contacts"] });
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(null); if (fileRef.current) fileRef.current.value = ""; }
+  };
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
