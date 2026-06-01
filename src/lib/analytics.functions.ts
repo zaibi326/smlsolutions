@@ -50,7 +50,7 @@ export const getDeepAnalytics = createServerFn({ method: "GET" })
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
 
     const [contactsRes, msgsRes, convosRes] = await Promise.all([
-      supabase.from("contacts").select("lead_source, lead_stage, deal_value, qualification, created_at").eq("owner_id", userId),
+      supabase.from("contacts").select("lead_source, lead_stage, deal_value, qualification, created_at, assigned_agent").eq("owner_id", userId),
       supabase.from("messages").select("sender, conversation_id, created_at").eq("owner_id", userId).gte("created_at", since).order("created_at"),
       supabase.from("conversations").select("mode").eq("owner_id", userId),
     ]);
