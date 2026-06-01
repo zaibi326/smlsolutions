@@ -34,8 +34,9 @@ export const Route = createFileRoute("/api/public/hooks/stripe-webhook")({
           const s = event.data.object as { id: string; payment_intent?: string };
           const r = await markInvoicePaidFromWebhook(s.id, s.payment_intent);
           if (r.ok && r.ownerId) {
-            await notifyOwner(r.ownerId, {
-              type: "payment_received",
+            await emitNotification({
+              ownerId: r.ownerId,
+              type: "system",
               title: "Payment received",
               body: `Invoice ${r.invoiceId} paid`,
             }).catch(() => {});
