@@ -32,7 +32,7 @@ const QUAL_COLORS: Record<string, string> = {
 };
 
 const QUALS = ["new", "qualified", "unqualified", "customer"] as const;
-const STAGES = ["new", "contacted", "qualified", "follow_up", "booked", "closed", "lost"] as const;
+const STAGES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
 const FOLLOWUPS = ["none", "scheduled", "in_progress", "completed", "stopped"] as const;
 type ScoreBucket = "all" | "hot" | "warm" | "cold";
 
