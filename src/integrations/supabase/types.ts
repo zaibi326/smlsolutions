@@ -511,6 +511,39 @@ export type Database = {
           },
         ]
       }
+      followup_sequences: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          owner_id: string
+          steps: Json
+          trigger_stage: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          owner_id: string
+          steps?: Json
+          trigger_stage?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          owner_id?: string
+          steps?: Json
+          trigger_stage?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       google_oauth_states: {
         Row: {
           created_at: string
@@ -745,6 +778,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      lead_forms: {
+        Row: {
+          allowed_origins: string[]
+          created_at: string
+          honeypot_field: string
+          id: string
+          is_active: boolean
+          name: string
+          owner_id: string
+          redirect_url: string | null
+          slug: string
+          submission_count: number
+          updated_at: string
+        }
+        Insert: {
+          allowed_origins?: string[]
+          created_at?: string
+          honeypot_field?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          owner_id: string
+          redirect_url?: string | null
+          slug: string
+          submission_count?: number
+          updated_at?: string
+        }
+        Update: {
+          allowed_origins?: string[]
+          created_at?: string
+          honeypot_field?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          owner_id?: string
+          redirect_url?: string | null
+          slug?: string
+          submission_count?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       lead_reminders: {
         Row: {
