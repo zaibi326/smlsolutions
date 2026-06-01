@@ -362,6 +362,7 @@ export type Database = {
           last_contacted_at: string | null
           last_followup_at: string | null
           last_seen_at: string | null
+          lead_priority: string
           lead_score: number | null
           lead_source: string | null
           lead_source_at: string | null
@@ -390,6 +391,7 @@ export type Database = {
           last_contacted_at?: string | null
           last_followup_at?: string | null
           last_seen_at?: string | null
+          lead_priority?: string
           lead_score?: number | null
           lead_source?: string | null
           lead_source_at?: string | null
@@ -418,6 +420,7 @@ export type Database = {
           last_contacted_at?: string | null
           last_followup_at?: string | null
           last_seen_at?: string | null
+          lead_priority?: string
           lead_score?: number | null
           lead_source?: string | null
           lead_source_at?: string | null
