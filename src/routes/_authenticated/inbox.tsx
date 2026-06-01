@@ -55,20 +55,28 @@ function InboxPage() {
   );
 }
 
-type FilterKey = "all" | "unread" | "hot" | "warm" | "ai" | "human" | "urgent";
+type FilterKey = "all" | "unread" | "hot" | "warm" | "vip" | "ai" | "human" | "urgent" | "followup" | "booked" | "closed";
 
 function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void }) {
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [filter, setFilter] = useState<FilterKey>(() => {
+    if (typeof window === "undefined") return "all";
+    return (localStorage.getItem("inbox-filter") as FilterKey) || "all";
+  });
+  useEffect(() => { try { localStorage.setItem("inbox-filter", filter); } catch {} }, [filter]);
 
   const counts = useMemo(() => ({
     all: convos.length,
     unread: convos.filter((c) => (c.unread_count ?? 0) > 0).length,
     hot: convos.filter((c) => c.qualification === "hot" || (c.lead_score ?? 0) >= 70).length,
     warm: convos.filter((c) => c.qualification === "warm").length,
+    vip: convos.filter((c) => c.lead_priority === "vip").length,
     ai: convos.filter((c) => c.mode === "ai").length,
     human: convos.filter((c) => c.mode === "human").length,
     urgent: convos.filter((c) => c.urgency === "high").length,
+    followup: convos.filter((c) => c.followup_stage && !["none", "stopped", "completed"].includes(c.followup_stage)).length,
+    booked: convos.filter((c) => c.lead_stage === "won").length,
+    closed: convos.filter((c) => c.lead_stage === "lost").length,
   }), [convos]);
 
   const filtered = convos.filter((c) => {
@@ -78,9 +86,13 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
     if (filter === "unread") return (c.unread_count ?? 0) > 0;
     if (filter === "hot") return c.qualification === "hot" || (c.lead_score ?? 0) >= 70;
     if (filter === "warm") return c.qualification === "warm";
+    if (filter === "vip") return c.lead_priority === "vip";
     if (filter === "ai") return c.mode === "ai";
     if (filter === "human") return c.mode === "human";
     if (filter === "urgent") return c.urgency === "high";
+    if (filter === "followup") return c.followup_stage && !["none", "stopped", "completed"].includes(c.followup_stage);
+    if (filter === "booked") return c.lead_stage === "won";
+    if (filter === "closed") return c.lead_stage === "lost";
     return true;
   });
 
@@ -89,7 +101,11 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
     { key: "unread", label: "Unread" },
     { key: "hot", label: "Hot", tone: "bg-red-500/10 text-red-600 border-red-500/30" },
     { key: "warm", label: "Warm", tone: "bg-orange-400/10 text-orange-600 border-orange-400/30" },
+    { key: "vip", label: "VIP", tone: "bg-violet-500/10 text-violet-600 border-violet-500/30" },
     { key: "urgent", label: "Urgent", tone: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
+    { key: "followup", label: "Follow-up" },
+    { key: "booked", label: "Won" },
+    { key: "closed", label: "Lost" },
     { key: "ai", label: "Agent" },
     { key: "human", label: "Human" },
   ];
