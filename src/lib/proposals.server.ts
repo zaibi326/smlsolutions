@@ -26,7 +26,7 @@ Keep it under 600 words. Be specific and confident. No placeholders like "[inser
   const user = `Title: ${args.title}
 Brief: ${args.brief}
 ${contactCtx}
-${biz ? `Vendor: ${biz.business_name ?? ""}\nServices: ${biz.services_offered ?? ""}\nTone: ${biz.tone ?? "professional"}` : ""}`;
+${biz ? `Vendor: ${biz.business_name ?? ""}` : ""}`;
 
   try {
     const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

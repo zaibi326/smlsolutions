@@ -1,7 +1,7 @@
 // Stripe webhook receiver. Verifies signature when STRIPE_WEBHOOK_SECRET is set.
 import { createFileRoute } from "@tanstack/react-router";
 import { markInvoicePaidFromWebhook } from "@/lib/payments.server";
-import { notifyOwner } from "@/lib/notifications.server";
+import { emitNotification } from "@/lib/notifications.server";
 import { emitEvent } from "@/lib/webhooks-out.server";
 import { createHmac, timingSafeEqual } from "crypto";
 
