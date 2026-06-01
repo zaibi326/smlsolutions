@@ -538,6 +538,9 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
         <div className="mt-1 text-[11px] text-muted-foreground">Press Enter to send · ✨ AI suggest · Toggle Agent off to type as yourself</div>
       </div>
 
+      {(conv as any).contact_id && (
+        <ContactTimelineSheet contactId={(conv as any).contact_id} open={timelineOpen} onOpenChange={setTimelineOpen} />
+      )}
     </div>
   );
 }
