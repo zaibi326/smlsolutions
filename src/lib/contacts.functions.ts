@@ -11,7 +11,7 @@ export const listContacts = createServerFn({ method: "GET" })
     return { contacts: data ?? [] };
   });
 
-const STAGES = ["new", "contacted", "qualified", "follow_up", "booked", "closed", "lost"] as const;
+const STAGES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
 const FOLLOWUPS = ["none", "scheduled", "in_progress", "completed", "stopped"] as const;
 
 export const updateContact = createServerFn({ method: "POST" })
@@ -78,7 +78,7 @@ export const quickContactAction = createServerFn({ method: "POST" })
     let description = "";
     if (data.action === "mark_contacted") { patch.lead_stage = "contacted"; description = "Marked as contacted"; }
     if (data.action === "mark_qualified") { patch.lead_stage = "qualified"; patch.qualification = "qualified"; description = "Marked qualified"; }
-    if (data.action === "mark_booked") { patch.lead_stage = "booked"; description = "Marked as booked"; }
+    if (data.action === "mark_booked") { patch.lead_stage = "won"; description = "Marked as won"; }
     if (data.action === "mark_lost") { patch.lead_stage = "lost"; patch.qualification = "unqualified"; description = "Marked as lost"; }
     if (data.action === "schedule_followup") {
       const hours = data.followup_hours ?? 24;
