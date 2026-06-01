@@ -199,6 +199,54 @@ function AnalyticsPage() {
             </div>
           )}
         </Card>
+
+        <Card title="Lead qualification breakdown">
+          {deep.qualificationBreakdown.length === 0 ? (
+            <EmptyChart label="No qualified leads yet" />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={deep.qualificationBreakdown} dataKey="value" nameKey="name" innerRadius={50} outerRadius={90} paddingAngle={3} label={(e: any) => `${e.name} (${e.value})`}>
+                  {deep.qualificationBreakdown.map((e, i) => <Cell key={i} fill={e.color} />)}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </Card>
+
+        <Card title="Agent performance">
+          {deep.agentPerformance.length === 0 ? (
+            <EmptyChart label="Assign agents to leads to see performance" />
+          ) : (
+            <div className="h-full overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase text-muted-foreground">
+                  <tr>
+                    <th className="pb-2">Agent</th>
+                    <th className="pb-2 text-right">Leads</th>
+                    <th className="pb-2 text-right">Won</th>
+                    <th className="pb-2 text-right">Conv.</th>
+                    <th className="pb-2 text-right">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deep.agentPerformance.map((a) => (
+                    <tr key={a.agent} className="border-t border-border">
+                      <td className="py-2 font-medium">{a.agent}</td>
+                      <td className="py-2 text-right">{a.leads}</td>
+                      <td className="py-2 text-right text-primary">{a.won}</td>
+                      <td className="py-2 text-right">
+                        <span className={a.conversion >= 20 ? "text-emerald-600 font-semibold" : ""}>{a.conversion}%</span>
+                      </td>
+                      <td className="py-2 text-right font-mono text-xs">${a.value.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       </div>
     </div>
   );
