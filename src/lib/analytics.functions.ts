@@ -128,5 +128,46 @@ export const getDeepAnalytics = createServerFn({ method: "GET" })
       return { date: date.slice(5), new: n, total: cum };
     });
 
-    return { sourcePerformance, aiVsHuman, modeBreakdown, responseSpeed, leadGrowth };
+    // ---- Qualification breakdown
+    const qualMap: Record<string, number> = {};
+    for (const c of contacts) {
+      const k = (c.qualification as string) || "new";
+      qualMap[k] = (qualMap[k] ?? 0) + 1;
+    }
+    const QUAL_COLOR: Record<string, string> = {
+      hot: "#ef4444", qualified: "#f59e0b", warm: "#fb923c",
+      new: "#94a3b8", not_interested: "#71717a",
+    };
+    const qualificationBreakdown = Object.entries(qualMap)
+      .map(([name, value]) => ({ name, value, color: QUAL_COLOR[name] ?? "#64748b" }))
+      .sort((a, b) => b.value - a.value);
+
+    // ---- Agent performance (by assigned_agent)
+    const agentMap: Record<string, { leads: number; won: number; value: number }> = {};
+    for (const c of contacts) {
+      const a = (c.assigned_agent as string) || "unassigned";
+      if (!agentMap[a]) agentMap[a] = { leads: 0, won: 0, value: 0 };
+      agentMap[a].leads++;
+      if (c.lead_stage === "won") {
+        agentMap[a].won++;
+        agentMap[a].value += Number(c.deal_value) || 0;
+      }
+    }
+    const agentIds = Object.keys(agentMap).filter((k) => k !== "unassigned");
+    const profilesRes = agentIds.length
+      ? await supabase.from("profiles").select("id, display_name").in("id", agentIds)
+      : { data: [] as any[] };
+    const nameMap = new Map<string, string>((profilesRes.data ?? []).map((p: any) => [p.id, p.display_name || "Agent"]));
+    const agentPerformance = Object.entries(agentMap)
+      .map(([id, v]) => ({
+        agent: id === "unassigned" ? "Unassigned" : (nameMap.get(id) ?? "Agent"),
+        leads: v.leads,
+        won: v.won,
+        value: v.value,
+        conversion: v.leads ? Math.round((v.won / v.leads) * 100) : 0,
+      }))
+      .sort((a, b) => b.leads - a.leads)
+      .slice(0, 8);
+
+    return { sourcePerformance, aiVsHuman, modeBreakdown, responseSpeed, leadGrowth, qualificationBreakdown, agentPerformance };
   });
