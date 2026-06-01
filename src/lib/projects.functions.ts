@@ -1,0 +1,180 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function workspaceOwner(userId: string): Promise<string> {
+  const { data } = await supabaseAdmin
+    .from("team_members")
+    .select("workspace_owner_id")
+    .eq("member_user_id", userId)
+    .maybeSingle();
+  return data?.workspace_owner_id ?? userId;
+}
+
+export const listProjects = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { data, error } = await supabaseAdmin
+      .from("projects")
+      .select("*")
+      .eq("owner_id", owner)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return { projects: data ?? [] };
+  });
+
+export const upsertProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z.object({
+      id: z.string().uuid().optional(),
+      name: z.string().min(1).max(200),
+      description: z.string().max(2000).optional().nullable(),
+      status: z.enum(["planning", "active", "on_hold", "completed"]).default("planning"),
+      priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
+      due_date: z.string().optional().nullable(),
+      contact_id: z.string().uuid().optional().nullable(),
+      assigned_to: z.string().uuid().optional().nullable(),
+    }).parse(i),
+  )
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const payload = { ...data, owner_id: owner };
+    const { error } = data.id
+      ? await supabaseAdmin.from("projects").update(payload).eq("id", data.id).eq("owner_id", owner)
+      : await supabaseAdmin.from("projects").insert(payload);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { error } = await supabaseAdmin.from("projects").delete().eq("id", data.id).eq("owner_id", owner);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const listProjectTasks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ project_id: z.string().uuid() }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { data: rows, error } = await supabaseAdmin
+      .from("project_tasks")
+      .select("*")
+      .eq("project_id", data.project_id)
+      .eq("owner_id", owner)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return { tasks: rows ?? [] };
+  });
+
+export const upsertProjectTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z.object({
+      id: z.string().uuid().optional(),
+      project_id: z.string().uuid(),
+      title: z.string().min(1).max(300),
+      status: z.enum(["todo", "in_progress", "done"]).default("todo"),
+      assignee: z.string().uuid().optional().nullable(),
+      due_date: z.string().optional().nullable(),
+    }).parse(i),
+  )
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const payload = { ...data, owner_id: owner };
+    const { error } = data.id
+      ? await supabaseAdmin.from("project_tasks").update(payload).eq("id", data.id).eq("owner_id", owner)
+      : await supabaseAdmin.from("project_tasks").insert(payload);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteProjectTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { error } = await supabaseAdmin.from("project_tasks").delete().eq("id", data.id).eq("owner_id", owner);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getDashboardOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const owner = await workspaceOwner(context.userId);
+    const [contactsRes, convosRes, projectsRes, tasksRes, notifRes] = await Promise.all([
+      supabaseAdmin.from("contacts").select("lead_stage, deal_value, assigned_agent, created_at").eq("owner_id", owner),
+      supabaseAdmin.from("conversations").select("id, last_message_at, ai_priority, urgency").eq("owner_id", owner),
+      supabaseAdmin.from("projects").select("status, priority, due_date").eq("owner_id", owner),
+      supabaseAdmin.from("project_tasks").select("status, due_date").eq("owner_id", owner),
+      supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("owner_id", owner).is("read_at", null),
+    ]);
+    const contacts = contactsRes.data ?? [];
+    const projects = projectsRes.data ?? [];
+    const tasks = tasksRes.data ?? [];
+    const convos = convosRes.data ?? [];
+
+    const wonContacts = contacts.filter((c: any) => c.lead_stage === "won");
+    const revenueTotal = wonContacts.reduce((s: number, c: any) => s + (Number(c.deal_value) || 0), 0);
+
+    // Monthly revenue (last 6 months)
+    const now = new Date();
+    const months: { month: string; revenue: number; deals: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = d.toISOString().slice(0, 7);
+      months.push({ month: key, revenue: 0, deals: 0 });
+    }
+    for (const c of wonContacts) {
+      const k = String(c.created_at).slice(0, 7);
+      const slot = months.find((m) => m.month === k);
+      if (slot) {
+        slot.revenue += Number(c.deal_value) || 0;
+        slot.deals += 1;
+      }
+    }
+
+    // Agent leaderboard
+    const agentMap: Record<string, { leads: number; won: number; value: number }> = {};
+    for (const c of contacts as any[]) {
+      const a = c.assigned_agent || "Unassigned";
+      if (!agentMap[a]) agentMap[a] = { leads: 0, won: 0, value: 0 };
+      agentMap[a].leads++;
+      if (c.lead_stage === "won") {
+        agentMap[a].won++;
+        agentMap[a].value += Number(c.deal_value) || 0;
+      }
+    }
+    const leaderboard = Object.entries(agentMap)
+      .map(([agent, v]) => ({ agent, ...v, conversion: v.leads ? Math.round((v.won / v.leads) * 100) : 0 }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 8);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const overdueTasks = tasks.filter((t: any) => t.status !== "done" && t.due_date && t.due_date < today).length;
+    const activeProjects = projects.filter((p: any) => p.status === "active").length;
+    const urgentConvos = convos.filter((c: any) => c.urgency === "high" || (c.ai_priority ?? 0) >= 80).length;
+
+    return {
+      stats: {
+        contacts: contacts.length,
+        conversations: convos.length,
+        unreadNotifications: notifRes.count ?? 0,
+        revenueTotal,
+        wonDeals: wonContacts.length,
+        activeProjects,
+        overdueTasks,
+        urgentConvos,
+      },
+      months,
+      leaderboard,
+    };
+  });

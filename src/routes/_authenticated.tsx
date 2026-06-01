@@ -28,6 +28,8 @@ import {
   Bell,
   Users2,
   Zap,
+  LayoutDashboard,
+  FolderKanban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -47,6 +49,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 // Each nav item can opt-in to role gating. Empty `roles` = visible to everyone.
 const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
+  { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard", roles: ["admin", "manager"] },
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
   { to: "/contacts", icon: Users, label: "Contacts", roles: ["admin", "manager", "sales"] },
   { to: "/pipeline", icon: Kanban, label: "Pipeline", roles: ["admin", "manager", "sales"] },
@@ -56,6 +59,7 @@ const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
   { to: "/prompts", icon: Bot, label: "Agent Prompts", roles: ["admin", "manager"] },
+  { to: "/projects", icon: FolderKanban, label: "Projects", roles: ["admin", "manager", "sales", "support"] },
   { to: "/workflows", icon: Zap, label: "Workflows", roles: ["admin", "manager"] },
   { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
   { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
