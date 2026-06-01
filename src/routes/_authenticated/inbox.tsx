@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff, Flame, Zap, TrendingUp, HandMetal, ChevronDown, ChevronUp } from "lucide-react";
+import { RealtimeStatus } from "@/components/realtime-status";
 import { formatRelativeTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -29,13 +30,24 @@ function InboxPage() {
   const { data } = useSuspenseQuery(convosOpts);
   const qc = useQueryClient();
   const [activeId, setActiveId] = useState<string | null>(data.conversations[0]?.id ?? null);
+  const [listConnected, setListConnected] = useState(true);
 
   useEffect(() => {
     const ch = supabase.channel(`inbox-conversations-list-${Math.random().toString(36).slice(2, 8)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => qc.invalidateQueries({ queryKey: ["conversations"] }))
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") setListConnected(true);
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setListConnected(false);
+      });
+    const onFocus = () => qc.invalidateQueries({ queryKey: ["conversations"] });
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
+    return () => {
+      supabase.removeChannel(ch);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
+    };
   }, [qc]);
 
   useEffect(() => {
@@ -44,7 +56,7 @@ function InboxPage() {
 
   return (
     <div className="grid h-full min-h-0 overflow-hidden md:grid-cols-[340px_1fr]">
-      <ConversationList convos={data.conversations} activeId={activeId} onSelect={setActiveId} />
+      <ConversationList convos={data.conversations} activeId={activeId} onSelect={setActiveId} connected={listConnected} />
       <div className="hidden h-full min-h-0 overflow-hidden md:block">
         {activeId ? <ChatPane key={activeId} conversationId={activeId} /> : <EmptyChat />}
       </div>
@@ -57,7 +69,7 @@ function InboxPage() {
 
 type FilterKey = "all" | "unread" | "hot" | "warm" | "vip" | "ai" | "human" | "urgent" | "followup" | "booked" | "closed";
 
-function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void }) {
+function ConversationList({ convos, activeId, onSelect, connected }: { convos: any[]; activeId: string | null; onSelect: (id: string) => void; connected: boolean }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<FilterKey>(() => {
     if (typeof window === "undefined") return "all";
@@ -114,6 +126,7 @@ function ConversationList({ convos, activeId, onSelect }: { convos: any[]; activ
     <div className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
+        <RealtimeStatus connected={connected} />
         <NewConversationDialog />
       </div>
       <div className="scrollbar-thin flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
