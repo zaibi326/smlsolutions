@@ -89,7 +89,7 @@ function ContactsPage() {
   const toggle = (arr: string[], set: (v: string[]) => void, v: string) =>
     set(arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 
-  const filtered = data.contacts.filter((c: any) => {
+  const filtered = useMemo(() => data.contacts.filter((c: any) => {
     const text = [c.name, c.phone, c.email, c.service_interest, c.campaign_name, ...(c.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
     if (q && !text.includes(q.toLowerCase())) return false;
     if (qualFilter.length && !qualFilter.includes(c.qualification ?? "new")) return false;
@@ -101,7 +101,7 @@ function ContactsPage() {
     if (scoreBucket === "warm" && (score < 40 || score >= 70)) return false;
     if (scoreBucket === "cold" && score >= 40) return false;
     return true;
-  });
+  }), [data.contacts, q, qualFilter, stageFilter, tagFilter, sourceFilter, scoreBucket]);
 
   const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0);
   const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); };
@@ -110,7 +110,10 @@ function ContactsPage() {
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold">Contacts</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-2xl font-semibold">Contacts</h1>
+            <RealtimeStatus connected={rtConnected} />
+          </div>
           <p className="text-sm text-muted-foreground">{filtered.length} of {data.contacts.length} leads</p>
         </div>
         <div className="flex items-center gap-2">
@@ -169,62 +172,106 @@ function ContactsPage() {
           </Popover>
         </div>
       </header>
-      <div className="scrollbar-thin flex-1 overflow-auto p-6">
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Stage</th>
-                <th className="px-4 py-3">Score</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Service</th>
-                <th className="px-4 py-3">Next Follow-up</th>
-                <th className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr><td colSpan={7} className="p-12 text-center text-muted-foreground">No contacts match these filters.</td></tr>
-              )}
-              {filtered.map((c: any) => {
-                const score = c.lead_score ?? 0;
-                const scoreColor = score >= 70 ? "text-destructive font-semibold" : score >= 40 ? "text-amber-600" : "text-muted-foreground";
-                const overdue = c.next_followup_at && new Date(c.next_followup_at).getTime() < Date.now();
-                return (
-                  <tr key={c.id} className="cursor-pointer border-t border-border hover:bg-accent/30" onClick={() => setActiveId(c.id)}>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-xs font-semibold uppercase text-primary">{initials(c.name, c.phone)}</div>
-                        <div>
-                          <div className="font-medium">{c.name ?? "—"}</div>
-                          <div className="font-mono text-xs text-muted-foreground">{c.phone}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3"><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge></td>
-                    <td className={cn("px-4 py-3 tabular-nums", scoreColor)}>
-                      {score >= 70 && <Flame className="mr-1 inline h-3 w-3" />}
-                      {score}
-                    </td>
-                    <td className="px-4 py-3 text-xs">{c.lead_source ?? <span className="text-muted-foreground">—</span>}</td>
-                    <td className="px-4 py-3 text-xs">{c.service_interest ?? <span className="text-muted-foreground">—</span>}</td>
-                    <td className="px-4 py-3 text-xs">
-                      {c.next_followup_at
-                        ? <span className={overdue ? "font-medium text-destructive" : ""}>{formatRelativeTime(c.next_followup_at)}</span>
-                        : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <Button size="sm" variant="ghost" onClick={() => setActiveId(c.id)}>Open</Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      <div className="flex-1 min-h-0 p-4 sm:p-6">
+        <VirtualContactTable rows={filtered} onOpen={setActiveId} />
       </div>
       {activeId && <ContactDetailSheet id={activeId} onClose={() => setActiveId(null)} />}
+    </div>
+  );
+}
+
+// Virtualized contact list — handles thousands of rows efficiently.
+// Falls back to stacked cards on mobile.
+const COLS = "minmax(180px,2fr) 110px 80px 120px 140px 140px 80px";
+
+function VirtualContactTable({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
+  const parentRef = useRef<HTMLDivElement>(null);
+  const isDesktop = typeof window !== "undefined" ? window.innerWidth >= 768 : true;
+  const virt = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => (isDesktop ? 60 : 96),
+    overscan: 8,
+  });
+
+  if (rows.length === 0) {
+    return (
+      <div className="grid h-full place-items-center rounded-lg border border-border bg-card p-12 text-center text-muted-foreground">
+        No contacts match these filters.
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card">
+      {/* Desktop header */}
+      <div
+        className="hidden border-b border-border bg-secondary/60 px-4 py-3 text-left text-xs uppercase text-muted-foreground md:grid"
+        style={{ gridTemplateColumns: COLS, gap: "0.75rem" }}
+      >
+        <div>Contact</div><div>Stage</div><div>Score</div><div>Source</div><div>Service</div><div>Next Follow-up</div><div />
+      </div>
+      <div ref={parentRef} className="scrollbar-thin flex-1 overflow-auto">
+        <div style={{ height: virt.getTotalSize(), width: "100%", position: "relative" }}>
+          {virt.getVirtualItems().map((vRow) => {
+            const c = rows[vRow.index];
+            const score = c.lead_score ?? 0;
+            const scoreColor = score >= 70 ? "text-destructive font-semibold" : score >= 40 ? "text-amber-600" : "text-muted-foreground";
+            const overdue = c.next_followup_at && new Date(c.next_followup_at).getTime() < Date.now();
+            return (
+              <div
+                key={c.id}
+                onClick={() => onOpen(c.id)}
+                className="absolute inset-x-0 cursor-pointer border-b border-border/60 px-4 py-3 text-sm hover:bg-accent/30"
+                style={{ top: 0, transform: `translateY(${vRow.start}px)`, height: vRow.size }}
+              >
+                {/* Mobile card layout */}
+                <div className="flex items-center gap-3 md:hidden">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold uppercase text-primary">{initials(c.name, c.phone)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="truncate font-medium">{c.name ?? c.phone}</div>
+                      <span className={cn("tabular-nums text-xs", scoreColor)}>{score >= 70 && <Flame className="mr-0.5 inline h-3 w-3" />}{score}</span>
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-muted-foreground">{c.phone}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge>
+                      {c.lead_source && <Badge variant="secondary" className="text-[10px] capitalize">{c.lead_source}</Badge>}
+                      {c.next_followup_at && (
+                        <span className={cn("text-[10px]", overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
+                          ⏱ {formatRelativeTime(c.next_followup_at)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {/* Desktop row */}
+                <div className="hidden items-center md:grid" style={{ gridTemplateColumns: COLS, gap: "0.75rem" }}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold uppercase text-primary">{initials(c.name, c.phone)}</div>
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{c.name ?? "—"}</div>
+                      <div className="truncate font-mono text-xs text-muted-foreground">{c.phone}</div>
+                    </div>
+                  </div>
+                  <div><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge></div>
+                  <div className={cn("tabular-nums", scoreColor)}>{score >= 70 && <Flame className="mr-1 inline h-3 w-3" />}{score}</div>
+                  <div className="truncate text-xs">{c.lead_source ?? <span className="text-muted-foreground">—</span>}</div>
+                  <div className="truncate text-xs">{c.service_interest ?? <span className="text-muted-foreground">—</span>}</div>
+                  <div className="text-xs">
+                    {c.next_followup_at
+                      ? <span className={overdue ? "font-medium text-destructive" : ""}>{formatRelativeTime(c.next_followup_at)}</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </div>
+                  <div className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" variant="ghost" onClick={() => onOpen(c.id)}>Open</Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
