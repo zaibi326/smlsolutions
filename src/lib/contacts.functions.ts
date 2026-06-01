@@ -31,6 +31,7 @@ export const updateContact = createServerFn({ method: "POST" })
     followup_stage: z.enum(FOLLOWUPS).optional(),
     next_followup_at: z.string().datetime().optional().nullable(),
     deal_value: z.number().min(0).max(10_000_000).optional().nullable(),
+    lead_priority: z.enum(["low", "normal", "high", "vip"]).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
