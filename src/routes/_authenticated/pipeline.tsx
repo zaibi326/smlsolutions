@@ -139,6 +139,8 @@ function PipelinePage() {
           <Button variant={hotOnly ? "default" : "outline"} size="sm" onClick={() => setHotOnly(v => !v)} className="gap-1">
             <Flame className="h-3.5 w-3.5" /> Hot
           </Button>
+          <PipelineExportButton />
+
           <div className="flex gap-5 text-sm">
             <div><div className="text-xs text-muted-foreground">Pipeline</div><div className="font-semibold">${totalValue.toLocaleString()}</div></div>
             <div><div className="text-xs text-muted-foreground">Won</div><div className="font-semibold text-primary">${wonValue.toLocaleString()}</div></div>
