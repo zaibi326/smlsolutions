@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { listWorkflows, saveWorkflow, deleteWorkflow, toggleWorkflow } from "@/lib/workflows.functions";
+import { listWorkflows, saveWorkflow, deleteWorkflow, toggleWorkflow, listWorkflowTemplates, installWorkflowTemplate } from "@/lib/workflows.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,10 +11,78 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Trash2, Zap, ChevronRight, Activity, Play } from "lucide-react";
+import { Plus, Trash2, Zap, ChevronRight, Activity, Play, Sparkles, Flame, Clock, CheckCircle2, Crown, Webhook, Check } from "lucide-react";
 import { toast } from "sonner";
 
 const opts = queryOptions({ queryKey: ["workflows"], queryFn: () => listWorkflows(), refetchInterval: 8000 });
+const templatesOpts = queryOptions({ queryKey: ["workflow-templates"], queryFn: () => listWorkflowTemplates() });
+
+const TEMPLATE_ICONS: Record<string, any> = { Sparkles, Flame, Clock, CheckCircle2, Crown, Webhook };
+const CATEGORY_LABELS: Record<string, string> = {
+  "lead-capture": "Lead capture",
+  "follow-up": "Follow-up",
+  qualification: "Qualification",
+  alerts: "Alerts",
+  ops: "Operations",
+};
+
+function TemplatesGallery() {
+  const qc = useQueryClient();
+  const { data } = useQuery(templatesOpts);
+  const install = useServerFn(installWorkflowTemplate);
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!data?.templates?.length) return null;
+
+  return (
+    <div className="rounded-xl border bg-card p-5">
+      <div className="mb-4 flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-primary" />
+        <h2 className="font-medium">Templates library</h2>
+        <span className="text-xs text-muted-foreground">One-click install</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {data.templates.map((t: any) => {
+          const Icon = TEMPLATE_ICONS[t.icon] ?? Zap;
+          return (
+            <div key={t.slug} className="group flex flex-col rounded-lg border bg-background/50 p-4 transition hover:border-primary/40 hover:shadow-sm">
+              <div className="mb-2 flex items-start justify-between gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <Badge variant="outline" className="text-[10px]">{CATEGORY_LABELS[t.category] ?? t.category}</Badge>
+              </div>
+              <h3 className="text-sm font-medium leading-tight">{t.name}</h3>
+              <p className="mt-1 line-clamp-2 flex-1 text-xs text-muted-foreground">{t.description}</p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-[10px] text-muted-foreground">{t.actions.length} action{t.actions.length === 1 ? "" : "s"}</span>
+                <Button
+                  size="sm"
+                  variant={t.installed ? "outline" : "default"}
+                  disabled={t.installed || busy === t.slug}
+                  onClick={async () => {
+                    setBusy(t.slug);
+                    try {
+                      await install({ data: { slug: t.slug } });
+                      toast.success(`Installed: ${t.name}`);
+                      qc.invalidateQueries({ queryKey: ["workflows"] });
+                      qc.invalidateQueries({ queryKey: ["workflow-templates"] });
+                    } catch (e: any) {
+                      toast.error(e?.message ?? "Install failed");
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
+                >
+                  {t.installed ? <><Check className="h-3 w-3" /> Installed</> : busy === t.slug ? "Installing…" : <><Plus className="h-3 w-3" /> Install</>}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/_authenticated/workflows")({
   head: () => ({ meta: [{ title: "Workflows — Inboxly" }] }),
