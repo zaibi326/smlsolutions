@@ -432,11 +432,17 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
               {conv.contact_name || conv.contact_phone}
               {conv.qualification === "hot" && <Flame className="h-3.5 w-3.5 text-red-500" />}
+              <ChannelBadge channel={(conv as any).channel} />
             </div>
             <div className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {conv.contact_phone}</div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {(conv as any).contact_id && (
+            <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => setTimelineOpen(true)}>
+              <History className="h-3.5 w-3.5" />Timeline
+            </Button>
+          )}
           {!connected && (
             <span title="Reconnecting realtime…" className="hidden items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive sm:flex">
               <WifiOff className="h-3 w-3" /> offline
