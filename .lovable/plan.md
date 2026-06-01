@@ -1,113 +1,118 @@
-# Phase F — Remaining Items (2, 5, 6)
+## Inboxly Upgrade — Audit & Phased Plan
 
-Implementing the three remaining production-grade features in one pass.
-
----
-
-## 2. Workflow Builder (Triggers → Actions)
-
-A visual rules engine so users can automate CRM behaviour without code.
-
-**Database (new tables):**
-- `workflows` — id, owner_id, name, description, trigger_type, trigger_config (jsonb), is_active, created_at
-- `workflow_actions` — id, workflow_id, action_type, action_config (jsonb), order_index
-- `workflow_runs` — id, workflow_id, contact_id, status (success/failed), error, ran_at (audit log)
-
-**Trigger types:**
-- `lead_created`
-- `lead_score_threshold` (e.g., score > 80)
-- `lead_qualification_changed` (e.g., became "hot")
-- `lead_stage_changed`
-- `tag_added`
-- `no_reply_for_hours` (e.g., 24h silence)
-
-**Action types:**
-- `assign_agent` (to user_id)
-- `add_tag`
-- `set_stage`
-- `send_whatsapp_template`
-- `send_email` (uses Phase 1 SMTP)
-- `create_reminder`
-- `webhook_out` (POST to external URL — see #6)
-
-**Execution:**
-- `src/lib/workflows.server.ts` — `runWorkflowsForEvent(ownerId, triggerType, contact, payload)` evaluates active workflows, runs matching action chain, logs to `workflow_runs`.
-- Hooks added to existing pipeline points:
-  - `whatsapp-pipeline.server.ts` → on new lead / score change / qualification change
-  - `crm.functions.ts` → on stage change, tag added
-  - Cron `run-followups` extended → emits `no_reply_for_hours` checks
-
-**UI:** `src/routes/_authenticated/workflows.tsx` — list + create/edit form (trigger dropdown + action chain builder). Admin/manager only. Added to sidebar nav.
+This is a large scope. I'll first share an audit of what already exists vs. what's missing, then a phased build plan so we ship without breaking working modules.
 
 ---
 
-## 5. Bulk Actions (Inbox & Contacts)
+### Audit (current state)
 
-**Inbox (`src/routes/_authenticated/inbox.tsx`):**
-- Checkbox column on conversation list
-- Selection bar appears when ≥1 selected: **Assign agent**, **Add tag**, **Change status** (open/closed/snoozed), **Mark Hot/Warm/Cold**, **Clear selection**
+**Fully working (backend + UI, leave alone):**
+- AI Inbox + AI replies (`inbox.tsx`, `inbox.functions.ts`, `whatsapp-pipeline.server.ts`)
+- Contacts CRM with stages, scoring, tags, qualification, source/campaign, deal value, follow-ups, activities, reminders, assigned agent
+- Pipeline kanban + mobile view
+- Reminders (`lead_reminders` + `crm.functions.ts`)
+- Appointments + Google Calendar OAuth + reminders/escalations cron
+- Knowledge Base (uploads, chunking, embeddings, `match_kb_chunks`)
+- Agent Prompts (`ai_prompts`)
+- Analytics (funnel, response rate, conversion, meetings)
+- Settings / Integrations (Twilio, Meta WhatsApp, Meta Messenger/IG webhook, SMTP, Google Calendar)
+- API Keys (hashed, public `/api/public/v1/leads` + `/events`)
+- Outbound Webhooks (`webhook_endpoints`, `webhook_deliveries`, HMAC signed)
+- Workflows engine (triggers → actions, runs log) with UI
+- Bulk actions (inbox + contacts)
+- Team invites + roles + workspace
+- Realtime status indicators, mobile responsive Pipeline/Contacts
 
-**Contacts (`src/routes/_authenticated/contacts.tsx`):**
-- Checkbox column + bulk: **Assign agent**, **Add tag**, **Set stage**, **Delete**, **Export CSV**
+**Partially complete / needs wiring:**
+- **Outlook Calendar**: OAuth callback exists (`outlook/callback.ts`) but no settings UI to connect, no sync helper. → add connect button + sync.
+- **AI conversation analysis** (`ai_summary`, `urgency`, `buying_intent`, `ai_priority` on conversations table): columns exist, no code populates them. → add AI analysis step in pipeline + surface badges in Inbox.
+- **Auto-tagging / urgency detection / opportunity prioritization**: not implemented as automatic flow; only manual.
+- **AI follow-up suggestions**: no generator. → add server fn that drafts next-touch text per contact using KB + business profile.
+- **Escalation alerts**: appointment escalations exist; lead-level escalations (no-reply) only via workflow `no_reply_for_hours`. → add notification surface (in-app feed).
+- **Inactive lead detection**: handled implicitly via workflow trigger; no dedicated dashboard list. → add "Stale leads" view in Reminders.
+- **Multi-provider AI** (OpenAI/Claude/OpenRouter): `whatsapp_settings.ai_provider` exists but only Lovable AI Gateway is wired. → expose provider/model selector + route through respective SDKs (server-only).
 
-**Backend:** `src/lib/bulk.functions.ts` — `bulkUpdateConversations`, `bulkUpdateContacts`, `bulkDeleteContacts`, `bulkExportContacts`. Validates ownership per row.
+**Missing entirely (new modules):**
+- **Projects / Operations**: client onboarding, projects, milestones, tasks, assignees, deadlines, completion. New tables + routes.
+- **Team dashboard / Manager dashboard**: per-agent KPIs (leads handled, response time, conversions, overdue tasks).
+- **In-app notification feed**: hot-lead, escalation, missed-appointment, overdue-task events surfaced in header bell.
+- **Revenue tracking**: pipeline has `deal_value` but no won-revenue chart over time; analytics missing revenue series + delayed-task report.
+- **Multi-business / workspace switching UI**: schema supports it via `owner_id`/`team_members`, but no switcher.
 
 ---
 
-## 6. Public API + Outbound Webhooks
+### Phased build plan
 
-### Inbound public API (for external systems to push leads/events into the CRM)
-- `src/routes/api/public/v1/leads.ts` (POST) — create/upsert a lead
-- `src/routes/api/public/v1/events.ts` (POST) — log lead activity
-- Auth: `X-API-Key` header validated against new `api_keys` table (hashed, scoped to owner_id)
-- Input validation with Zod, rate-limited per key (simple DB-backed counter)
+**Phase 1 — AI intelligence layer (highest leverage, no UI redesign)**
+1. Server fn `analyzeConversation(conversation_id)` → calls Lovable AI to produce `ai_summary`, `urgency` (low/normal/high/critical), `buying_intent` (cold/warm/hot), `ai_priority` (0-100), auto-tags. Stores on `conversations` + mirrors hot/warm/cold + score to `contacts`. Triggered after each inbound message (hook into `whatsapp-pipeline.server.ts`).
+2. Server fn `suggestFollowup(contact_id)` → returns AI-drafted next message using KB + business profile + last 10 messages. Surface as "Suggest reply" button in Inbox composer and "Generate follow-up" on Contact detail.
+3. Surface in UI: Inbox conversation row shows urgency dot + intent chip; Contacts detail shows AI summary panel. No layout redesign.
 
-### Outbound webhooks
-- New table `webhook_endpoints` — id, owner_id, url, secret, events[] (array of event names), is_active
-- New table `webhook_deliveries` — id, endpoint_id, event, payload, status, response_code, attempts, last_attempt_at
-- Helper `src/lib/webhooks-out.server.ts` — `emitEvent(ownerId, eventName, payload)` enqueues deliveries; signs body with HMAC-SHA256 using endpoint secret, retries 3x with backoff.
-- Events emitted: `lead.created`, `lead.qualified`, `lead.stage_changed`, `appointment.booked`, `message.received`.
+**Phase 2 — Notifications + stale lead detection**
+4. New table `notifications` (owner_id, type, title, body, link, read_at). Emit on: hot lead detected, appointment in 1h, appointment missed, reminder overdue, workflow failed, new lead from public API.
+5. Header bell dropdown (mounts in `_authenticated.tsx` topbar) — realtime subscribe.
+6. Reminders page: add "Stale leads" tab (no inbound > 48h, stage in new/contacted/qualified).
 
-### UI (`src/routes/_authenticated/settings.tsx` — new sections)
-- **API Keys** card — generate/revoke keys, copy once on create
-- **Outgoing Webhooks** card — add URL, select events, view recent deliveries with retry button
+**Phase 3 — Outlook + multi-provider AI**
+7. Outlook: add Connect button in Settings (mirrors Google flow), `outlook-sync.server.ts`, appointment push on booking.
+8. AI provider selector in Settings → wire OpenAI/Claude/OpenRouter via server-only fetch (keys stored encrypted in `whatsapp_settings`). Default stays Lovable.
+
+**Phase 4 — Projects / Operations module (new)**
+9. Tables: `projects`, `project_milestones`, `project_tasks` (with assignee, due_at, status, priority). RLS by workspace.
+10. Routes: `/projects` list, `/projects/$id` detail with milestones + tasks. Add nav item.
+11. Notifications: deadline approaching, task assigned, milestone complete.
+
+**Phase 5 — Manager dashboards + revenue analytics**
+12. New `/dashboard` route (manager view): per-agent leaderboard (leads, response time, conversion, revenue, overdue), date range filter.
+13. Analytics: add monthly revenue line chart (sum `deal_value` where `lead_stage=won` grouped by month), delayed-task counter.
+
+**Phase 6 — Workspace switcher + polish**
+14. Workspace switcher dropdown (for users who are members of multiple workspaces).
+15. Mobile polish pass on Settings, Workflows, new routes.
 
 ---
 
-## Technical Section
+### Technical section
 
 ```text
-NEW FILES
-src/lib/workflows.server.ts
-src/lib/workflows.functions.ts
-src/lib/bulk.functions.ts
-src/lib/webhooks-out.server.ts
-src/lib/api-keys.functions.ts
-src/routes/_authenticated/workflows.tsx
-src/routes/api/public/v1/leads.ts
-src/routes/api/public/v1/events.ts
+NEW FILES (Phase 1-2)
+src/lib/ai-analysis.server.ts          # analyzeConversation, suggestFollowup
+src/lib/notifications.functions.ts     # list, markRead
+src/lib/notifications.server.ts        # emit(ownerId, type, payload)
+src/components/notification-bell.tsx
+src/components/conversation-ai-panel.tsx
 
-EDITED FILES
-src/routes/_authenticated.tsx              (+ Workflows nav)
-src/routes/_authenticated/inbox.tsx        (bulk selection bar)
-src/routes/_authenticated/contacts.tsx     (bulk selection bar)
-src/routes/_authenticated/settings.tsx     (+ API Keys, + Webhooks cards)
-src/lib/whatsapp-pipeline.server.ts        (workflow + webhook hooks)
-src/lib/crm.functions.ts                   (workflow + webhook hooks on stage/tag)
-src/lib/calendar.functions.ts              (appointment.booked event)
+NEW FILES (Phase 3)
+src/lib/outlook-sync.server.ts
+src/lib/ai-providers.server.ts         # multi-provider router
+
+NEW FILES (Phase 4-5)
+src/lib/projects.functions.ts
+src/routes/_authenticated/projects.tsx
+src/routes/_authenticated/projects.$id.tsx
+src/routes/_authenticated/dashboard.tsx
+
+EDITED
+src/lib/whatsapp-pipeline.server.ts    # call analyzeConversation post-process
+src/routes/_authenticated/inbox.tsx    # urgency dot, intent chip, AI panel, Suggest reply
+src/routes/_authenticated/contacts.tsx # AI summary on detail
+src/routes/_authenticated/reminders.tsx# stale leads tab
+src/routes/_authenticated/settings.tsx # Outlook connect, AI provider selector
+src/routes/_authenticated/analytics.tsx# revenue chart, delayed tasks
+src/routes/_authenticated.tsx          # bell, Projects/Dashboard nav
 
 MIGRATIONS
-- workflows, workflow_actions, workflow_runs (+ RLS, grants)
-- api_keys (hashed), api_key_usage (rate limit counter) (+ RLS, grants)
-- webhook_endpoints, webhook_deliveries (+ RLS, grants)
+- notifications (owner_id, type, title, body, link, read_at, created_at) + RLS + grants + realtime publication
+- projects, project_milestones, project_tasks + RLS + grants
+- outlook_oauth_tokens (mirror google_oauth_tokens) + RLS
 ```
 
-**Security:**
-- API keys stored as SHA-256 hash; only prefix shown after creation
-- All public endpoints validate signature/key before any DB write
-- Outbound webhook bodies HMAC-signed; `X-Lovable-Signature` header
-- Workflow actions execute under owner's context only
+**Security:** All new tables RLS-scoped by `owner_id` with `has_role('admin')` bypass and workspace membership via `is_workspace_member`. AI provider keys stored in existing `whatsapp_settings` (already RLS-protected, server-only reads).
 
-**Scope kept tight:** No conditional branching in workflows (linear action chain only — can extend later). No GraphQL. No OpenAPI doc generation in this phase (can add).
+**No UI redesign.** All new surfaces follow existing shadcn tokens and sidebar pattern.
 
-Proceed?
+---
+
+### What I need from you
+
+Confirm and I'll start with **Phase 1** (AI intelligence layer) — biggest visible win, smallest risk to existing modules. Or tell me which phase to prioritize.
