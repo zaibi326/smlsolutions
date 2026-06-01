@@ -59,3 +59,29 @@ export const saveBusinessProfile = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const testEscalationWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ url: z.string().trim().url().max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const text = `✅ *Inboxly SLA digest test* — webhook is wired correctly. You'll receive stalled-lead summaries here.`;
+    const started = Date.now();
+    try {
+      const res = await fetch(data.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const body = await res.text().catch(() => "");
+      return {
+        ok: res.ok,
+        status: res.status,
+        statusText: res.statusText,
+        ms: Date.now() - started,
+        responsePreview: body.slice(0, 240),
+      };
+    } catch (e: any) {
+      return { ok: false, status: 0, statusText: "Network error", ms: Date.now() - started, responsePreview: e?.message ?? "fetch failed" };
+    }
+  });
+
