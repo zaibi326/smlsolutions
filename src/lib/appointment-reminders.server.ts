@@ -4,6 +4,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTwilioWhatsApp, sendMetaWhatsApp } from "@/lib/ai.server";
 import { sendOwnerEmail } from "@/lib/email-sender.server";
+import { sendOwnerWhatsApp } from "@/lib/whatsapp-sender.server";
+import { emitNotification } from "@/lib/notifications.server";
+
 
 async function sendWa(ownerId: string, to: string, body: string) {
   const { data: settings } = await supabaseAdmin
@@ -141,6 +144,7 @@ export async function runEscalations() {
       .eq("status", "pending").maybeSingle();
     if (existing) continue;
 
+    // Internal reminder row for the assigned agent's task list.
     await supabaseAdmin.from("lead_reminders").insert({
       owner_id: c.owner_id,
       contact_id: c.id,
@@ -152,6 +156,16 @@ export async function runEscalations() {
       escalated_at: nowIso,
       status: "pending",
     });
+    // Primary: in-app notification for the workspace.
+    await emitNotification({
+      ownerId: c.owner_id,
+      type: "escalation",
+      title: `⚠ Escalate: ${c.name || c.phone || "lead"} not responding`,
+      body: "All automated follow-ups exhausted. Manual outreach needed.",
+      link: `/contacts?focus=${c.id}`,
+      metadata: { contact_id: c.id, assigned_agent: c.assigned_agent },
+    });
+
     created++;
 
     const arr = perOwner.get(c.owner_id) ?? [];
@@ -159,24 +173,53 @@ export async function runEscalations() {
     perOwner.set(c.owner_id, arr);
   }
 
-  // Post a digest per owner to their escalation_webhook_url (Slack-compatible payload).
+  // Per-owner digest: PRIMARY channels are email + WhatsApp to the owner.
+  // External Slack/Teams/Zapier webhook is an OPTIONAL extra copy.
+  let emailsSent = 0, waSent = 0, webhooksSent = 0;
   for (const [ownerId, items] of perOwner) {
     const { data: prof } = await supabaseAdmin.from("business_profiles")
-      .select("escalation_webhook_url, business_name").eq("owner_id", ownerId).maybeSingle();
-    const url = (prof as { escalation_webhook_url?: string } | null)?.escalation_webhook_url;
-    if (!url) continue;
-    const lines = items.slice(0, 20).map((i) => `• *${i.name}* — ${i.phone}`).join("\n");
-    const text = `🚨 *Inboxly SLA digest* — ${items.length} stalled lead${items.length === 1 ? "" : "s"} need manual outreach\n${lines}`;
-    try {
-      await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-    } catch (e) {
-      console.error("[escalations] webhook post failed", e);
+      .select("escalation_webhook_url, business_name, support_email, phone, notification_prefs")
+      .eq("owner_id", ownerId).maybeSingle();
+    const p: any = prof ?? {};
+    const prefs = (p.notification_prefs ?? {}) as Record<string, boolean>;
+    const count = items.length;
+    const subject = `🚨 Inboxly: ${count} stalled lead${count === 1 ? "" : "s"} need attention`;
+    const lines = items.slice(0, 20).map((i) => `• ${i.name} — ${i.phone}`).join("\n");
+    const plain = `${count} lead${count === 1 ? " has" : "s have"} exhausted all automated follow-ups and need manual outreach:\n\n${lines}\n\nOpen Inboxly → Contacts to take action.`;
+
+    // 1) Email to support inbox (default on; opt-out via email_escalation=false)
+    if (p.support_email && prefs.email_escalation !== false) {
+      const r = await sendOwnerEmail(ownerId, p.support_email, subject, { text: plain });
+      if (!("skipped" in r) || !r.skipped) emailsSent++;
+    }
+
+    // 2) WhatsApp to owner phone (best-effort; silent if WA not configured)
+    if (p.phone) {
+      try {
+        await sendOwnerWhatsApp(ownerId, p.phone, `🚨 Inboxly SLA digest — ${count} stalled lead${count === 1 ? "" : "s"}:\n${lines}`);
+        waSent++;
+      } catch (e) {
+        console.warn("[escalations] WA digest skipped:", (e as Error).message);
+      }
+    }
+
+    // 3) OPTIONAL external webhook (Slack/Teams/Zapier compatible).
+    const url = p.escalation_webhook_url as string | undefined;
+    if (url) {
+      const text = `🚨 *Inboxly SLA digest* — ${count} stalled lead${count === 1 ? "" : "s"} need manual outreach\n${items.slice(0, 20).map((i) => `• *${i.name}* — ${i.phone}`).join("\n")}`;
+      try {
+        await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        webhooksSent++;
+      } catch (e) {
+        console.error("[escalations] webhook post failed", e);
+      }
     }
   }
 
-  return { escalations_created: created, digests_sent: perOwner.size };
+  return { escalations_created: created, emails_sent: emailsSent, whatsapp_sent: waSent, webhooks_sent: webhooksSent };
 }
+

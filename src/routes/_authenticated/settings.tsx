@@ -1192,8 +1192,14 @@ function NotificationsPanel() {
           </div>
 
           <div className="space-y-2 rounded-md border p-4">
-            <div className="text-sm font-medium">SLA escalation digest</div>
-            <div className="text-xs text-muted-foreground">Slack/Teams/Zapier incoming webhook URL — Inboxly will POST <code>{`{ text }`}</code> when leads stall after all follow-ups.</div>
+            <div className="flex items-center gap-2 text-sm font-medium">
+              SLA escalation digest
+              <span className="rounded-full border px-2 py-0.5 text-[10px] font-normal uppercase tracking-wide text-muted-foreground">Optional</span>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Inboxly already sends escalation alerts via the <strong>in-app notification center</strong>, <strong>email</strong>, and <strong>WhatsApp</strong>. This webhook is only needed if you also want a copy posted to Slack, Teams or Zapier. Leave blank to skip.
+            </div>
+
             <div className="flex gap-2">
               <Input
                 type="url"
