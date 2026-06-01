@@ -4,6 +4,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTwilioWhatsApp, sendMetaWhatsApp } from "@/lib/ai.server";
 import { sendOwnerEmail } from "@/lib/email-sender.server";
+import { sendOwnerWhatsApp } from "@/lib/whatsapp-sender.server";
+import { emitNotification } from "@/lib/notifications.server";
+
 
 async function sendWa(ownerId: string, to: string, body: string) {
   const { data: settings } = await supabaseAdmin
