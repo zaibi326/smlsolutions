@@ -16,6 +16,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedRemindersRouteImport } from './routes/_authenticated/reminders'
 import { Route as AuthenticatedPromptsRouteImport } from './routes/_authenticated/prompts'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
@@ -31,10 +32,14 @@ import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
 import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
+import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
+import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/public/hooks/meta-lead-ads'
+import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
+import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
 import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
 import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
 import { Route as ApiPublicIntegrationsGoogleCallbackRouteImport } from './routes/api/public/integrations/google/callback'
@@ -71,6 +76,11 @@ const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSequencesRoute = AuthenticatedSequencesRouteImport.update({
+  id: '/sequences',
+  path: '/sequences',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedRemindersRoute = AuthenticatedRemindersRouteImport.update({
@@ -149,6 +159,12 @@ const ApiPublicV1EventsRoute = ApiPublicV1EventsRouteImport.update({
   path: '/api/public/v1/events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWeeklyDigestRoute =
+  ApiPublicHooksWeeklyDigestRouteImport.update({
+    id: '/api/public/hooks/weekly-digest',
+    path: '/api/public/hooks/weekly-digest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSyncIntegrationsRoute =
   ApiPublicHooksSyncIntegrationsRouteImport.update({
     id: '/api/public/hooks/sync-integrations',
@@ -167,12 +183,29 @@ const ApiPublicHooksRunAppointmentRemindersRoute =
     path: '/api/public/hooks/run-appointment-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksMetaLeadAdsRoute =
+  ApiPublicHooksMetaLeadAdsRouteImport.update({
+    id: '/api/public/hooks/meta-lead-ads',
+    path: '/api/public/hooks/meta-lead-ads',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksLinkedinLeadFormsRoute =
+  ApiPublicHooksLinkedinLeadFormsRouteImport.update({
+    id: '/api/public/hooks/linkedin-lead-forms',
+    path: '/api/public/hooks/linkedin-lead-forms',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDrainAiJobsRoute =
   ApiPublicHooksDrainAiJobsRouteImport.update({
     id: '/api/public/hooks/drain-ai-jobs',
     path: '/api/public/hooks/drain-ai-jobs',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1FormsSlugRoute = ApiPublicV1FormsSlugRouteImport.update({
+  id: '/api/public/v1/forms/$slug',
+  path: '/api/public/v1/forms/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicIntegrationsOutlookCallbackRoute =
   ApiPublicIntegrationsOutlookCallbackRouteImport.update({
     id: '/api/public/integrations/outlook/callback',
@@ -207,13 +240,17 @@ export interface FileRoutesByFullPath {
   '/projects': typeof AuthenticatedProjectsRoute
   '/prompts': typeof AuthenticatedPromptsRoute
   '/reminders': typeof AuthenticatedRemindersRoute
+  '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
+  '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -221,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
+  '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -237,13 +275,17 @@ export interface FileRoutesByTo {
   '/projects': typeof AuthenticatedProjectsRoute
   '/prompts': typeof AuthenticatedPromptsRoute
   '/reminders': typeof AuthenticatedRemindersRoute
+  '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
+  '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -251,6 +293,7 @@ export interface FileRoutesByTo {
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
+  '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -269,13 +312,17 @@ export interface FileRoutesById {
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/prompts': typeof AuthenticatedPromptsRoute
   '/_authenticated/reminders': typeof AuthenticatedRemindersRoute
+  '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
+  '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -283,6 +330,7 @@ export interface FileRoutesById {
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
+  '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -301,13 +349,17 @@ export interface FileRouteTypes {
     | '/projects'
     | '/prompts'
     | '/reminders'
+    | '/sequences'
     | '/settings'
     | '/team'
     | '/workflows'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/linkedin-lead-forms'
+    | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
@@ -315,6 +367,7 @@ export interface FileRouteTypes {
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
+    | '/api/public/v1/forms/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -331,13 +384,17 @@ export interface FileRouteTypes {
     | '/projects'
     | '/prompts'
     | '/reminders'
+    | '/sequences'
     | '/settings'
     | '/team'
     | '/workflows'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/linkedin-lead-forms'
+    | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
@@ -345,6 +402,7 @@ export interface FileRouteTypes {
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
+    | '/api/public/v1/forms/$slug'
   id:
     | '__root__'
     | '/'
@@ -362,13 +420,17 @@ export interface FileRouteTypes {
     | '/_authenticated/projects'
     | '/_authenticated/prompts'
     | '/_authenticated/reminders'
+    | '/_authenticated/sequences'
     | '/_authenticated/settings'
     | '/_authenticated/team'
     | '/_authenticated/workflows'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/linkedin-lead-forms'
+    | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
     | '/api/public/webhooks/meta'
@@ -376,6 +438,7 @@ export interface FileRouteTypes {
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
+    | '/api/public/v1/forms/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -384,9 +447,12 @@ export interface RootRouteChildren {
   AcceptInviteRoute: typeof AcceptInviteRoute
   LoginRoute: typeof LoginRoute
   ApiPublicHooksDrainAiJobsRoute: typeof ApiPublicHooksDrainAiJobsRoute
+  ApiPublicHooksLinkedinLeadFormsRoute: typeof ApiPublicHooksLinkedinLeadFormsRoute
+  ApiPublicHooksMetaLeadAdsRoute: typeof ApiPublicHooksMetaLeadAdsRoute
   ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
+  ApiPublicHooksWeeklyDigestRoute: typeof ApiPublicHooksWeeklyDigestRoute
   ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
   ApiPublicV1LeadsRoute: typeof ApiPublicV1LeadsRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
@@ -394,6 +460,7 @@ export interface RootRouteChildren {
   ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
   ApiPublicIntegrationsMetaWebhookRoute: typeof ApiPublicIntegrationsMetaWebhookRoute
   ApiPublicIntegrationsOutlookCallbackRoute: typeof ApiPublicIntegrationsOutlookCallbackRoute
+  ApiPublicV1FormsSlugRoute: typeof ApiPublicV1FormsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -445,6 +512,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/sequences': {
+      id: '/_authenticated/sequences'
+      path: '/sequences'
+      fullPath: '/sequences'
+      preLoaderRoute: typeof AuthenticatedSequencesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/reminders': {
@@ -552,6 +626,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1EventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/weekly-digest': {
+      id: '/api/public/hooks/weekly-digest'
+      path: '/api/public/hooks/weekly-digest'
+      fullPath: '/api/public/hooks/weekly-digest'
+      preLoaderRoute: typeof ApiPublicHooksWeeklyDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-integrations': {
       id: '/api/public/hooks/sync-integrations'
       path: '/api/public/hooks/sync-integrations'
@@ -573,11 +654,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRunAppointmentRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/meta-lead-ads': {
+      id: '/api/public/hooks/meta-lead-ads'
+      path: '/api/public/hooks/meta-lead-ads'
+      fullPath: '/api/public/hooks/meta-lead-ads'
+      preLoaderRoute: typeof ApiPublicHooksMetaLeadAdsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/linkedin-lead-forms': {
+      id: '/api/public/hooks/linkedin-lead-forms'
+      path: '/api/public/hooks/linkedin-lead-forms'
+      fullPath: '/api/public/hooks/linkedin-lead-forms'
+      preLoaderRoute: typeof ApiPublicHooksLinkedinLeadFormsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/drain-ai-jobs': {
       id: '/api/public/hooks/drain-ai-jobs'
       path: '/api/public/hooks/drain-ai-jobs'
       fullPath: '/api/public/hooks/drain-ai-jobs'
       preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/forms/$slug': {
+      id: '/api/public/v1/forms/$slug'
+      path: '/api/public/v1/forms/$slug'
+      fullPath: '/api/public/v1/forms/$slug'
+      preLoaderRoute: typeof ApiPublicV1FormsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/integrations/outlook/callback': {
@@ -616,6 +718,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
   AuthenticatedPromptsRoute: typeof AuthenticatedPromptsRoute
   AuthenticatedRemindersRoute: typeof AuthenticatedRemindersRoute
+  AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
@@ -633,6 +736,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
   AuthenticatedPromptsRoute: AuthenticatedPromptsRoute,
   AuthenticatedRemindersRoute: AuthenticatedRemindersRoute,
+  AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
@@ -648,10 +752,13 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteRoute: AcceptInviteRoute,
   LoginRoute: LoginRoute,
   ApiPublicHooksDrainAiJobsRoute: ApiPublicHooksDrainAiJobsRoute,
+  ApiPublicHooksLinkedinLeadFormsRoute: ApiPublicHooksLinkedinLeadFormsRoute,
+  ApiPublicHooksMetaLeadAdsRoute: ApiPublicHooksMetaLeadAdsRoute,
   ApiPublicHooksRunAppointmentRemindersRoute:
     ApiPublicHooksRunAppointmentRemindersRoute,
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
+  ApiPublicHooksWeeklyDigestRoute: ApiPublicHooksWeeklyDigestRoute,
   ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
   ApiPublicV1LeadsRoute: ApiPublicV1LeadsRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
@@ -661,6 +768,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicIntegrationsMetaWebhookRoute: ApiPublicIntegrationsMetaWebhookRoute,
   ApiPublicIntegrationsOutlookCallbackRoute:
     ApiPublicIntegrationsOutlookCallbackRoute,
+  ApiPublicV1FormsSlugRoute: ApiPublicV1FormsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

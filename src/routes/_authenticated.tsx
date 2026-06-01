@@ -30,6 +30,7 @@ import {
   Zap,
   LayoutDashboard,
   FolderKanban,
+  Repeat,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/prompts", icon: Bot, label: "Agent Prompts", roles: ["admin", "manager"] },
   { to: "/projects", icon: FolderKanban, label: "Projects", roles: ["admin", "manager", "sales", "support"] },
   { to: "/workflows", icon: Zap, label: "Workflows", roles: ["admin", "manager"] },
+  { to: "/sequences", icon: Repeat, label: "Sequences", roles: ["admin", "manager"] },
   { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
   { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
 ];
