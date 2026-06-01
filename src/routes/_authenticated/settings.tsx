@@ -17,12 +17,14 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
-  Calendar as CalendarIcon, Mail, Instagram,
+  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
 import { listApiKeys, createApiKey, revokeApiKey, listWebhooks, saveWebhook, deleteWebhook } from "@/lib/api-keys.functions";
+import { getIntegrationHealth } from "@/lib/integration-health.functions";
+import { getBusinessProfile, saveBusinessProfile } from "@/lib/business.functions";
 
 
 const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), refetchInterval: 10000 });
@@ -218,6 +220,8 @@ function SettingsPage() {
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
+            <TabsTrigger value="health"><HeartPulse className="mr-2 h-4 w-4" />Connection Health</TabsTrigger>
+            <TabsTrigger value="notifications"><Bell className="mr-2 h-4 w-4" />Notifications</TabsTrigger>
             <TabsTrigger value="api"><KeyRound className="mr-2 h-4 w-4" />API Keys</TabsTrigger>
             <TabsTrigger value="webhooks"><Webhook className="mr-2 h-4 w-4" />Webhooks</TabsTrigger>
             <TabsTrigger value="test"><Send className="mr-2 h-4 w-4" />Test message</TabsTrigger>
@@ -228,6 +232,11 @@ function SettingsPage() {
           <TabsContent value="integrations" className="space-y-4">
             <IntegrationsPanel />
           </TabsContent>
+
+          <TabsContent value="health" className="space-y-4"><HealthPanel /></TabsContent>
+          <TabsContent value="notifications" className="space-y-4"><NotificationsPanel /></TabsContent>
+
+
 
 
           {/* Providers */}
