@@ -1194,12 +1194,48 @@ function NotificationsPanel() {
           <div className="space-y-2 rounded-md border p-4">
             <div className="text-sm font-medium">SLA escalation digest</div>
             <div className="text-xs text-muted-foreground">Slack/Teams/Zapier incoming webhook URL — Inboxly will POST <code>{`{ text }`}</code> when leads stall after all follow-ups.</div>
-            <Input
-              type="url"
-              placeholder="https://hooks.slack.com/services/..."
-              value={webhook}
-              onChange={(e) => setWebhook(e.target.value)}
-            />
+            <div className="flex gap-2">
+              <Input
+                type="url"
+                placeholder="https://hooks.slack.com/services/..."
+                value={webhook}
+                onChange={(e) => { setWebhook(e.target.value); setTestResult(null); }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={testing || !webhook || !/^https?:\/\//i.test(webhook)}
+                onClick={async () => {
+                  setTesting(true);
+                  setTestResult(null);
+                  try {
+                    const r: any = await testHook({ data: { url: webhook } });
+                    setTestResult(r);
+                    if (r.ok) toast.success(`Webhook OK (${r.status} • ${r.ms}ms)`);
+                    else toast.error(`Webhook failed: ${r.status || ""} ${r.statusText || ""}`.trim());
+                  } catch (e: any) {
+                    setTestResult({ ok: false, status: 0, statusText: "Error", ms: 0, responsePreview: e?.message ?? "Failed" });
+                    toast.error(e?.message ?? "Test failed");
+                  } finally {
+                    setTesting(false);
+                  }
+                }}
+              >
+                {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : "Test"}
+              </Button>
+            </div>
+            {testResult && (
+              <div className={`rounded-md border p-3 text-xs ${testResult.ok ? "border-green-500/40 bg-green-500/5" : "border-destructive/40 bg-destructive/5"}`}>
+                <div className="flex items-center justify-between gap-2 font-medium">
+                  <span>{testResult.ok ? "✅ Delivered" : "❌ Failed"} — HTTP {testResult.status || "—"} {testResult.statusText}</span>
+                  <span className="text-muted-foreground">{testResult.ms}ms</span>
+                </div>
+                {testResult.responsePreview && (
+                  <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all text-muted-foreground">{testResult.responsePreview}</pre>
+                )}
+                {testResult.ok && <div className="mt-1 text-muted-foreground">Check your Slack/Teams channel — a test message should have arrived.</div>}
+              </div>
+            )}
           </div>
 
           <div className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
