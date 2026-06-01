@@ -1,0 +1,40 @@
+// Server-side helper: send an outbound WhatsApp message using the workspace's
+// active provider (Twilio or Meta). Used by automations like appointment
+// confirmations and follow-up sequences.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export async function sendOwnerWhatsApp(ownerId: string, toPhone: string, body: string) {
+  const { data: s } = await supabaseAdmin
+    .from("whatsapp_settings").select("*").eq("owner_id", ownerId).maybeSingle();
+  if (!s) throw new Error("WhatsApp settings not configured");
+
+  const to = toPhone.replace(/^whatsapp:/, "").replace(/^\+/, "");
+  if (s.provider === "twilio") {
+    if (!s.twilio_account_sid || !s.twilio_auth_token || !s.twilio_phone_number)
+      throw new Error("Twilio not configured");
+    const params = new URLSearchParams({
+      From: s.twilio_phone_number.startsWith("whatsapp:") ? s.twilio_phone_number : `whatsapp:${s.twilio_phone_number}`,
+      To: `whatsapp:+${to}`,
+      Body: body,
+    });
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${s.twilio_account_sid}/Messages.json`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${btoa(`${s.twilio_account_sid}:${s.twilio_auth_token}`)}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    });
+    if (!r.ok) throw new Error(`Twilio ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return { ok: true };
+  }
+
+  if (!s.meta_access_token || !s.meta_phone_number_id) throw new Error("Meta WhatsApp not configured");
+  const r = await fetch(`https://graph.facebook.com/v20.0/${s.meta_phone_number_id}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${s.meta_access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body } }),
+  });
+  if (!r.ok) throw new Error(`Meta ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return { ok: true };
+}
