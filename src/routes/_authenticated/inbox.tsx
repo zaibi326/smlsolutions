@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { listConversations, listMessages } from "@/lib/inbox.queries";
 import { sendOutboundMessage, setConversationMode, markConversationRead, regenerateAIReply, sendInboundDemo, summarizeConversation } from "@/lib/inbox.functions";
+import { suggestFollowup } from "@/lib/ai-suggestions.functions";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
