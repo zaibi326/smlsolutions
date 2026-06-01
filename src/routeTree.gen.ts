@@ -37,15 +37,19 @@ import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/lea
 import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
 import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
 import { Route as ApiPublicHooksTwilioVoiceRouteImport } from './routes/api/public/hooks/twilio-voice'
+import { Route as ApiPublicHooksTwilioStatusRouteImport } from './routes/api/public/hooks/twilio-status'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksStripeWebhookRouteImport } from './routes/api/public/hooks/stripe-webhook'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
 import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/public/hooks/meta-lead-ads'
 import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
+import { Route as ApiPublicHooksEmailEventsRouteImport } from './routes/api/public/hooks/email-events'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
 import { Route as ApiPublicV1ProposalsTokenRouteImport } from './routes/api/public/v1/proposals.$token'
 import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
+import { Route as ApiPublicTrackOpenIdRouteImport } from './routes/api/public/track/open.$id'
+import { Route as ApiPublicTrackClickIdRouteImport } from './routes/api/public/track/click.$id'
 import { Route as ApiPublicPortalTokenResourceRouteImport } from './routes/api/public/portal/$token.$resource'
 import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
 import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
@@ -193,6 +197,12 @@ const ApiPublicHooksTwilioVoiceRoute =
     path: '/api/public/hooks/twilio-voice',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksTwilioStatusRoute =
+  ApiPublicHooksTwilioStatusRouteImport.update({
+    id: '/api/public/hooks/twilio-status',
+    path: '/api/public/hooks/twilio-status',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSyncIntegrationsRoute =
   ApiPublicHooksSyncIntegrationsRouteImport.update({
     id: '/api/public/hooks/sync-integrations',
@@ -229,6 +239,12 @@ const ApiPublicHooksLinkedinLeadFormsRoute =
     path: '/api/public/hooks/linkedin-lead-forms',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksEmailEventsRoute =
+  ApiPublicHooksEmailEventsRouteImport.update({
+    id: '/api/public/hooks/email-events',
+    path: '/api/public/hooks/email-events',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDrainAiJobsRoute =
   ApiPublicHooksDrainAiJobsRouteImport.update({
     id: '/api/public/hooks/drain-ai-jobs',
@@ -244,6 +260,16 @@ const ApiPublicV1ProposalsTokenRoute =
 const ApiPublicV1FormsSlugRoute = ApiPublicV1FormsSlugRouteImport.update({
   id: '/api/public/v1/forms/$slug',
   path: '/api/public/v1/forms/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTrackOpenIdRoute = ApiPublicTrackOpenIdRouteImport.update({
+  id: '/api/public/track/open/$id',
+  path: '/api/public/track/open/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTrackClickIdRoute = ApiPublicTrackClickIdRouteImport.update({
+  id: '/api/public/track/click/$id',
+  path: '/api/public/track/click/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicPortalTokenResourceRoute =
@@ -294,12 +320,14 @@ export interface FileRoutesByFullPath {
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
   '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
   '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/twilio-status': typeof ApiPublicHooksTwilioStatusRoute
   '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
@@ -310,6 +338,8 @@ export interface FileRoutesByFullPath {
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
   '/api/public/portal/$token/$resource': typeof ApiPublicPortalTokenResourceRoute
+  '/api/public/track/click/$id': typeof ApiPublicTrackClickIdRoute
+  '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
 }
@@ -336,12 +366,14 @@ export interface FileRoutesByTo {
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
   '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
   '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/twilio-status': typeof ApiPublicHooksTwilioStatusRoute
   '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
@@ -352,6 +384,8 @@ export interface FileRoutesByTo {
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
   '/api/public/portal/$token/$resource': typeof ApiPublicPortalTokenResourceRoute
+  '/api/public/track/click/$id': typeof ApiPublicTrackClickIdRoute
+  '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
 }
@@ -380,12 +414,14 @@ export interface FileRoutesById {
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
+  '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
   '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
   '/api/public/hooks/meta-lead-ads': typeof ApiPublicHooksMetaLeadAdsRoute
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
+  '/api/public/hooks/twilio-status': typeof ApiPublicHooksTwilioStatusRoute
   '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
@@ -396,6 +432,8 @@ export interface FileRoutesById {
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
   '/api/public/portal/$token/$resource': typeof ApiPublicPortalTokenResourceRoute
+  '/api/public/track/click/$id': typeof ApiPublicTrackClickIdRoute
+  '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
 }
@@ -424,12 +462,14 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/portal/$token'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/email-events'
     | '/api/public/hooks/linkedin-lead-forms'
     | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/twilio-status'
     | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
@@ -440,6 +480,8 @@ export interface FileRouteTypes {
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
     | '/api/public/portal/$token/$resource'
+    | '/api/public/track/click/$id'
+    | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -466,12 +508,14 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/portal/$token'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/email-events'
     | '/api/public/hooks/linkedin-lead-forms'
     | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/twilio-status'
     | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
@@ -482,6 +526,8 @@ export interface FileRouteTypes {
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
     | '/api/public/portal/$token/$resource'
+    | '/api/public/track/click/$id'
+    | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
   id:
@@ -509,12 +555,14 @@ export interface FileRouteTypes {
     | '/_authenticated/workflows'
     | '/portal/$token'
     | '/api/public/hooks/drain-ai-jobs'
+    | '/api/public/hooks/email-events'
     | '/api/public/hooks/linkedin-lead-forms'
     | '/api/public/hooks/meta-lead-ads'
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
+    | '/api/public/hooks/twilio-status'
     | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
@@ -525,6 +573,8 @@ export interface FileRouteTypes {
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
     | '/api/public/portal/$token/$resource'
+    | '/api/public/track/click/$id'
+    | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
   fileRoutesById: FileRoutesById
@@ -536,12 +586,14 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   PortalTokenRoute: typeof PortalTokenRoute
   ApiPublicHooksDrainAiJobsRoute: typeof ApiPublicHooksDrainAiJobsRoute
+  ApiPublicHooksEmailEventsRoute: typeof ApiPublicHooksEmailEventsRoute
   ApiPublicHooksLinkedinLeadFormsRoute: typeof ApiPublicHooksLinkedinLeadFormsRoute
   ApiPublicHooksMetaLeadAdsRoute: typeof ApiPublicHooksMetaLeadAdsRoute
   ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicHooksStripeWebhookRoute: typeof ApiPublicHooksStripeWebhookRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
+  ApiPublicHooksTwilioStatusRoute: typeof ApiPublicHooksTwilioStatusRoute
   ApiPublicHooksTwilioVoiceRoute: typeof ApiPublicHooksTwilioVoiceRoute
   ApiPublicHooksWeeklyDigestRoute: typeof ApiPublicHooksWeeklyDigestRoute
   ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
@@ -552,6 +604,8 @@ export interface RootRouteChildren {
   ApiPublicIntegrationsMetaWebhookRoute: typeof ApiPublicIntegrationsMetaWebhookRoute
   ApiPublicIntegrationsOutlookCallbackRoute: typeof ApiPublicIntegrationsOutlookCallbackRoute
   ApiPublicPortalTokenResourceRoute: typeof ApiPublicPortalTokenResourceRoute
+  ApiPublicTrackClickIdRoute: typeof ApiPublicTrackClickIdRoute
+  ApiPublicTrackOpenIdRoute: typeof ApiPublicTrackOpenIdRoute
   ApiPublicV1FormsSlugRoute: typeof ApiPublicV1FormsSlugRoute
   ApiPublicV1ProposalsTokenRoute: typeof ApiPublicV1ProposalsTokenRoute
 }
@@ -754,6 +808,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksTwilioVoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/twilio-status': {
+      id: '/api/public/hooks/twilio-status'
+      path: '/api/public/hooks/twilio-status'
+      fullPath: '/api/public/hooks/twilio-status'
+      preLoaderRoute: typeof ApiPublicHooksTwilioStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-integrations': {
       id: '/api/public/hooks/sync-integrations'
       path: '/api/public/hooks/sync-integrations'
@@ -796,6 +857,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLinkedinLeadFormsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/email-events': {
+      id: '/api/public/hooks/email-events'
+      path: '/api/public/hooks/email-events'
+      fullPath: '/api/public/hooks/email-events'
+      preLoaderRoute: typeof ApiPublicHooksEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/drain-ai-jobs': {
       id: '/api/public/hooks/drain-ai-jobs'
       path: '/api/public/hooks/drain-ai-jobs'
@@ -815,6 +883,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/forms/$slug'
       fullPath: '/api/public/v1/forms/$slug'
       preLoaderRoute: typeof ApiPublicV1FormsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/track/open/$id': {
+      id: '/api/public/track/open/$id'
+      path: '/api/public/track/open/$id'
+      fullPath: '/api/public/track/open/$id'
+      preLoaderRoute: typeof ApiPublicTrackOpenIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/track/click/$id': {
+      id: '/api/public/track/click/$id'
+      path: '/api/public/track/click/$id'
+      fullPath: '/api/public/track/click/$id'
+      preLoaderRoute: typeof ApiPublicTrackClickIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/portal/$token/$resource': {
@@ -899,6 +981,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   PortalTokenRoute: PortalTokenRoute,
   ApiPublicHooksDrainAiJobsRoute: ApiPublicHooksDrainAiJobsRoute,
+  ApiPublicHooksEmailEventsRoute: ApiPublicHooksEmailEventsRoute,
   ApiPublicHooksLinkedinLeadFormsRoute: ApiPublicHooksLinkedinLeadFormsRoute,
   ApiPublicHooksMetaLeadAdsRoute: ApiPublicHooksMetaLeadAdsRoute,
   ApiPublicHooksRunAppointmentRemindersRoute:
@@ -906,6 +989,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicHooksStripeWebhookRoute: ApiPublicHooksStripeWebhookRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
+  ApiPublicHooksTwilioStatusRoute: ApiPublicHooksTwilioStatusRoute,
   ApiPublicHooksTwilioVoiceRoute: ApiPublicHooksTwilioVoiceRoute,
   ApiPublicHooksWeeklyDigestRoute: ApiPublicHooksWeeklyDigestRoute,
   ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
@@ -918,6 +1002,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicIntegrationsOutlookCallbackRoute:
     ApiPublicIntegrationsOutlookCallbackRoute,
   ApiPublicPortalTokenResourceRoute: ApiPublicPortalTokenResourceRoute,
+  ApiPublicTrackClickIdRoute: ApiPublicTrackClickIdRoute,
+  ApiPublicTrackOpenIdRoute: ApiPublicTrackOpenIdRoute,
   ApiPublicV1FormsSlugRoute: ApiPublicV1FormsSlugRoute,
   ApiPublicV1ProposalsTokenRoute: ApiPublicV1ProposalsTokenRoute,
 }

@@ -43,7 +43,7 @@ export async function recordEmailEvent(args: {
     message_ref: args.messageRef,
     event: args.event,
     url: args.url ?? null,
-    metadata: args.metadata ?? {},
+    metadata: (args.metadata ?? {}) as any,
   });
 }
 
