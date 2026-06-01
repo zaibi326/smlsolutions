@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Bot, Send, RefreshCw, MessageSquarePlus, User, Sparkles, Phone, Check, CheckCheck, Clock, AlertCircle, WifiOff, Flame, Zap, TrendingUp, HandMetal, ChevronDown, ChevronUp } from "lucide-react";
+import { RealtimeStatus } from "@/components/realtime-status";
 import { formatRelativeTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -125,6 +126,7 @@ function ConversationList({ convos, activeId, onSelect, connected }: { convos: a
     <div className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
         <Input placeholder="Search conversations" value={q} onChange={(e) => setQ(e.target.value)} className="h-9" />
+        <RealtimeStatus connected={connected} />
         <NewConversationDialog />
       </div>
       <div className="scrollbar-thin flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
