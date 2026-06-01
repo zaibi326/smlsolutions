@@ -123,7 +123,49 @@ export async function runAppointmentReminders() {
     followups++;
   }
 
-  return { sent24, sent1, followups };
+  // --- Missed-appointment auto-detect: confirmed/requested, scheduled_at + duration + 15min < now, no outcome
+  const graceMs = 15 * 60 * 1000;
+  const { data: maybeMissed } = await supabaseAdmin.from("appointments")
+    .select("id, owner_id, contact_id, customer_name, customer_phone, scheduled_at, duration_minutes, title")
+    .in("status", ["requested", "confirmed"])
+    .is("outcome", null)
+    .lte("scheduled_at", new Date(now - graceMs).toISOString())
+    .limit(50);
+  let missed = 0;
+  for (const a of maybeMissed ?? []) {
+    const endMs = new Date(a.scheduled_at!).getTime() + ((a.duration_minutes ?? 30) * 60_000) + graceMs;
+    if (endMs > now) continue;
+    await supabaseAdmin.from("appointments").update({ status: "missed" }).eq("id", a.id);
+    await emitNotification({
+      ownerId: a.owner_id,
+      type: "appointment_missed",
+      title: `No-show: ${a.customer_name || a.customer_phone || "customer"}`,
+      body: `${a.title || "Meeting"} did not happen. Mark outcome or reschedule.`,
+      link: `/appointments?focus=${a.id}`,
+      metadata: { appointment_id: a.id, contact_id: a.contact_id },
+    });
+    if (a.contact_id) {
+      await supabaseAdmin.from("lead_reminders").insert({
+        owner_id: a.owner_id,
+        contact_id: a.contact_id,
+        title: `Reschedule no-show: ${a.customer_name || a.customer_phone || "customer"}`,
+        note: `Missed ${a.title || "meeting"} scheduled at ${new Date(a.scheduled_at!).toLocaleString()}.`,
+        due_at: new Date(now + 2 * 3600_000).toISOString(),
+        reminder_type: "missed_appointment",
+        status: "pending",
+      });
+      await supabaseAdmin.from("lead_activities").insert({
+        owner_id: a.owner_id,
+        contact_id: a.contact_id,
+        activity_type: "appointment_missed",
+        description: `No-show: ${a.title || "meeting"}`,
+        metadata: { appointment_id: a.id } as any,
+      });
+    }
+    missed++;
+  }
+
+  return { sent24, sent1, followups, missed };
 }
 
 // Escalation: any contact in 7d stage with reminders.escalated_at NULL gets
