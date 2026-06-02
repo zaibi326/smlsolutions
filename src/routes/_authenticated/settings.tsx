@@ -289,25 +289,9 @@ function SettingsPage() {
               />
             </div>
 
-            {/* 2. Email SMTP — REQUIRED */}
-            <div className="rounded-xl border bg-card p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-primary" />
-                  <h3 className="font-display text-base font-semibold">Email · SMTP</h3>
-                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Required</Badge>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Required for transactional notifications: appointment confirmations, escalations, follow-ups and admin alerts. Configure SMTP credentials in the Integrations tab.
-              </p>
-              <Button variant="outline" size="sm" onClick={() => {
-                const trigger = document.querySelector('[data-state][value="integrations"]') as HTMLElement | null;
-                trigger?.click();
-              }}>
-                <PlugZap className="mr-2 h-4 w-4" />Configure Email SMTP
-              </Button>
-            </div>
+            {/* 2. Email SMTP — REQUIRED (single source of truth) */}
+            <EmailSmtpSection />
+
 
             {/* 3. Twilio SMS — OPTIONAL */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
