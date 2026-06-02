@@ -386,6 +386,24 @@ function SettingsPage() {
                   <Input value={twPhone} onChange={(e) => setTwPhone(e.target.value)} placeholder="+14155238886" />
                 </Field>
               </div>
+              <div className="space-y-2">
+                <WebhookPanel
+                  label="Incoming Message Webhook URL"
+                  url={typeof window !== "undefined" ? `${window.location.origin}/api/public/webhooks/twilio` : ""}
+                  onCopy={copy}
+                  hint="Paste into Twilio Console → Messaging → your WhatsApp sender → 'A message comes in' (HTTP POST)."
+                />
+                <WebhookPanel
+                  label="Delivery Status Callback URL"
+                  url={typeof window !== "undefined" ? `${window.location.origin}/api/public/hooks/twilio-status` : ""}
+                  onCopy={copy}
+                  hint="Paste into Twilio Messaging Service → 'Status callback URL' (HTTP POST)."
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-secondary/30 px-3 py-2 text-[11px] text-muted-foreground">
+                  <span>Webhook status: <span className="font-medium text-foreground">{s.twilio_last_inbound_at ? "Verified · receiving messages" : "Awaiting first inbound message"}</span></span>
+                  <span>Last inbound: <span className="font-medium text-foreground">{s.twilio_last_inbound_at ? new Date(s.twilio_last_inbound_at).toLocaleString() : "—"}</span></span>
+                </div>
+              </div>
               <ActionsRow
                 onTest={() => { setProvider("twilio"); runTest("twilio_wa"); }} testing={busy === "twilio_wa"}
                 onSave={() => { setProvider("twilio"); handleSave({ provider: "twilio" }); }} saving={busy === "save"}
@@ -577,14 +595,15 @@ function ProviderHeader({ title, status, lastError, lastTestedAt }: { title: str
   );
 }
 
-function WebhookPanel({ url, onCopy }: { url: string; onCopy: (s: string) => void }) {
+function WebhookPanel({ url, onCopy, label = "Webhook URL", hint }: { url: string; onCopy: (s: string) => void; label?: string; hint?: string }) {
   return (
     <div className="rounded-md border border-dashed border-border bg-secondary/40 p-3">
       <div className="mb-1 flex items-center justify-between">
-        <div className="text-xs font-medium">Webhook URL</div>
+        <div className="text-xs font-medium">{label}</div>
         <Button variant="ghost" size="sm" onClick={() => onCopy(url)}><Copy className="h-3 w-3" />Copy</Button>
       </div>
       <code className="block break-all text-xs text-muted-foreground">{url}</code>
+      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -704,6 +723,7 @@ function StatusMonitor({ s }: { s: any }) {
       lines: [
         ["Last tested", fmt(s.twilio_wa_last_tested_at)],
         ["Last inbound", since(s.twilio_last_inbound_at) ?? "no traffic yet"],
+        ["Webhook", s.twilio_last_inbound_at ? "verified" : "awaiting first message"],
         ["Sender number", s.twilio_wa_phone_number ?? "—"],
       ],
       err: twilioWaStatus === "connected" ? null : s.twilio_wa_last_error,
