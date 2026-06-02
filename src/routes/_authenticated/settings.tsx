@@ -191,10 +191,11 @@ function SettingsPage() {
   };
 
   const runTest = async (which: "twilio" | "twilio_wa" | "meta" | "ai") => {
-    setBusy(which);
+    const busyKey = which === "ai" ? "ai" : which;
+    setBusy(busyKey);
     try {
       // Save pending values first so the test sees the latest creds
-      await handleSave();
+      await handleSave(which === "twilio_wa" ? { provider: "twilio" } : which === "meta" ? { provider: "meta" } : {});
       const fn = which === "twilio" ? testT
         : which === "twilio_wa" ? testTw
         : which === "meta" ? testM
@@ -216,7 +217,7 @@ function SettingsPage() {
   const handleSendTest = async () => {
     if (!testTo) return toast.error("Enter a destination number");
     setBusy("send");
-    try { await sendTest({ data: { to: testTo, body: testBody } }); toast.success("Test message sent ✅"); }
+    try { await sendTest({ data: { to: testTo, body: testBody } }); refresh(); toast.success("Test message sent ✅"); }
     catch (e: any) { toast.error(e?.message ?? "Send failed"); }
     finally { setBusy(null); }
   };
@@ -225,7 +226,7 @@ function SettingsPage() {
 
   // Wizard step calc
   const step = useMemo(() => {
-    const waOk = s.twilio_status === "connected" || s.meta_status === "connected";
+    const waOk = s.twilio_wa_status === "connected" || s.meta_status === "connected" || s.twilio_status === "connected";
     const aiOk = s.ai_status === "connected" || aiProvider === "lovable";
     if (!waOk) return 1;
     if (!aiOk) return 2;
