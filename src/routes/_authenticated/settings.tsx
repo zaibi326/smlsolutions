@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import {
   getSettings, saveSettings, disconnectProvider,
-  testTwilio, testMeta, testAI, sendTestMessage, getLogs, clearLogs,
+  testTwilio, testMeta, testAI, testTwilioWhatsApp, sendTestMessage,
+  getLogs, clearLogs, getDeliveryLogs,
 } from "@/lib/settings.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
