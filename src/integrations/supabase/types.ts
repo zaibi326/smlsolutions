@@ -1790,6 +1790,7 @@ export type Database = {
           onboarding_step: number
           owner_id: string
           provider: string
+          sms_enabled: boolean
           twilio_account_sid: string | null
           twilio_auth_token: string | null
           twilio_last_error: string | null
@@ -1822,6 +1823,7 @@ export type Database = {
           onboarding_step?: number
           owner_id: string
           provider?: string
+          sms_enabled?: boolean
           twilio_account_sid?: string | null
           twilio_auth_token?: string | null
           twilio_last_error?: string | null
@@ -1854,6 +1856,7 @@ export type Database = {
           onboarding_step?: number
           owner_id?: string
           provider?: string
+          sms_enabled?: boolean
           twilio_account_sid?: string | null
           twilio_auth_token?: string | null
           twilio_last_error?: string | null

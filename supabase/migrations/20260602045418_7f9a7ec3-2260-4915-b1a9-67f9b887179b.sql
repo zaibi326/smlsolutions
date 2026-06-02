@@ -1,0 +1,1 @@
+ALTER TABLE public.whatsapp_settings ADD COLUMN IF NOT EXISTS sms_enabled boolean NOT NULL DEFAULT true;
