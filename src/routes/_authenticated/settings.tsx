@@ -277,21 +277,12 @@ function SettingsPage() {
 
           {/* Communications: WhatsApp (primary) · Email (required) · SMS (optional) */}
           <TabsContent value="providers" className="space-y-4">
-            {/* Channel priority banner */}
-            <div className="rounded-xl border bg-card p-4">
-              <div className="text-sm font-medium">Channel priority</div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">WhatsApp · Primary</Badge>
-                <ChevronRight className="h-3 w-3" />
-                <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">Email · Required</Badge>
             {/* Active channels — parallel multi-channel delivery */}
             <div className="rounded-xl border bg-card p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-sm font-medium">Active channels</div>
-                  <div className="text-xs text-muted-foreground">
-                    Every enabled & configured channel sends independently. Disable a channel to skip it without removing its credentials.
-                  </div>
+              <div>
+                <div className="text-sm font-medium">Active channels</div>
+                <div className="text-xs text-muted-foreground">
+                  Every enabled & configured channel sends independently. Disable a channel to skip it without removing its credentials.
                 </div>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -305,6 +296,13 @@ function SettingsPage() {
                 Save channel toggles
               </Button>
             </div>
+
+            {/* 1. Meta WhatsApp Cloud API */}
+            <div className="rounded-xl border bg-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-primary" />
+                  <h3 className="font-display text-base font-semibold">WhatsApp · Meta Cloud API</h3>
                   <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
                 </div>
                 <div className="flex items-center gap-2">
