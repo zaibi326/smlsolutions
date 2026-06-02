@@ -627,6 +627,48 @@ export type Database = {
           },
         ]
       }
+      delivery_logs: {
+        Row: {
+          attempt: number
+          body_preview: string | null
+          channel: string
+          contact_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          owner_id: string
+          provider_message_id: string | null
+          status: string
+          to_address: string | null
+        }
+        Insert: {
+          attempt?: number
+          body_preview?: string | null
+          channel: string
+          contact_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          owner_id: string
+          provider_message_id?: string | null
+          status: string
+          to_address?: string | null
+        }
+        Update: {
+          attempt?: number
+          body_preview?: string | null
+          channel?: string
+          contact_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          owner_id?: string
+          provider_message_id?: string | null
+          status?: string
+          to_address?: string | null
+        }
+        Relationships: []
+      }
       email_events: {
         Row: {
           contact_id: string | null
@@ -1776,9 +1818,12 @@ export type Database = {
           ai_provider: string
           ai_status: string | null
           ai_voice_replies: boolean | null
+          auto_failover: boolean
+          channel_priority: string[]
           created_at: string
           id: string
           is_connected: boolean | null
+          max_retry_attempts: number
           meta_access_token: string | null
           meta_business_account_id: string | null
           meta_last_error: string | null
@@ -1798,6 +1843,12 @@ export type Database = {
           twilio_last_tested_at: string | null
           twilio_phone_number: string | null
           twilio_status: string | null
+          twilio_wa_account_sid: string | null
+          twilio_wa_auth_token: string | null
+          twilio_wa_last_error: string | null
+          twilio_wa_last_tested_at: string | null
+          twilio_wa_phone_number: string | null
+          twilio_wa_status: string | null
           updated_at: string
           webhook_verify_token: string | null
         }
@@ -1809,9 +1860,12 @@ export type Database = {
           ai_provider?: string
           ai_status?: string | null
           ai_voice_replies?: boolean | null
+          auto_failover?: boolean
+          channel_priority?: string[]
           created_at?: string
           id?: string
           is_connected?: boolean | null
+          max_retry_attempts?: number
           meta_access_token?: string | null
           meta_business_account_id?: string | null
           meta_last_error?: string | null
@@ -1831,6 +1885,12 @@ export type Database = {
           twilio_last_tested_at?: string | null
           twilio_phone_number?: string | null
           twilio_status?: string | null
+          twilio_wa_account_sid?: string | null
+          twilio_wa_auth_token?: string | null
+          twilio_wa_last_error?: string | null
+          twilio_wa_last_tested_at?: string | null
+          twilio_wa_phone_number?: string | null
+          twilio_wa_status?: string | null
           updated_at?: string
           webhook_verify_token?: string | null
         }
@@ -1842,9 +1902,12 @@ export type Database = {
           ai_provider?: string
           ai_status?: string | null
           ai_voice_replies?: boolean | null
+          auto_failover?: boolean
+          channel_priority?: string[]
           created_at?: string
           id?: string
           is_connected?: boolean | null
+          max_retry_attempts?: number
           meta_access_token?: string | null
           meta_business_account_id?: string | null
           meta_last_error?: string | null
@@ -1864,6 +1927,12 @@ export type Database = {
           twilio_last_tested_at?: string | null
           twilio_phone_number?: string | null
           twilio_status?: string | null
+          twilio_wa_account_sid?: string | null
+          twilio_wa_auth_token?: string | null
+          twilio_wa_last_error?: string | null
+          twilio_wa_last_tested_at?: string | null
+          twilio_wa_phone_number?: string | null
+          twilio_wa_status?: string | null
           updated_at?: string
           webhook_verify_token?: string | null
         }
