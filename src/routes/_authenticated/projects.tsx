@@ -9,6 +9,7 @@ import {
   listProjectTasks,
   upsertProjectTask,
   deleteProjectTask,
+  reopenProject,
 } from "@/lib/projects.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

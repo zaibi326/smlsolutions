@@ -1346,16 +1346,39 @@ export type Database = {
           completion_workflow_at: string | null
           contact_id: string | null
           created_at: string
+          currency: string
           deadline_notified_at: string | null
           description: string | null
           due_date: string | null
+          final_approval_at: string | null
+          final_approval_by: string | null
+          final_approval_status: string
           id: string
           name: string
+          overdue_escalated_at: string | null
           overdue_notified_at: string | null
           owner_id: string
+          post_completion_followup_at: string | null
           priority: string
+          project_value_cents: number
+          reopen_count: number
+          reopened_at: string | null
+          review_followup_at: string | null
+          review_requested_at: string | null
+          risk_level: string
+          risk_score: number
+          risk_updated_at: string | null
+          satisfaction_collected_at: string | null
+          satisfaction_comment: string | null
+          satisfaction_rating: number | null
           status: string
+          testimonial_collected_at: string | null
+          testimonial_requested_at: string | null
+          testimonial_text: string | null
           updated_at: string
+          warning_1d_at: string | null
+          warning_3d_at: string | null
+          warning_7d_at: string | null
         }
         Insert: {
           archived_at?: string | null
@@ -1364,16 +1387,39 @@ export type Database = {
           completion_workflow_at?: string | null
           contact_id?: string | null
           created_at?: string
+          currency?: string
           deadline_notified_at?: string | null
           description?: string | null
           due_date?: string | null
+          final_approval_at?: string | null
+          final_approval_by?: string | null
+          final_approval_status?: string
           id?: string
           name: string
+          overdue_escalated_at?: string | null
           overdue_notified_at?: string | null
           owner_id: string
+          post_completion_followup_at?: string | null
           priority?: string
+          project_value_cents?: number
+          reopen_count?: number
+          reopened_at?: string | null
+          review_followup_at?: string | null
+          review_requested_at?: string | null
+          risk_level?: string
+          risk_score?: number
+          risk_updated_at?: string | null
+          satisfaction_collected_at?: string | null
+          satisfaction_comment?: string | null
+          satisfaction_rating?: number | null
           status?: string
+          testimonial_collected_at?: string | null
+          testimonial_requested_at?: string | null
+          testimonial_text?: string | null
           updated_at?: string
+          warning_1d_at?: string | null
+          warning_3d_at?: string | null
+          warning_7d_at?: string | null
         }
         Update: {
           archived_at?: string | null
@@ -1382,16 +1428,39 @@ export type Database = {
           completion_workflow_at?: string | null
           contact_id?: string | null
           created_at?: string
+          currency?: string
           deadline_notified_at?: string | null
           description?: string | null
           due_date?: string | null
+          final_approval_at?: string | null
+          final_approval_by?: string | null
+          final_approval_status?: string
           id?: string
           name?: string
+          overdue_escalated_at?: string | null
           overdue_notified_at?: string | null
           owner_id?: string
+          post_completion_followup_at?: string | null
           priority?: string
+          project_value_cents?: number
+          reopen_count?: number
+          reopened_at?: string | null
+          review_followup_at?: string | null
+          review_requested_at?: string | null
+          risk_level?: string
+          risk_score?: number
+          risk_updated_at?: string | null
+          satisfaction_collected_at?: string | null
+          satisfaction_comment?: string | null
+          satisfaction_rating?: number | null
           status?: string
+          testimonial_collected_at?: string | null
+          testimonial_requested_at?: string | null
+          testimonial_text?: string | null
           updated_at?: string
+          warning_1d_at?: string | null
+          warning_3d_at?: string | null
+          warning_7d_at?: string | null
         }
         Relationships: [
           {
