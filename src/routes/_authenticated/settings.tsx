@@ -173,6 +173,10 @@ function SettingsPage() {
         channel_priority: priority,
         auto_failover: autoFailover,
         max_retry_attempts: maxRetry,
+        routing_mode: routingMode,
+        meta_wa_enabled: metaWaEnabled,
+        twilio_wa_enabled: twilioWaEnabled,
+        email_enabled: emailEnabled,
         ...extra,
       }});
       setTToken(""); setTwToken(""); setMToken(""); setAiKey("");
