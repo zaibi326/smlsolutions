@@ -387,8 +387,8 @@ function SettingsPage() {
                 </Field>
               </div>
               <ActionsRow
-                onTest={() => runTest("twilio_wa")} testing={busy === "twilio_wa"}
-                onSave={() => handleSave()} saving={busy === "save"}
+                onTest={() => { setProvider("twilio"); runTest("twilio_wa"); }} testing={busy === "twilio_wa"}
+                onSave={() => { setProvider("twilio"); handleSave({ provider: "twilio" }); }} saving={busy === "save"}
                 onDisconnect={() => handleDisconnect("twilio_wa")} disconnecting={busy === "dc-twilio_wa"}
                 connected={s.twilio_wa_status === "connected"}
               />
