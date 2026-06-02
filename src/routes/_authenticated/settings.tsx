@@ -289,25 +289,9 @@ function SettingsPage() {
               />
             </div>
 
-            {/* 2. Email SMTP — REQUIRED */}
-            <div className="rounded-xl border bg-card p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-primary" />
-                  <h3 className="font-display text-base font-semibold">Email · SMTP</h3>
-                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Required</Badge>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Required for transactional notifications: appointment confirmations, escalations, follow-ups and admin alerts. Configure SMTP credentials in the Integrations tab.
-              </p>
-              <Button variant="outline" size="sm" onClick={() => {
-                const trigger = document.querySelector('[data-state][value="integrations"]') as HTMLElement | null;
-                trigger?.click();
-              }}>
-                <PlugZap className="mr-2 h-4 w-4" />Configure Email SMTP
-              </Button>
-            </div>
+            {/* 2. Email SMTP — REQUIRED (single source of truth) */}
+            <EmailSmtpSection />
+
 
             {/* 3. Twilio SMS — OPTIONAL */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
@@ -698,24 +682,9 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     webhookPath: "/api/public/integrations/meta/webhook",
     helpUrl: "https://developers.facebook.com/apps",
   },
-  {
-    id: "email_smtp",
-    title: "Email Notifications (SMTP)",
-    description: "Send appointment confirmations, reminders, follow-ups and welcome emails from your own mailbox.",
-    icon: Mail,
-    brandClass: "from-amber-500/15 to-orange-500/10 text-amber-600",
-    fields: [
-      { key: "sender_name", label: "Sender Name", placeholder: "Inboxly Notifications" },
-      { key: "sender_email", label: "Sender Email", placeholder: "notify@yourdomain.com" },
-      { key: "smtp_host", label: "SMTP Host", placeholder: "smtp.gmail.com" },
-      { key: "smtp_port", label: "SMTP Port", placeholder: "587", type: "number", hint: "587 for TLS, 465 for SSL" },
-      { key: "smtp_username", label: "SMTP Username", placeholder: "your@email.com" },
-      { key: "smtp_password", label: "SMTP Password", placeholder: "App password or SMTP secret", secret: true },
-      { key: "encryption", label: "Encryption", placeholder: "tls", hint: "tls or ssl" },
-      { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where to send the test email when you press Test" },
-    ],
-    helpUrl: "https://support.google.com/mail/answer/185833",
-  },
+  // NOTE: email_smtp is intentionally NOT listed here. Email SMTP is the single
+  // source of truth and lives only in the Communications tab (EmailSmtpSection).
+
 ];
 
 const integrationsOpts = queryOptions({
@@ -765,6 +734,57 @@ function IntegrationsPanel() {
         );
       })}
     </div>
+  );
+}
+
+// Single-source-of-truth Email SMTP card, rendered inside the Communications tab.
+const EMAIL_SMTP_SPEC: ProviderSpec = {
+  id: "email_smtp",
+  title: "Email · SMTP",
+  description: "Powers appointment confirmations, reminders, follow-ups, onboarding, completion notifications and admin alerts. Configured once, used everywhere across Inboxly.",
+  icon: Mail,
+  brandClass: "from-primary/15 to-primary/5 text-primary",
+  fields: [
+    { key: "sender_name", label: "Sender Name", placeholder: "Inboxly Notifications" },
+    { key: "sender_email", label: "Sender Email", placeholder: "notify@yourdomain.com" },
+    { key: "smtp_host", label: "SMTP Host", placeholder: "smtp.gmail.com" },
+    { key: "smtp_port", label: "SMTP Port", placeholder: "587", type: "number", hint: "587 for TLS, 465 for SSL" },
+    { key: "smtp_username", label: "SMTP Username", placeholder: "your@email.com" },
+    { key: "smtp_password", label: "SMTP Password", placeholder: "App password or SMTP secret", secret: true },
+    { key: "encryption", label: "Encryption", placeholder: "tls", hint: "tls or ssl" },
+    { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where the Test Connection email is sent" },
+  ],
+  helpUrl: "https://support.google.com/mail/answer/185833",
+};
+
+function EmailSmtpSection() {
+  const { data } = useQuery(integrationsOpts);
+  const qc = useQueryClient();
+  const save = useServerFn(saveIntegration);
+  const test = useServerFn(testIntegration);
+  const disc = useServerFn(disconnectIntegration);
+  const rows: any[] = data?.integrations ?? [];
+  const row = rows.find((r) => r.provider === "email_smtp");
+  return (
+    <IntegrationCard
+      spec={EMAIL_SMTP_SPEC}
+      row={row}
+      onSave={async (config) => {
+        await save({ data: { provider: "email_smtp", config } });
+        qc.invalidateQueries({ queryKey: ["integrations"] });
+        toast.success("Email SMTP saved");
+      }}
+      onTest={async () => {
+        const r: any = await test({ data: { provider: "email_smtp" } });
+        qc.invalidateQueries({ queryKey: ["integrations"] });
+        r?.ok ? toast.success("Email SMTP connected ✓") : toast.error(r?.error ?? "Test failed");
+      }}
+      onDisconnect={async () => {
+        await disc({ data: { provider: "email_smtp" } });
+        qc.invalidateQueries({ queryKey: ["integrations"] });
+        toast.success("Email SMTP disconnected");
+      }}
+    />
   );
 }
 
@@ -1238,7 +1258,7 @@ function NotificationsPanel() {
         <h2 className="font-display text-lg font-semibold">Notification preferences</h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        Choose which events should ping you by email or in the notification bell. Email channels require SMTP under Integrations.
+        Choose which events should ping you by email or in the notification bell. Email channels require SMTP configured in the Communications tab.
       </p>
       {isLoading ? (
         <div className="py-6 text-center text-sm text-muted-foreground"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
