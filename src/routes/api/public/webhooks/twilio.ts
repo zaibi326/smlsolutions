@@ -7,6 +7,7 @@ async function findSettingsForTwilioNumber(toNumber: string) {
   const cleaned = toNumber.replace("whatsapp:", "");
   const { data } = await supabaseAdmin.from("whatsapp_settings").select("*").eq("provider", "twilio");
   for (const row of data ?? []) {
+    if ((row.twilio_wa_phone_number ?? "").replace("whatsapp:", "") === cleaned) return row;
     if ((row.twilio_phone_number ?? "").replace("whatsapp:", "") === cleaned) return row;
   }
   const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(1).maybeSingle();

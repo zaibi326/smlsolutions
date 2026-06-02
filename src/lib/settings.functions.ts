@@ -78,6 +78,9 @@ export const saveSettings = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     // Drop empty-string secrets so we don't overwrite existing values with blanks
     const patch: any = { ...data };
+    for (const k of Object.keys(patch)) {
+      if (patch[k] === undefined) delete patch[k];
+    }
     for (const k of ["twilio_auth_token", "twilio_wa_auth_token", "meta_access_token", "ai_api_key"]) {
       if (patch[k] === "" || patch[k] == null) delete patch[k];
     }
@@ -216,7 +219,12 @@ export const testAI = createServerFn({ method: "POST" })
         ok = r.ok;
         if (!ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 150)}`);
       }
-      await supabase.from("whatsapp_settings").update({ ai_status: "connected", ai_last_error: null, ai_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
+      await supabase.from("whatsapp_settings").update({
+        ai_status: "connected",
+        ai_last_error: null,
+        ai_last_tested_at: new Date().toISOString(),
+        onboarding_step: Math.max(s.onboarding_step ?? 1, 3),
+      }).eq("owner_id", userId);
       await log(supabase, userId, "ai", "info", `AI (${provider}) OK`);
       return { ok: true };
     } catch (e: any) {
@@ -235,15 +243,19 @@ export const sendTestMessage = createServerFn({ method: "POST" })
     const s = await getRow(supabase, userId);
     try {
       if (s.provider === "twilio") {
-        if (!s.twilio_account_sid || !s.twilio_auth_token || !s.twilio_phone_number) throw new Error("Twilio not configured");
+        const sid = s.twilio_wa_account_sid || s.twilio_account_sid;
+        const token = s.twilio_wa_auth_token || s.twilio_auth_token;
+        const fromNumber = s.twilio_wa_phone_number || s.twilio_phone_number;
+        if (!sid || !token || !fromNumber) throw new Error("Twilio WhatsApp not configured");
+        const toNumber = data.to.replace(/^whatsapp:/, "");
         const params = new URLSearchParams({
-          From: s.twilio_phone_number.startsWith("whatsapp:") ? s.twilio_phone_number : `whatsapp:${s.twilio_phone_number}`,
-          To: data.to.startsWith("whatsapp:") ? data.to : `whatsapp:${data.to}`,
+          From: fromNumber.startsWith("whatsapp:") ? fromNumber : `whatsapp:${fromNumber}`,
+          To: `whatsapp:${toNumber.startsWith("+") ? toNumber : `+${toNumber}`}`,
           Body: data.body,
         });
-        const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${s.twilio_account_sid}/Messages.json`, {
+        const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
           method: "POST",
-          headers: { Authorization: `Basic ${btoa(`${s.twilio_account_sid}:${s.twilio_auth_token}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
+          headers: { Authorization: `Basic ${btoa(`${sid}:${token}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
           body: params.toString(),
         });
         if (!r.ok) throw new Error(`Twilio ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -256,6 +268,9 @@ export const sendTestMessage = createServerFn({ method: "POST" })
         });
         if (!r.ok) throw new Error(`Meta ${r.status}: ${(await r.text()).slice(0, 200)}`);
       }
+      await supabase.from("whatsapp_settings").update({
+        onboarding_step: Math.max(s.onboarding_step ?? 1, 4),
+      }).eq("owner_id", userId);
       await log(supabase, userId, s.provider, "info", `Test message sent to ${data.to}`);
       return { ok: true };
     } catch (e: any) {
@@ -287,13 +302,14 @@ export const testTwilioWhatsApp = createServerFn({ method: "POST" })
     const s = await getRow(supabase, userId);
     const sid = (s as any).twilio_wa_account_sid;
     const token = (s as any).twilio_wa_auth_token;
-    if (!sid || !token) {
+    const phone = (s as any).twilio_wa_phone_number;
+    if (!sid || !token || !phone) {
       await supabase.from("whatsapp_settings").update({
         twilio_wa_status: "invalid",
         twilio_wa_last_error: "Missing credentials",
         twilio_wa_last_tested_at: new Date().toISOString(),
       }).eq("owner_id", userId);
-      return { ok: false, error: "Add Account SID and Auth Token first" };
+      return { ok: false, error: "Add Account SID, Auth Token and WhatsApp sender number first" };
     }
     try {
       const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
@@ -304,6 +320,8 @@ export const testTwilioWhatsApp = createServerFn({ method: "POST" })
         twilio_wa_status: ok ? "connected" : "invalid",
         twilio_wa_last_error: ok ? null : `HTTP ${res.status}`,
         twilio_wa_last_tested_at: new Date().toISOString(),
+        is_connected: ok || s.is_connected,
+        onboarding_step: ok ? Math.max(s.onboarding_step ?? 1, 2) : (s.onboarding_step ?? 1),
       }).eq("owner_id", userId);
       await log(supabase, userId, "twilio_wa", ok ? "info" : "error",
         ok ? "Twilio WhatsApp OK" : `Twilio WhatsApp failed: ${res.status}`);

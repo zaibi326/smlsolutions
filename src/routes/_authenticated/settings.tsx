@@ -141,6 +141,7 @@ function SettingsPage() {
   const [voice, setVoice] = useState(!!s.ai_voice_replies);
 
   const [busy, setBusy] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("providers");
   const [testTo, setTestTo] = useState("");
   const [testBody, setTestBody] = useState("Hi from Inboxly 👋");
 
@@ -191,10 +192,11 @@ function SettingsPage() {
   };
 
   const runTest = async (which: "twilio" | "twilio_wa" | "meta" | "ai") => {
-    setBusy(which);
+    const busyKey = which === "ai" ? "ai" : which;
+    setBusy(busyKey);
     try {
       // Save pending values first so the test sees the latest creds
-      await handleSave();
+      await handleSave(which === "twilio_wa" ? { provider: "twilio" } : which === "meta" ? { provider: "meta" } : {});
       const fn = which === "twilio" ? testT
         : which === "twilio_wa" ? testTw
         : which === "meta" ? testM
@@ -216,7 +218,7 @@ function SettingsPage() {
   const handleSendTest = async () => {
     if (!testTo) return toast.error("Enter a destination number");
     setBusy("send");
-    try { await sendTest({ data: { to: testTo, body: testBody } }); toast.success("Test message sent ✅"); }
+    try { await sendTest({ data: { to: testTo, body: testBody } }); refresh(); toast.success("Test message sent ✅"); }
     catch (e: any) { toast.error(e?.message ?? "Send failed"); }
     finally { setBusy(null); }
   };
@@ -225,7 +227,7 @@ function SettingsPage() {
 
   // Wizard step calc
   const step = useMemo(() => {
-    const waOk = s.twilio_status === "connected" || s.meta_status === "connected";
+    const waOk = s.twilio_wa_status === "connected" || s.meta_status === "connected" || s.twilio_status === "connected";
     const aiOk = s.ai_status === "connected" || aiProvider === "lovable";
     if (!waOk) return 1;
     if (!aiOk) return 2;
@@ -248,14 +250,14 @@ function SettingsPage() {
         </div>
 
         {/* Wizard */}
-        <Wizard step={step} />
+        <Wizard step={step} onStepSelect={setActiveTab} />
 
         {/* Provider status monitor */}
         <StatusMonitor s={s} />
 
 
 
-        <Tabs defaultValue="providers">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto">
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
@@ -385,8 +387,8 @@ function SettingsPage() {
                 </Field>
               </div>
               <ActionsRow
-                onTest={() => runTest("twilio_wa")} testing={busy === "twilio_wa"}
-                onSave={() => handleSave()} saving={busy === "save"}
+                onTest={() => { setProvider("twilio"); runTest("twilio_wa"); }} testing={busy === "twilio_wa"}
+                onSave={() => { setProvider("twilio"); handleSave({ provider: "twilio" }); }} saving={busy === "save"}
                 onDisconnect={() => handleDisconnect("twilio_wa")} disconnecting={busy === "dc-twilio_wa"}
                 connected={s.twilio_wa_status === "connected"}
               />
@@ -608,12 +610,12 @@ function ActionsRow({ onTest, testing, onSave, saving, onDisconnect, disconnecti
   );
 }
 
-function Wizard({ step }: { step: number }) {
+function Wizard({ step, onStepSelect }: { step: number; onStepSelect: (target: string) => void }) {
   const steps = [
-    { n: 1, label: "Connect WhatsApp" },
-    { n: 2, label: "Connect Agent" },
-    { n: 3, label: "Test chatbot" },
-    { n: 4, label: "Go live" },
+    { n: 1, label: "Connect WhatsApp", target: "providers" },
+    { n: 2, label: "Connect Agent", target: "ai" },
+    { n: 3, label: "Test chatbot", target: "test" },
+    { n: 4, label: "Go live", target: "health" },
   ];
   return (
     <div className="flex items-center gap-2 overflow-x-auto rounded-xl border bg-card p-3">
@@ -622,7 +624,7 @@ function Wizard({ step }: { step: number }) {
         const active = step === st.n;
         return (
           <div key={st.n} className="flex items-center gap-2">
-            <div className={cn(
+            <button type="button" onClick={() => onStepSelect(st.target)} className={cn(
               "flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition",
               done ? "bg-success/15 text-success" : active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
             )}>
@@ -631,7 +633,7 @@ function Wizard({ step }: { step: number }) {
                 {done ? <CheckCircle2 className="h-3 w-3" /> : st.n}
               </span>
               {st.label}
-            </div>
+            </button>
             {i < steps.length - 1 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
           </div>
         );
@@ -690,17 +692,21 @@ function StatusMonitor({ s }: { s: any }) {
     if (h < 24) return `${h}h ago`;
     return `${Math.floor(h / 24)}d ago`;
   };
+  const twilioWaHasCredentials = !!(s.twilio_wa_account_sid && s.twilio_wa_auth_token_set && s.twilio_wa_phone_number);
+  const twilioWaStatus = s.twilio_wa_status === "connected" || (twilioWaHasCredentials && s.twilio_wa_last_tested_at && !s.twilio_wa_last_error)
+    ? "connected"
+    : s.twilio_wa_status;
   const tiles = [
     {
-      key: "twilio",
+      key: "twilio_wa",
       title: "Twilio WhatsApp",
-      status: s.twilio_status,
+      status: twilioWaStatus,
       lines: [
-        ["Last tested", fmt(s.twilio_last_tested_at)],
+        ["Last tested", fmt(s.twilio_wa_last_tested_at)],
         ["Last inbound", since(s.twilio_last_inbound_at) ?? "no traffic yet"],
-        ["Number", s.twilio_phone_number ?? "—"],
+        ["Sender number", s.twilio_wa_phone_number ?? "—"],
       ],
-      err: s.twilio_last_error,
+      err: twilioWaStatus === "connected" ? null : s.twilio_wa_last_error,
     },
     {
       key: "meta",
