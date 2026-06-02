@@ -451,8 +451,10 @@ function SettingsPage() {
               />
             </div>
 
-            {/* Routing & failover */}
+            {/* Advanced routing — optional failover mode */}
             <RoutingPanel
+              mode={routingMode}
+              setMode={setRoutingMode}
               priority={priority}
               setPriority={setPriority}
               autoFailover={autoFailover}
