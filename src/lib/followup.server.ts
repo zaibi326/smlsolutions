@@ -4,9 +4,8 @@
 // touch, generate a polite AI follow-up, send via the user's WhatsApp
 // provider, log activity, and advance to the next stage.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import {
-  generateAIResponse, sendTwilioWhatsApp, sendMetaWhatsApp, type ChatMsg,
-} from "@/lib/ai.server";
+import { generateAIResponse, type ChatMsg } from "@/lib/ai.server";
+import { sendOwnerMessageRouted } from "@/lib/comms-router.server";
 
 // Stage → next stage + delay until the *next* follow-up
 const STAGE_FLOW: Record<string, { next: string; delayMs: number | null }> = {
