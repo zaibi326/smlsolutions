@@ -104,7 +104,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
     // Auto-create a completion review reminder for the PM (idempotent on title+due).
     await supabaseAdmin.from("lead_reminders").insert({
       owner_id: p.owner_id,
-      contact_id: p.contact_id ?? null,
+      contact_id: p.contact_id as string,
       assigned_agent: p.assigned_to ?? null,
       reminder_type: "project_deadline",
       title: `Completion review — ${p.name}`,
@@ -115,7 +115,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
 
     await supabaseAdmin.from("lead_activities").insert({
       owner_id: p.owner_id,
-      contact_id: p.contact_id ?? null,
+      contact_id: p.contact_id as string,
       activity_type: "project_deadline_notified",
       description: `Deadline reminder fired for project "${p.name}" (due ${p.due_date!}).`,
       metadata: { project_id: p.id, due_date: p.due_date } as any,
@@ -153,7 +153,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
     }
     await supabaseAdmin.from("lead_activities").insert({
       owner_id: p.owner_id,
-      contact_id: p.contact_id ?? null,
+      contact_id: p.contact_id as string,
       activity_type: "project_overdue",
       description: `Project "${p.name}" passed its due date (${p.due_date!}).`,
       metadata: { project_id: p.id, due_date: p.due_date } as any,
@@ -224,7 +224,7 @@ export async function runProjectCompletionWorkflow(limit = 50) {
     // 3) CRM activity log.
     await supabaseAdmin.from("lead_activities").insert({
       owner_id: p.owner_id,
-      contact_id: p.contact_id ?? null,
+      contact_id: p.contact_id as string,
       activity_type: "project_completed",
       description: `Project "${p.name}" delivered. Customer thank-you + feedback request sent.`,
       metadata: { project_id: p.id, completed_at: completedAtIso, assigned_to: p.assigned_to } as any,
