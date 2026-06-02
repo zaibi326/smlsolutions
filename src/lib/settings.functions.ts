@@ -34,13 +34,19 @@ export const getSettings = createServerFn({ method: "GET" })
     return { settings: sanitize(data) };
   });
 
+const CHANNEL = z.enum(["meta_whatsapp", "twilio_whatsapp", "twilio_sms", "email"]);
+
 const saveSchema = z.object({
   provider: z.enum(["twilio", "meta"]).optional(),
-  // Twilio
+  // Twilio SMS
   twilio_account_sid: z.string().max(120).optional().nullable(),
   twilio_auth_token: z.string().max(200).optional().nullable(),
   twilio_phone_number: z.string().max(40).optional().nullable(),
-  // Meta
+  // Twilio WhatsApp (independent credentials)
+  twilio_wa_account_sid: z.string().max(120).optional().nullable(),
+  twilio_wa_auth_token: z.string().max(200).optional().nullable(),
+  twilio_wa_phone_number: z.string().max(40).optional().nullable(),
+  // Meta WhatsApp Cloud API
   meta_phone_number_id: z.string().max(80).optional().nullable(),
   meta_business_account_id: z.string().max(80).optional().nullable(),
   meta_access_token: z.string().max(500).optional().nullable(),
@@ -49,6 +55,10 @@ const saveSchema = z.object({
   ai_provider: z.enum(["lovable", "openai", "openrouter", "anthropic", "google"]).optional(),
   ai_api_key: z.string().max(300).optional().nullable(),
   ai_model: z.string().max(120).optional(),
+  // Routing / failover
+  channel_priority: z.array(CHANNEL).min(1).max(4).optional(),
+  auto_failover: z.boolean().optional(),
+  max_retry_attempts: z.number().int().min(1).max(5).optional(),
   // Misc
   ai_voice_replies: z.boolean().optional(),
   sms_enabled: z.boolean().optional(),
