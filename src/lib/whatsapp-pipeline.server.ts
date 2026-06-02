@@ -411,17 +411,26 @@ async function drainConversation(ctx: {
 
     // 7. Send via provider
     if (provider === "twilio") {
-      if (settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
-        const r = await sendTwilioWhatsApp({
-          accountSid: settings.twilio_account_sid, authToken: settings.twilio_auth_token,
-          fromNumber: settings.twilio_phone_number, to: phone, body: replyText,
+      const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
+      const token = settings.twilio_wa_auth_token || settings.twilio_auth_token;
+      const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
+      if (sid && token && fromRaw) {
+        const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
+        await log(ownerId, "info", "twilio", `📦 Twilio WA outbound payload`, {
+          From: fromNumber, To: phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`,
+          bodyPreview: replyText.slice(0, 80),
         });
-        if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`);
-        else await log(ownerId, "info", "twilio", `📤 Sent reply (${r.sid})`, { to: phone });
+        const r = await sendTwilioWhatsApp({
+          accountSid: sid, authToken: token,
+          fromNumber, to: phone, body: replyText,
+        });
+        if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
+        else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
       } else {
-        await log(ownerId, "warn", "twilio", "Twilio credentials missing — reply only in inbox");
+        await log(ownerId, "warn", "twilio", "Twilio WhatsApp credentials missing — reply only in inbox");
       }
     } else {
+
       if (settings.meta_access_token && settings.meta_phone_number_id) {
         const r = await sendMetaWhatsApp({
           accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,

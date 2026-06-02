@@ -231,18 +231,26 @@ export async function sendTwilioWhatsApp(opts: {
   accountSid: string; authToken: string; fromNumber: string; to: string; body: string;
 }): Promise<{ ok: boolean; error?: string; sid?: string }> {
   const from = opts.fromNumber.startsWith("whatsapp:") ? opts.fromNumber : `whatsapp:${opts.fromNumber}`;
-  const to = opts.to.startsWith("whatsapp:") ? opts.to : `whatsapp:${opts.to}`;
+  const toRaw = opts.to.replace(/^whatsapp:/, "");
+  const to = `whatsapp:${toRaw.startsWith("+") ? toRaw : `+${toRaw}`}`;
   const auth = Buffer.from(`${opts.accountSid}:${opts.authToken}`).toString("base64");
   const body = new URLSearchParams({ From: from, To: to, Body: opts.body });
+  console.log("[twilio-wa] sending", { From: from, To: to, accountSid: opts.accountSid.slice(0, 8) + "..." });
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${opts.accountSid}/Messages.json`, {
     method: "POST",
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
   });
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, error: j?.message || `HTTP ${res.status}` };
+  const j = await res.json().catch(() => ({} as any));
+  if (!res.ok) {
+    const err = `${j?.message || `HTTP ${res.status}`}${j?.code ? ` [code ${j.code}]` : ""}${j?.more_info ? ` (${j.more_info})` : ""}`;
+    console.error("[twilio-wa] send failed", { From: from, To: to, status: res.status, body: j });
+    return { ok: false, error: err };
+  }
+  console.log("[twilio-wa] sent", { sid: j.sid, From: from, To: to });
   return { ok: true, sid: j.sid };
 }
+
 
 export async function sendMetaWhatsApp(opts: {
   accessToken: string; phoneNumberId: string; to: string; body: string;
