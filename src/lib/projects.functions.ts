@@ -41,13 +41,18 @@ export const upsertProject = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
-    const payload = { ...data, owner_id: owner };
+    const payload: any = { ...data, owner_id: owner };
+    // Stamp completed_at the first time a project flips to "completed".
+    if (data.status === "completed") {
+      payload.completed_at = new Date().toISOString();
+    }
     const { error } = data.id
       ? await supabaseAdmin.from("projects").update(payload).eq("id", data.id).eq("owner_id", owner)
       : await supabaseAdmin.from("projects").insert(payload);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
 
 export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
