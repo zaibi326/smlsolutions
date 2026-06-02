@@ -635,6 +635,8 @@ type ProviderSpec = {
   fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string; type?: string }[];
   webhookPath?: string;
   helpUrl?: string;
+  helpLabel?: string;
+  helpSteps?: string[];
 };
 
 const PROVIDER_SPECS: ProviderSpec[] = [
