@@ -126,6 +126,12 @@ function SettingsPage() {
   const [priority, setPriority] = useState<Channel[]>(
     (s.channel_priority as Channel[] | undefined) ?? [...DEFAULT_PRIORITY],
   );
+  const [routingMode, setRoutingMode] = useState<"parallel" | "failover">(
+    (s.routing_mode as any) ?? "parallel",
+  );
+  const [metaWaEnabled, setMetaWaEnabled] = useState<boolean>(s.meta_wa_enabled !== false);
+  const [twilioWaEnabled, setTwilioWaEnabled] = useState<boolean>(s.twilio_wa_enabled !== false);
+  const [emailEnabled, setEmailEnabled] = useState<boolean>(s.email_enabled !== false);
   const [autoFailover, setAutoFailover] = useState<boolean>(s.auto_failover !== false);
   const [maxRetry, setMaxRetry] = useState<number>(s.max_retry_attempts ?? 2);
   // Agent
