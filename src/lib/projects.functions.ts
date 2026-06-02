@@ -268,6 +268,15 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
     const overdueTasks = tasks.filter((t: any) => t.status !== "done" && t.due_date && t.due_date < today).length;
     const activeProjects = projects.filter((p: any) => p.status === "active").length;
     const urgentConvos = convos.filter((c: any) => c.urgency === "high" || (c.ai_priority ?? 0) >= 80).length;
+    const overdueProjects = projects.filter((p: any) => p.due_date && p.due_date < today && p.status !== "completed").length;
+    const atRiskProjects = projects.filter((p: any) => p.risk_level === "high" || p.risk_level === "critical").length;
+    const projectValueDelivered = projects
+      .filter((p: any) => p.status === "completed")
+      .reduce((s: number, p: any) => s + (Number(p.project_value_cents) || 0), 0) / 100;
+    const ratedProjects = projects.filter((p: any) => p.satisfaction_rating);
+    const avgSatisfaction = ratedProjects.length
+      ? ratedProjects.reduce((s: number, p: any) => s + Number(p.satisfaction_rating), 0) / ratedProjects.length
+      : null;
 
     return {
       stats: {
@@ -279,6 +288,10 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
         activeProjects,
         overdueTasks,
         urgentConvos,
+        overdueProjects,
+        atRiskProjects,
+        projectValueDelivered,
+        avgSatisfaction,
       },
       months,
       leaderboard,
