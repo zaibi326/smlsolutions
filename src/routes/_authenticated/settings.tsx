@@ -691,17 +691,21 @@ function StatusMonitor({ s }: { s: any }) {
     if (h < 24) return `${h}h ago`;
     return `${Math.floor(h / 24)}d ago`;
   };
+  const twilioWaHasCredentials = !!(s.twilio_wa_account_sid && s.twilio_wa_auth_token_set && s.twilio_wa_phone_number);
+  const twilioWaStatus = s.twilio_wa_status === "connected" || (twilioWaHasCredentials && s.twilio_wa_last_tested_at && !s.twilio_wa_last_error)
+    ? "connected"
+    : s.twilio_wa_status;
   const tiles = [
     {
-      key: "twilio",
+      key: "twilio_wa",
       title: "Twilio WhatsApp",
-      status: s.twilio_status,
+      status: twilioWaStatus,
       lines: [
-        ["Last tested", fmt(s.twilio_last_tested_at)],
+        ["Last tested", fmt(s.twilio_wa_last_tested_at)],
         ["Last inbound", since(s.twilio_last_inbound_at) ?? "no traffic yet"],
-        ["Number", s.twilio_phone_number ?? "—"],
+        ["Sender number", s.twilio_wa_phone_number ?? "—"],
       ],
-      err: s.twilio_last_error,
+      err: twilioWaStatus === "connected" ? null : s.twilio_wa_last_error,
     },
     {
       key: "meta",
