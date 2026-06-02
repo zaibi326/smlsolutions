@@ -247,9 +247,10 @@ export const sendTestMessage = createServerFn({ method: "POST" })
         const token = s.twilio_wa_auth_token || s.twilio_auth_token;
         const fromNumber = s.twilio_wa_phone_number || s.twilio_phone_number;
         if (!sid || !token || !fromNumber) throw new Error("Twilio WhatsApp not configured");
+        const toNumber = data.to.replace(/^whatsapp:/, "");
         const params = new URLSearchParams({
           From: fromNumber.startsWith("whatsapp:") ? fromNumber : `whatsapp:${fromNumber}`,
-          To: data.to.startsWith("whatsapp:") ? data.to : `whatsapp:${data.to}`,
+          To: `whatsapp:${toNumber.startsWith("+") ? toNumber : `+${toNumber}`}`,
           Body: data.body,
         });
         const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
