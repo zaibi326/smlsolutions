@@ -189,3 +189,66 @@ export const getEmailEngagementMetrics = createServerFn({ method: "GET" })
     const clickRate = counts.sent ? Math.round((counts.click / counts.sent) * 100) : 0;
     return { counts, openRate, clickRate };
   });
+
+// Follow-up funnel: how leads progress through automated nurture stages,
+// plus the conversion rate at each step (reply / booked / won).
+export const getFollowupFunnel = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+
+    const [contactsRes, apptsRes] = await Promise.all([
+      supabase
+        .from("contacts")
+        .select("id, lead_stage, followup_stage, last_contacted_at, next_followup_at, created_at")
+        .eq("owner_id", userId)
+        .gte("created_at", since),
+      supabase
+        .from("appointments")
+        .select("contact_id, status, created_at")
+        .eq("owner_id", userId)
+        .gte("created_at", since),
+    ]);
+
+    const contacts = contactsRes.data ?? [];
+    const appts = apptsRes.data ?? [];
+    const bookedIds = new Set(
+      appts
+        .filter((a) => ["scheduled", "confirmed", "completed"].includes(a.status as string))
+        .map((a) => a.contact_id),
+    );
+
+    // Funnel stages aligned with followup.server.ts (none → 24h → 72h → 7d)
+    const STAGES = ["none", "first_followup", "second_followup", "third_followup", "done"] as const;
+    const stageCounts: Record<string, number> = Object.fromEntries(STAGES.map((s) => [s, 0]));
+    let totalReached = 0;
+    let totalBooked = 0;
+    let totalWon = 0;
+
+    for (const c of contacts) {
+      const stage = (c.followup_stage as string) || "none";
+      if (stage in stageCounts) stageCounts[stage]++;
+      if (stage !== "none") totalReached++;
+      if (bookedIds.has(c.id)) totalBooked++;
+      if (c.lead_stage === "won") totalWon++;
+    }
+
+    const funnel = [
+      { stage: "New leads", count: contacts.length },
+      { stage: "Nurture started", count: totalReached },
+      { stage: "Reached step 2 (72h)", count: stageCounts["second_followup"] + stageCounts["third_followup"] + stageCounts["done"] },
+      { stage: "Reached step 3 (7d)", count: stageCounts["third_followup"] + stageCounts["done"] },
+      { stage: "Booked appointment", count: totalBooked },
+      { stage: "Won", count: totalWon },
+    ];
+
+    const totals = contacts.length || 1;
+    return {
+      funnel: funnel.map((f) => ({ ...f, rate: Math.round((f.count / totals) * 100) })),
+      stageCounts,
+      replyRate: totalReached ? Math.round((totalBooked / totalReached) * 100) : 0,
+      bookingRate: contacts.length ? Math.round((totalBooked / contacts.length) * 100) : 0,
+      winRate: contacts.length ? Math.round((totalWon / contacts.length) * 100) : 0,
+    };
+  });
