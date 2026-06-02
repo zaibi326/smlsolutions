@@ -250,7 +250,7 @@ function SettingsPage() {
         </div>
 
         {/* Wizard */}
-        <Wizard step={step} onStepSelect={(target) => setActiveTab(target)} />
+        <Wizard step={step} onStepSelect={setActiveTab} />
 
         {/* Provider status monitor */}
         <StatusMonitor s={s} />
@@ -610,12 +610,12 @@ function ActionsRow({ onTest, testing, onSave, saving, onDisconnect, disconnecti
   );
 }
 
-function Wizard({ step }: { step: number }) {
+function Wizard({ step, onStepSelect }: { step: number; onStepSelect: (target: string) => void }) {
   const steps = [
-    { n: 1, label: "Connect WhatsApp" },
-    { n: 2, label: "Connect Agent" },
-    { n: 3, label: "Test chatbot" },
-    { n: 4, label: "Go live" },
+    { n: 1, label: "Connect WhatsApp", target: "providers" },
+    { n: 2, label: "Connect Agent", target: "ai" },
+    { n: 3, label: "Test chatbot", target: "test" },
+    { n: 4, label: "Go live", target: "health" },
   ];
   return (
     <div className="flex items-center gap-2 overflow-x-auto rounded-xl border bg-card p-3">
@@ -624,7 +624,7 @@ function Wizard({ step }: { step: number }) {
         const active = step === st.n;
         return (
           <div key={st.n} className="flex items-center gap-2">
-            <div className={cn(
+            <button type="button" onClick={() => onStepSelect(st.target)} className={cn(
               "flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition",
               done ? "bg-success/15 text-success" : active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
             )}>
@@ -633,7 +633,7 @@ function Wizard({ step }: { step: number }) {
                 {done ? <CheckCircle2 className="h-3 w-3" /> : st.n}
               </span>
               {st.label}
-            </div>
+            </button>
             {i < steps.length - 1 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
           </div>
         );
