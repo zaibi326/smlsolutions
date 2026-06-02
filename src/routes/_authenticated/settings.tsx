@@ -219,7 +219,7 @@ function SettingsPage() {
 
         <Tabs defaultValue="providers">
           <TabsList className="flex flex-wrap h-auto">
-            <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
+            <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
             <TabsTrigger value="health"><HeartPulse className="mr-2 h-4 w-4" />Connection Health</TabsTrigger>
