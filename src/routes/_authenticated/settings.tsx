@@ -148,7 +148,11 @@ function SettingsPage() {
     ? `${window.location.origin}/api/public/webhooks/${provider}`
     : "";
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ["settings"] });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["settings"] });
+    qc.invalidateQueries({ queryKey: ["integration-health"] });
+  };
+
 
   const handleSave = async (extra: any = {}) => {
     setBusy("save");
