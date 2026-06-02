@@ -1,10 +1,12 @@
 // Appointment reminder + post-meeting follow-up engine.
-// Cron-callable. Sends 24h and 1h before-meeting WhatsApp reminders, and
-// 2h after a completed meeting creates a follow-up reminder for the agent.
+// Cron-callable. Sends 24h and 1h before-meeting reminders and post-meeting
+// follow-ups via the workspace's configured channel-priority router
+// (Meta WA → Twilio WA → Twilio SMS → Email) with auto-failover and logging.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendTwilioWhatsApp, sendMetaWhatsApp, callAI } from "@/lib/ai.server";
+import { callAI } from "@/lib/ai.server";
 import { sendOwnerEmail } from "@/lib/email-sender.server";
 import { sendOwnerWhatsApp } from "@/lib/whatsapp-sender.server";
+import { sendOwnerMessageRouted } from "@/lib/comms-router.server";
 import { emitNotification } from "@/lib/notifications.server";
 
 // Resolve assigned agent's email/phone via auth.admin lookup (best-effort).
@@ -16,33 +18,6 @@ async function getAgentContact(agentUserId: string | null | undefined): Promise<
     if (!u) return null;
     return { email: u.email ?? undefined, phone: u.phone ?? u.user_metadata?.phone ?? undefined };
   } catch { return null; }
-}
-
-
-async function sendWa(ownerId: string, to: string, body: string) {
-  const { data: settings } = await supabaseAdmin
-    .from("whatsapp_settings").select("*").eq("owner_id", ownerId).maybeSingle();
-  if (!settings) return false;
-  const provider = settings.provider === "meta" ? "meta" : "twilio";
-  try {
-    if (provider === "twilio" && settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
-      await sendTwilioWhatsApp({
-        accountSid: settings.twilio_account_sid, authToken: settings.twilio_auth_token,
-        fromNumber: settings.twilio_phone_number, to, body,
-      });
-      return true;
-    }
-    if (provider === "meta" && settings.meta_access_token && settings.meta_phone_number_id) {
-      await sendMetaWhatsApp({
-        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
-        to, body,
-      });
-      return true;
-    }
-  } catch (e) {
-    console.error("[appointment-reminder] send failed:", e);
-  }
-  return false;
 }
 
 export async function runAppointmentReminders() {
@@ -114,15 +89,14 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleString();
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      if (a.customer_phone) {
-        const body = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
-        await sendWa(a.owner_id, a.customer_phone, body);
-      }
-      if (a.customer_email) {
-        await sendOwnerEmail(a.owner_id, a.customer_email, `Reminder: ${a.title || "meeting"} tomorrow`, {
-          text: `Hi ${a.customer_name || "there"},\n\nJust a friendly reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}\n\nLooking forward to it!`,
-        });
-      }
+      const body = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      await sendOwnerMessageRouted({
+        ownerId: a.owner_id,
+        contactId: a.contact_id,
+        to: { phone: a.customer_phone, email: a.customer_email },
+        subject: `Reminder: ${a.title || "meeting"} tomorrow`,
+        body,
+      });
       await notifyAgent(a, "24h", when);
     }
     await supabaseAdmin.from("appointments")
@@ -134,15 +108,14 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      if (a.customer_phone) {
-        const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
-        await sendWa(a.owner_id, a.customer_phone, body);
-      }
-      if (a.customer_email) {
-        await sendOwnerEmail(a.owner_id, a.customer_email, `Starting soon: ${a.title || "meeting"} at ${when}`, {
-          text: `Hi ${a.customer_name || "there"},\n\nQuick reminder — our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}\n\nSee you soon!`,
-        });
-      }
+      const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      await sendOwnerMessageRouted({
+        ownerId: a.owner_id,
+        contactId: a.contact_id,
+        to: { phone: a.customer_phone, email: a.customer_email },
+        subject: `Starting soon: ${a.title || "meeting"} at ${when}`,
+        body,
+      });
       await notifyAgent(a, "1h", when);
     }
     await supabaseAdmin.from("appointments")
@@ -162,12 +135,14 @@ export async function runAppointmentReminders() {
     } catch (e) {
       console.warn("[post-meeting] AI summary failed:", (e as Error).message);
     }
-    if (a.customer_email) {
-      await sendOwnerEmail(a.owner_id, a.customer_email, `Thanks for meeting with us`, { text: summary });
-    }
-    if (a.customer_phone) {
-      try { await sendWa(a.owner_id, a.customer_phone, summary.slice(0, 900)); } catch {}
-    }
+    await sendOwnerMessageRouted({
+      ownerId: a.owner_id,
+      contactId: a.contact_id,
+      to: { phone: a.customer_phone, email: a.customer_email },
+      subject: `Thanks for meeting with us`,
+      body: summary,
+    });
+
     // 2) Log activity + sync to CRM timeline.
     if (a.contact_id) {
       await supabaseAdmin.from("lead_activities").insert({
