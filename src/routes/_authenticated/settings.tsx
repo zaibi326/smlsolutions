@@ -137,6 +137,7 @@ function SettingsPage() {
         twilio_account_sid: tSid || null,
         twilio_auth_token: tToken || undefined,
         twilio_phone_number: tPhone || null,
+        sms_enabled: smsEnabled,
         meta_phone_number_id: mPhoneId || null,
         meta_business_account_id: mBaId || null,
         meta_access_token: mToken || undefined,
