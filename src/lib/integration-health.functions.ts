@@ -26,14 +26,23 @@ export const getIntegrationHealth = createServerFn({ method: "GET" })
     const w: any = wa.data;
     if (w) {
       rows.push({
-        provider: "twilio", label: "Twilio WhatsApp",
-        connected: !!w.twilio_account_sid, status: w.twilio_status ?? "pending",
+        provider: "twilio_wa", label: "Twilio WhatsApp",
+        connected: !!(w.twilio_wa_account_sid && w.twilio_wa_auth_token && w.twilio_wa_phone_number),
+        status: w.twilio_wa_status ?? "pending",
+        last_tested_at: w.twilio_wa_last_tested_at, last_inbound_at: w.twilio_last_inbound_at,
+        last_error: w.twilio_wa_last_error,
+      });
+      rows.push({
+        provider: "twilio_sms", label: "Twilio SMS",
+        connected: !!(w.twilio_account_sid && w.twilio_auth_token && w.twilio_phone_number),
+        status: w.twilio_status ?? "pending",
         last_tested_at: w.twilio_last_tested_at, last_inbound_at: w.twilio_last_inbound_at,
         last_error: w.twilio_last_error,
       });
       rows.push({
         provider: "meta_wa", label: "Meta WhatsApp Cloud",
-        connected: !!w.meta_access_token, status: w.meta_status ?? "pending",
+        connected: !!(w.meta_access_token && w.meta_phone_number_id),
+        status: w.meta_status ?? "pending",
         last_tested_at: w.meta_last_tested_at, last_inbound_at: w.meta_last_inbound_at,
         last_error: w.meta_last_error,
       });
@@ -45,6 +54,7 @@ export const getIntegrationHealth = createServerFn({ method: "GET" })
         last_error: w.ai_last_error,
       });
     }
+
     const m: any = meta.data;
     if (m) {
       rows.push({
