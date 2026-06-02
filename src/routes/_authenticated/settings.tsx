@@ -1580,9 +1580,20 @@ const CHANNEL_LABELS: Record<string, string> = {
   email: "Email",
 };
 
+function ChannelToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-lg border bg-background/40 p-3 text-sm">
+      <span className="font-medium">{label}</span>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </label>
+  );
+}
+
 function RoutingPanel({
-  priority, setPriority, autoFailover, setAutoFailover, maxRetry, setMaxRetry, onSave, saving,
+  mode, setMode, priority, setPriority, autoFailover, setAutoFailover, maxRetry, setMaxRetry, onSave, saving,
 }: {
+  mode: "parallel" | "failover";
+  setMode: (v: "parallel" | "failover") => void;
   priority: string[];
   setPriority: (v: any) => void;
   autoFailover: boolean;
@@ -1603,43 +1614,64 @@ function RoutingPanel({
     <div className="rounded-xl border bg-card p-5 space-y-4">
       <div className="flex items-center gap-2">
         <Activity className="h-4 w-4 text-primary" />
-        <h3 className="font-display text-base font-semibold">Routing & failover</h3>
+        <h3 className="font-display text-base font-semibold">Advanced routing</h3>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Drag-order channels (top first). When a channel fails after all retries, Inboxly tries the next one — if auto-failover is on.
-      </p>
-      <div className="space-y-2">
-        {priority.map((ch, i) => (
-          <div key={ch} className="flex items-center justify-between rounded-md border bg-background/40 p-2 text-sm">
-            <div className="flex items-center gap-3">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
-              <span className="font-medium">{CHANNEL_LABELS[ch] ?? ch}</span>
-            </div>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</Button>
-              <Button variant="ghost" size="sm" onClick={() => move(i, 1)} disabled={i === priority.length - 1}>↓</Button>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${mode === "parallel" ? "border-primary bg-primary/5" : "bg-background/40"}`}>
+          <input type="radio" name="routing-mode" checked={mode === "parallel"} onChange={() => setMode("parallel")} className="mt-1" />
           <div>
-            <div className="text-sm font-medium">Auto-failover</div>
-            <div className="text-xs text-muted-foreground">Try next channel on delivery failure.</div>
+            <div className="text-sm font-medium">Parallel multi-channel (default)</div>
+            <div className="text-xs text-muted-foreground">Send via every enabled & configured channel independently. Recommended.</div>
           </div>
-          <Switch checked={autoFailover} onCheckedChange={setAutoFailover} />
-        </div>
-        <div className="rounded-lg border bg-muted/30 p-3">
-          <Label className="text-xs font-medium">Max retry attempts per channel</Label>
-          <Input
-            type="number" min={1} max={5}
-            value={maxRetry}
-            onChange={(e) => setMaxRetry(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
-            className="mt-1"
-          />
-        </div>
+        </label>
+        <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${mode === "failover" ? "border-primary bg-primary/5" : "bg-background/40"}`}>
+          <input type="radio" name="routing-mode" checked={mode === "failover"} onChange={() => setMode("failover")} className="mt-1" />
+          <div>
+            <div className="text-sm font-medium">Priority failover</div>
+            <div className="text-xs text-muted-foreground">Try one channel at a time in the order below. Falls back on failure.</div>
+          </div>
+        </label>
       </div>
+
+      {mode === "failover" && (
+        <>
+          <p className="text-xs text-muted-foreground">Order channels (top first). Disabled channels are skipped.</p>
+          <div className="space-y-2">
+            {priority.map((ch, i) => (
+              <div key={ch} className="flex items-center justify-between rounded-md border bg-background/40 p-2 text-sm">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
+                  <span className="font-medium">{CHANNEL_LABELS[ch] ?? ch}</span>
+                </div>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</Button>
+                  <Button variant="ghost" size="sm" onClick={() => move(i, 1)} disabled={i === priority.length - 1}>↓</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+              <div>
+                <div className="text-sm font-medium">Auto-failover</div>
+                <div className="text-xs text-muted-foreground">Try next channel on delivery failure.</div>
+              </div>
+              <Switch checked={autoFailover} onCheckedChange={setAutoFailover} />
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <Label className="text-xs font-medium">Max retry attempts per channel</Label>
+              <Input
+                type="number" min={1} max={5}
+                value={maxRetry}
+                onChange={(e) => setMaxRetry(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
+                className="mt-1"
+              />
+            </div>
+          </div>
+        </>
+      )}
+
       <Button onClick={onSave} disabled={saving} className="gradient-brand border-0 text-white">
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
         Save routing
