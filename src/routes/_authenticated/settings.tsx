@@ -577,14 +577,15 @@ function ProviderHeader({ title, status, lastError, lastTestedAt }: { title: str
   );
 }
 
-function WebhookPanel({ url, onCopy }: { url: string; onCopy: (s: string) => void }) {
+function WebhookPanel({ url, onCopy, label = "Webhook URL", hint }: { url: string; onCopy: (s: string) => void; label?: string; hint?: string }) {
   return (
     <div className="rounded-md border border-dashed border-border bg-secondary/40 p-3">
       <div className="mb-1 flex items-center justify-between">
-        <div className="text-xs font-medium">Webhook URL</div>
+        <div className="text-xs font-medium">{label}</div>
         <Button variant="ghost" size="sm" onClick={() => onCopy(url)}><Copy className="h-3 w-3" />Copy</Button>
       </div>
       <code className="block break-all text-xs text-muted-foreground">{url}</code>
+      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
