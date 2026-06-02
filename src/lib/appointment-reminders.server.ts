@@ -89,15 +89,14 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleString();
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      if (a.customer_phone) {
-        const body = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
-        await sendWa(a.owner_id, a.customer_phone, body);
-      }
-      if (a.customer_email) {
-        await sendOwnerEmail(a.owner_id, a.customer_email, `Reminder: ${a.title || "meeting"} tomorrow`, {
-          text: `Hi ${a.customer_name || "there"},\n\nJust a friendly reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}\n\nLooking forward to it!`,
-        });
-      }
+      const body = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      await sendOwnerMessageRouted({
+        ownerId: a.owner_id,
+        contactId: a.contact_id,
+        to: { phone: a.customer_phone, email: a.customer_email },
+        subject: `Reminder: ${a.title || "meeting"} tomorrow`,
+        body,
+      });
       await notifyAgent(a, "24h", when);
     }
     await supabaseAdmin.from("appointments")
@@ -109,15 +108,14 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      if (a.customer_phone) {
-        const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
-        await sendWa(a.owner_id, a.customer_phone, body);
-      }
-      if (a.customer_email) {
-        await sendOwnerEmail(a.owner_id, a.customer_email, `Starting soon: ${a.title || "meeting"} at ${when}`, {
-          text: `Hi ${a.customer_name || "there"},\n\nQuick reminder — our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}\n\nSee you soon!`,
-        });
-      }
+      const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      await sendOwnerMessageRouted({
+        ownerId: a.owner_id,
+        contactId: a.contact_id,
+        to: { phone: a.customer_phone, email: a.customer_email },
+        subject: `Starting soon: ${a.title || "meeting"} at ${when}`,
+        body,
+      });
       await notifyAgent(a, "1h", when);
     }
     await supabaseAdmin.from("appointments")
@@ -137,12 +135,14 @@ export async function runAppointmentReminders() {
     } catch (e) {
       console.warn("[post-meeting] AI summary failed:", (e as Error).message);
     }
-    if (a.customer_email) {
-      await sendOwnerEmail(a.owner_id, a.customer_email, `Thanks for meeting with us`, { text: summary });
-    }
-    if (a.customer_phone) {
-      try { await sendWa(a.owner_id, a.customer_phone, summary.slice(0, 900)); } catch {}
-    }
+    await sendOwnerMessageRouted({
+      ownerId: a.owner_id,
+      contactId: a.contact_id,
+      to: { phone: a.customer_phone, email: a.customer_email },
+      subject: `Thanks for meeting with us`,
+      body: summary,
+    });
+
     // 2) Log activity + sync to CRM timeline.
     if (a.contact_id) {
       await supabaseAdmin.from("lead_activities").insert({
