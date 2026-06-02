@@ -213,7 +213,7 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
         messages: [
-          { role: "system", content: "You analyze a WhatsApp sales conversation and extract structured lead qualification. Be conservative: only mark hot when intent is clear." },
+          { role: "system", content: "You analyze a WhatsApp sales conversation and extract structured lead qualification. Be conservative: only mark 'hot' when intent is clear. CRITICAL: NEVER mark a lead as 'not_interested' just because their budget seems low or unrealistic — only mark 'not_interested' when the customer EXPLICITLY says they don't want it / are not interested / want to stop. If budget seems unrealistic, set budget_concern=true and needs_human=true, but keep qualification as 'warm' or 'new' so a human can decide." },
           ...history,
         ],
         tools: [tool],
