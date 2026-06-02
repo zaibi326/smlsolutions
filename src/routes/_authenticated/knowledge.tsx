@@ -252,38 +252,56 @@ function fmtSize(b?: number) {
 
 function SearchHit({ index, hit }: { index: number; hit: { content: string; similarity: number } }) {
   const [expanded, setExpanded] = useState(false);
+  const [showFull, setShowFull] = useState(false);
   const isLong = hit.content.length > 600;
-  const blob = new Blob([hit.content], { type: "text/plain" });
-  const url = URL.createObjectURL(blob);
+  const firstLine = hit.content.split("\n").find((l) => l.trim().length > 0)?.slice(0, 80) || `Match #${index + 1}`;
   return (
     <li className="rounded border border-border bg-background p-3 text-sm">
-      <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-semibold text-muted-foreground">Match #{index + 1}</span>
-        <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-primary">
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold text-muted-foreground">Match #{index + 1}</div>
+          <div className="truncate text-foreground/70">{firstLine}</div>
+        </div>
+        <span className="shrink-0 rounded bg-primary/10 px-2 py-0.5 font-mono text-primary">
           sim {hit.similarity.toFixed(3)}
         </span>
       </div>
-      <ScrollArea
-        className={`w-full rounded border border-border/50 bg-muted/20 p-3 ${
-          expanded ? "max-h-[70vh]" : "max-h-48 sm:max-h-56"
+      <div
+        className={`w-full overflow-y-auto overscroll-contain rounded border border-border/50 bg-muted/20 p-3 ${
+          expanded ? "max-h-[70vh]" : "max-h-[300px]"
         }`}
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         <p className="whitespace-pre-wrap break-words text-foreground/90">{hit.content}</p>
-      </ScrollArea>
-      {isLong && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {isLong && (
           <Button size="sm" variant="outline" onClick={() => setExpanded((v) => !v)}>
             {expanded ? (<><ChevronUp className="mr-1 h-3.5 w-3.5" />Collapse</>) : (<><ChevronDown className="mr-1 h-3.5 w-3.5" />Expand</>)}
           </Button>
-          <Button size="sm" variant="ghost" asChild>
-            <a href={url} target="_blank" rel="noreferrer">
-              <ExternalLink className="mr-1 h-3.5 w-3.5" />View full
-            </a>
-          </Button>
-          <span className="text-xs text-muted-foreground">{hit.content.length} chars</span>
-        </div>
-      )}
+        )}
+        <Button size="sm" variant="ghost" onClick={() => setShowFull(true)}>
+          <Maximize2 className="mr-1 h-3.5 w-3.5" />View full
+        </Button>
+        <span className="text-xs text-muted-foreground">{hit.content.length} chars</span>
+      </div>
+
+      <Dialog open={showFull} onOpenChange={setShowFull}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Match #{index + 1} — full content</DialogTitle>
+          </DialogHeader>
+          <div
+            className="max-h-[70vh] overflow-y-auto overscroll-contain rounded border border-border bg-muted/20 p-4 text-sm"
+            style={{ WebkitOverflowScrolling: "touch" }}
+          >
+            <p className="whitespace-pre-wrap break-words text-foreground/90">{hit.content}</p>
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {hit.content.length} chars · similarity {hit.similarity.toFixed(3)}
+          </div>
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }
