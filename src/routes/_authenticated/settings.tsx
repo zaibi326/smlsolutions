@@ -153,6 +153,9 @@ function SettingsPage() {
         twilio_auth_token: tToken || undefined,
         twilio_phone_number: tPhone || null,
         sms_enabled: smsEnabled,
+        twilio_wa_account_sid: twSid || null,
+        twilio_wa_auth_token: twToken || undefined,
+        twilio_wa_phone_number: twPhone || null,
         meta_phone_number_id: mPhoneId || null,
         meta_business_account_id: mBaId || null,
         meta_access_token: mToken || undefined,
@@ -161,21 +164,27 @@ function SettingsPage() {
         ai_api_key: aiKey || undefined,
         ai_model: aiModel,
         ai_voice_replies: voice,
+        channel_priority: priority,
+        auto_failover: autoFailover,
+        max_retry_attempts: maxRetry,
         ...extra,
       }});
-      setTToken(""); setMToken(""); setAiKey("");
+      setTToken(""); setTwToken(""); setMToken(""); setAiKey("");
       refresh();
       toast.success("Settings saved");
     } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
     finally { setBusy(null); }
   };
 
-  const runTest = async (which: "twilio" | "meta" | "ai") => {
+  const runTest = async (which: "twilio" | "twilio_wa" | "meta" | "ai") => {
     setBusy(which);
     try {
       // Save pending values first so the test sees the latest creds
       await handleSave();
-      const fn = which === "twilio" ? testT : which === "meta" ? testM : testA;
+      const fn = which === "twilio" ? testT
+        : which === "twilio_wa" ? testTw
+        : which === "meta" ? testM
+        : testA;
       const r: any = await fn({});
       r?.ok ? toast.success(`${which.toUpperCase()} connection OK`) : toast.error(r?.error ?? `${which} test failed`);
       refresh();
@@ -183,7 +192,7 @@ function SettingsPage() {
     finally { setBusy(null); }
   };
 
-  const handleDisconnect = async (p: "twilio" | "meta" | "ai") => {
+  const handleDisconnect = async (p: "twilio" | "twilio_wa" | "meta" | "ai") => {
     setBusy(`dc-${p}`);
     try { await disconnect({ data: { provider: p } }); refresh(); toast.success(`${p} disconnected`); }
     catch (e: any) { toast.error(e?.message); }
