@@ -897,14 +897,12 @@ function IntegrationCard({
           </div>
         </div>
         {spec.helpUrl && (
-          <a
-            href={spec.helpUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[11px] font-medium text-primary hover:underline"
-          >
-            Get credentials →
-          </a>
+          <CredentialsHelpDialog
+            url={spec.helpUrl}
+            title={spec.title}
+            label={spec.helpLabel ?? "Get credentials"}
+            steps={spec.helpSteps ?? []}
+          />
         )}
       </div>
 
