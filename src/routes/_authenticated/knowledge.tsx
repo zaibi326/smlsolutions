@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { BookOpen, Upload, Trash2, FileText, CheckCircle2, Loader2, AlertCircle, Sparkles, Search, Plus } from "lucide-react";
+import { BookOpen, Upload, Trash2, FileText, CheckCircle2, Loader2, AlertCircle, Sparkles, Search, Plus, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 
 const opts = queryOptions({
