@@ -85,13 +85,17 @@ export const saveSettings = createServerFn({ method: "POST" })
 
 export const disconnectProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ provider: z.enum(["twilio", "meta", "ai"]) }).parse(d))
+  .inputValidator((d) => z.object({ provider: z.enum(["twilio", "twilio_wa", "meta", "ai"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const patch: any = { is_connected: false };
     if (data.provider === "twilio") Object.assign(patch, {
       twilio_account_sid: null, twilio_auth_token: null, twilio_phone_number: null,
       twilio_status: "pending", twilio_last_error: null,
+    });
+    if (data.provider === "twilio_wa") Object.assign(patch, {
+      twilio_wa_account_sid: null, twilio_wa_auth_token: null, twilio_wa_phone_number: null,
+      twilio_wa_status: "pending", twilio_wa_last_error: null,
     });
     if (data.provider === "meta") Object.assign(patch, {
       meta_access_token: null, meta_phone_number_id: null, meta_business_account_id: null,
