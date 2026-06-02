@@ -219,7 +219,12 @@ export const testAI = createServerFn({ method: "POST" })
         ok = r.ok;
         if (!ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 150)}`);
       }
-      await supabase.from("whatsapp_settings").update({ ai_status: "connected", ai_last_error: null, ai_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
+      await supabase.from("whatsapp_settings").update({
+        ai_status: "connected",
+        ai_last_error: null,
+        ai_last_tested_at: new Date().toISOString(),
+        onboarding_step: Math.max(s.onboarding_step ?? 1, 3),
+      }).eq("owner_id", userId);
       await log(supabase, userId, "ai", "info", `AI (${provider}) OK`);
       return { ok: true };
     } catch (e: any) {
@@ -262,6 +267,9 @@ export const sendTestMessage = createServerFn({ method: "POST" })
         });
         if (!r.ok) throw new Error(`Meta ${r.status}: ${(await r.text()).slice(0, 200)}`);
       }
+      await supabase.from("whatsapp_settings").update({
+        onboarding_step: Math.max(s.onboarding_step ?? 1, 4),
+      }).eq("owner_id", userId);
       await log(supabase, userId, s.provider, "info", `Test message sent to ${data.to}`);
       return { ok: true };
     } catch (e: any) {
