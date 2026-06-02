@@ -109,18 +109,13 @@ export async function runDueFollowups(limit = 20) {
         last_message_preview: reply.slice(0, 120),
       }).eq("id", convo.id);
 
-      const provider = settings.provider === "meta" ? "meta" : "twilio";
-      if (provider === "twilio" && settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
-        await sendTwilioWhatsApp({
-          accountSid: settings.twilio_account_sid, authToken: settings.twilio_auth_token,
-          fromNumber: settings.twilio_phone_number, to: c.phone, body: reply,
-        });
-      } else if (provider === "meta" && settings.meta_access_token && settings.meta_phone_number_id) {
-        await sendMetaWhatsApp({
-          accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
-          to: c.phone, body: reply,
-        });
-      }
+      await sendOwnerMessageRouted({
+        ownerId: c.owner_id,
+        contactId: c.id,
+        to: { phone: c.phone },
+        subject: `Following up`,
+        body: reply,
+      });
 
       await supabaseAdmin.from("lead_activities").insert({
         owner_id: c.owner_id, contact_id: c.id, activity_type: "followup_sent",
