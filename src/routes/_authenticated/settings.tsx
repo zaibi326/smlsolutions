@@ -103,6 +103,7 @@ function SettingsPage() {
   const testA = useServerFn(testAI);
   const disconnect = useServerFn(disconnectProvider);
   const sendTest = useServerFn(sendTestMessage);
+  const testTw = useServerFn(testTwilioWhatsApp);
 
   const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "meta");
   // Twilio (SMS only — WhatsApp uses Meta Cloud API)
