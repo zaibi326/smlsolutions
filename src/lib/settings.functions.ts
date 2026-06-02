@@ -293,13 +293,14 @@ export const testTwilioWhatsApp = createServerFn({ method: "POST" })
     const s = await getRow(supabase, userId);
     const sid = (s as any).twilio_wa_account_sid;
     const token = (s as any).twilio_wa_auth_token;
-    if (!sid || !token) {
+    const phone = (s as any).twilio_wa_phone_number;
+    if (!sid || !token || !phone) {
       await supabase.from("whatsapp_settings").update({
         twilio_wa_status: "invalid",
         twilio_wa_last_error: "Missing credentials",
         twilio_wa_last_tested_at: new Date().toISOString(),
       }).eq("owner_id", userId);
-      return { ok: false, error: "Add Account SID and Auth Token first" };
+      return { ok: false, error: "Add Account SID, Auth Token and WhatsApp sender number first" };
     }
     try {
       const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
@@ -310,6 +311,8 @@ export const testTwilioWhatsApp = createServerFn({ method: "POST" })
         twilio_wa_status: ok ? "connected" : "invalid",
         twilio_wa_last_error: ok ? null : `HTTP ${res.status}`,
         twilio_wa_last_tested_at: new Date().toISOString(),
+        is_connected: ok || s.is_connected,
+        onboarding_step: ok ? Math.max(s.onboarding_step ?? 1, 2) : (s.onboarding_step ?? 1),
       }).eq("owner_id", userId);
       await log(supabase, userId, "twilio_wa", ok ? "info" : "error",
         ok ? "Twilio WhatsApp OK" : `Twilio WhatsApp failed: ${res.status}`);
