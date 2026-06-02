@@ -102,12 +102,13 @@ function SettingsPage() {
   const disconnect = useServerFn(disconnectProvider);
   const sendTest = useServerFn(sendTestMessage);
 
-  const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "twilio");
-  // Twilio
+  const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "meta");
+  // Twilio (SMS only — WhatsApp uses Meta Cloud API)
   const [tSid, setTSid] = useState(s.twilio_account_sid ?? "");
   const [tToken, setTToken] = useState("");
   const [tPhone, setTPhone] = useState(s.twilio_phone_number ?? "");
-  // Meta
+  const [smsEnabled, setSmsEnabled] = useState<boolean>(s.sms_enabled !== false);
+  // Meta WhatsApp Cloud API (primary)
   const [mPhoneId, setMPhoneId] = useState(s.meta_phone_number_id ?? "");
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
@@ -136,6 +137,7 @@ function SettingsPage() {
         twilio_account_sid: tSid || null,
         twilio_auth_token: tToken || undefined,
         twilio_phone_number: tPhone || null,
+        sms_enabled: smsEnabled,
         meta_phone_number_id: mPhoneId || null,
         meta_business_account_id: mBaId || null,
         meta_access_token: mToken || undefined,
@@ -217,7 +219,7 @@ function SettingsPage() {
 
         <Tabs defaultValue="providers">
           <TabsList className="flex flex-wrap h-auto">
-            <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Providers</TabsTrigger>
+            <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
             <TabsTrigger value="health"><HeartPulse className="mr-2 h-4 w-4" />Connection Health</TabsTrigger>
@@ -239,67 +241,128 @@ function SettingsPage() {
 
 
 
-          {/* Providers */}
+          {/* Communications: WhatsApp (primary) · Email (required) · SMS (optional) */}
           <TabsContent value="providers" className="space-y-4">
-            <div className="rounded-xl border bg-card p-1">
-              <Tabs value={provider} onValueChange={(v) => setProvider(v as any)}>
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="twilio">Twilio WhatsApp</TabsTrigger>
-                  <TabsTrigger value="meta">Meta Cloud API</TabsTrigger>
-                </TabsList>
+            {/* Channel priority banner */}
+            <div className="rounded-xl border bg-card p-4">
+              <div className="text-sm font-medium">Channel priority</div>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">WhatsApp · Primary</Badge>
+                <ChevronRight className="h-3 w-3" />
+                <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">Email · Required</Badge>
+                <ChevronRight className="h-3 w-3" />
+                <Badge variant="outline" className="bg-muted text-muted-foreground">SMS · Optional fallback</Badge>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Inboxly works fully with WhatsApp + Email alone. SMS is an optional backup — workflows never fail when SMS is not configured.
+              </p>
+            </div>
 
-                <TabsContent value="twilio" className="space-y-4 p-5">
-                  <ProviderHeader title="Twilio WhatsApp" status={s.twilio_status} lastError={s.twilio_last_error} lastTestedAt={s.twilio_last_tested_at} />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Account SID"><Input value={tSid} onChange={(e) => setTSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
-                    <Field label="Auth Token" hint={s.twilio_auth_token_set ? "Saved — leave blank to keep" : "Required"}>
-                      <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? s.twilio_auth_token ?? "••••" : "Enter auth token"} />
-                    </Field>
-                    <Field label="WhatsApp number"><Input value={tPhone} onChange={(e) => setTPhone(e.target.value)} placeholder="whatsapp:+14155238886" /></Field>
-                  </div>
-                  <WebhookPanel url={webhookUrl} onCopy={copy} />
-                  <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
-                    <div className="font-medium">Delivery status callback (optional)</div>
-                    <div className="mt-1 text-muted-foreground">In Twilio Messaging → Senders, set <span className="font-mono">Status callback URL</span> to receive delivery / read / failure events:</div>
-                    <code className="mt-2 block break-all rounded bg-background px-2 py-1 font-mono text-[11px]">{(typeof window !== "undefined" ? window.location.origin : "")}/api/public/hooks/twilio-status</code>
-                  </div>
-                  <ActionsRow
-                    onTest={() => runTest("twilio")} testing={busy === "twilio"}
-                    onSave={() => handleSave()} saving={busy === "save"}
-                    onDisconnect={() => handleDisconnect("twilio")} disconnecting={busy === "dc-twilio"}
-                    connected={s.twilio_status === "connected"}
-                  />
-                </TabsContent>
+            {/* 1. Meta WhatsApp Cloud API — PRIMARY */}
+            <div className="rounded-xl border bg-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-primary" />
+                  <h3 className="font-display text-base font-semibold">WhatsApp · Meta Cloud API</h3>
+                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
+                </div>
+                <StatusBadge status={s.meta_status} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Primary channel for AI conversations, appointment reminders, follow-ups, lead nurturing, booking confirmations, onboarding and project notifications.
+              </p>
+              <ProviderHeader title="" status={s.meta_status} lastError={s.meta_last_error} lastTestedAt={s.meta_last_tested_at} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Phone Number ID"><Input value={mPhoneId} onChange={(e) => setMPhoneId(e.target.value)} placeholder="123456789012345" /></Field>
+                <Field label="Business Account ID"><Input value={mBaId} onChange={(e) => setMBaId(e.target.value)} /></Field>
+                <Field label="Access Token" hint={s.meta_access_token_set ? "Saved — leave blank to keep" : "Required"}>
+                  <Input type="password" value={mToken} onChange={(e) => setMToken(e.target.value)} placeholder={s.meta_access_token_set ? s.meta_access_token ?? "••••" : "EAAG..."} />
+                </Field>
+                <Field label="Webhook verify token"><Input value={mVerify} onChange={(e) => setMVerify(e.target.value)} placeholder="my-secret-token" /></Field>
+              </div>
+              <WebhookPanel url={typeof window !== "undefined" ? `${window.location.origin}/api/public/webhooks/meta` : ""} onCopy={copy} />
+              <ActionsRow
+                onTest={() => { setProvider("meta"); runTest("meta"); }} testing={busy === "meta"}
+                onSave={() => { setProvider("meta"); handleSave({ provider: "meta" }); }} saving={busy === "save"}
+                onDisconnect={() => handleDisconnect("meta")} disconnecting={busy === "dc-meta"}
+                connected={s.meta_status === "connected"}
+              />
+            </div>
 
-                <TabsContent value="meta" className="space-y-4 p-5">
-                  <ProviderHeader title="Meta WhatsApp Cloud API" status={s.meta_status} lastError={s.meta_last_error} lastTestedAt={s.meta_last_tested_at} />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Phone Number ID"><Input value={mPhoneId} onChange={(e) => setMPhoneId(e.target.value)} placeholder="123456789012345" /></Field>
-                    <Field label="Business Account ID"><Input value={mBaId} onChange={(e) => setMBaId(e.target.value)} /></Field>
-                    <Field label="Access Token" hint={s.meta_access_token_set ? "Saved — leave blank to keep" : "Required"}>
-                      <Input type="password" value={mToken} onChange={(e) => setMToken(e.target.value)} placeholder={s.meta_access_token_set ? s.meta_access_token ?? "••••" : "EAAG..."} />
-                    </Field>
-                    <Field label="Webhook verify token"><Input value={mVerify} onChange={(e) => setMVerify(e.target.value)} placeholder="my-secret-token" /></Field>
-                  </div>
-                  <WebhookPanel url={webhookUrl} onCopy={copy} />
-                  <ActionsRow
-                    onTest={() => runTest("meta")} testing={busy === "meta"}
-                    onSave={() => handleSave()} saving={busy === "save"}
-                    onDisconnect={() => handleDisconnect("meta")} disconnecting={busy === "dc-meta"}
-                    connected={s.meta_status === "connected"}
-                  />
-                </TabsContent>
-              </Tabs>
+            {/* 2. Email SMTP — REQUIRED */}
+            <div className="rounded-xl border bg-card p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-primary" />
+                  <h3 className="font-display text-base font-semibold">Email · SMTP</h3>
+                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Required</Badge>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Required for transactional notifications: appointment confirmations, escalations, follow-ups and admin alerts. Configure SMTP credentials in the Integrations tab.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => {
+                const trigger = document.querySelector('[data-state][value="integrations"]') as HTMLElement | null;
+                trigger?.click();
+              }}>
+                <PlugZap className="mr-2 h-4 w-4" />Configure Email SMTP
+              </Button>
+            </div>
+
+            {/* 3. Twilio SMS — OPTIONAL */}
+            <div className="rounded-xl border bg-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Send className="h-4 w-4 text-muted-foreground" />
+                  <h3 className="font-display text-base font-semibold">SMS · Twilio</h3>
+                  <Badge variant="outline" className="bg-muted text-muted-foreground">Optional</Badge>
+                </div>
+                <StatusBadge status={s.twilio_status} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Optional backup channel. When configured and enabled, Inboxly automatically falls back to SMS if WhatsApp delivery fails. Leaving this blank does not break any workflow.
+              </p>
+
+              <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+                <div>
+                  <div className="text-sm font-medium">Enable SMS fallback</div>
+                  <div className="text-xs text-muted-foreground">Turn off to keep credentials but disable all SMS sending.</div>
+                </div>
+                <Switch checked={smsEnabled} onCheckedChange={setSmsEnabled} />
+              </div>
+
+              <ProviderHeader title="" status={s.twilio_status} lastError={s.twilio_last_error} lastTestedAt={s.twilio_last_tested_at} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Account SID"><Input value={tSid} onChange={(e) => setTSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
+                <Field label="Auth Token" hint={s.twilio_auth_token_set ? "Saved — leave blank to keep" : "Optional"}>
+                  <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? s.twilio_auth_token ?? "••••" : "Enter auth token"} />
+                </Field>
+                <Field label="Sender phone number" hint="E.164 format, e.g. +14155238886">
+                  <Input value={tPhone} onChange={(e) => setTPhone(e.target.value)} placeholder="+14155238886" />
+                </Field>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                <div className="font-medium">Delivery status callback (optional)</div>
+                <div className="mt-1 text-muted-foreground">In Twilio Messaging → Senders, set <span className="font-mono">Status callback URL</span> to receive delivery / failure events:</div>
+                <code className="mt-2 block break-all rounded bg-background px-2 py-1 font-mono text-[11px]">{(typeof window !== "undefined" ? window.location.origin : "")}/api/public/hooks/twilio-status</code>
+              </div>
+              <ActionsRow
+                onTest={() => { setProvider("twilio"); runTest("twilio"); }} testing={busy === "twilio"}
+                onSave={() => handleSave()} saving={busy === "save"}
+                onDisconnect={() => handleDisconnect("twilio")} disconnecting={busy === "dc-twilio"}
+                connected={s.twilio_status === "connected"}
+              />
             </div>
 
             <div className="flex items-center justify-between rounded-xl border bg-card p-4">
               <div>
                 <div className="text-sm font-medium">Agent voice replies</div>
-                <div className="text-xs text-muted-foreground">Reply to voice notes with Agent-generated audio.</div>
+                <div className="text-xs text-muted-foreground">Reply to WhatsApp voice notes with Agent-generated audio.</div>
               </div>
               <Switch checked={voice} onCheckedChange={(v) => { setVoice(v); }} />
             </div>
           </TabsContent>
+
 
           {/* Agent */}
           <TabsContent value="ai" className="space-y-4 rounded-xl border bg-card p-6">

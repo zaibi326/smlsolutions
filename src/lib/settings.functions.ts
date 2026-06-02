@@ -51,6 +51,7 @@ const saveSchema = z.object({
   ai_model: z.string().max(120).optional(),
   // Misc
   ai_voice_replies: z.boolean().optional(),
+  sms_enabled: z.boolean().optional(),
   onboarding_step: z.number().int().min(1).max(4).optional(),
 });
 

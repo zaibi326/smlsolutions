@@ -57,7 +57,24 @@ export async function sendOwnerSms(
 }
 
 /**
- * Try WhatsApp first; on failure (or when WA not configured), fall back to SMS.
+ * Check whether the workspace has Twilio SMS credentials configured AND
+ * enabled. SMS is OPTIONAL — workflows must continue working when this
+ * returns false.
+ */
+export async function isSmsConfigured(ownerId: string): Promise<boolean> {
+  const { data: s } = await supabaseAdmin
+    .from("whatsapp_settings")
+    .select("twilio_account_sid, twilio_auth_token, twilio_phone_number, sms_enabled")
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!s) return false;
+  if ((s as any).sms_enabled === false) return false;
+  return Boolean(s.twilio_account_sid && s.twilio_auth_token && s.twilio_phone_number);
+}
+
+/**
+ * Try WhatsApp first; on failure, optionally fall back to SMS — but ONLY if
+ * SMS credentials are configured AND enabled. SMS is never required.
  * Returns the channel that actually delivered.
  */
 export async function sendOwnerMessage(
@@ -67,15 +84,20 @@ export async function sendOwnerMessage(
   opts?: { preferSms?: boolean },
 ): Promise<{ ok: true; channel: "whatsapp" | "sms" }> {
   const { sendOwnerWhatsApp } = await import("@/lib/whatsapp-sender.server");
-  if (opts?.preferSms) {
+  const smsAvailable = await isSmsConfigured(ownerId);
+
+  if (opts?.preferSms && smsAvailable) {
     await sendOwnerSms(ownerId, toPhone, body);
     return { ok: true, channel: "sms" };
   }
   try {
     await sendOwnerWhatsApp(ownerId, toPhone, body);
     return { ok: true, channel: "whatsapp" };
-  } catch {
-    await sendOwnerSms(ownerId, toPhone, body);
-    return { ok: true, channel: "sms" };
+  } catch (waErr) {
+    if (smsAvailable) {
+      await sendOwnerSms(ownerId, toPhone, body);
+      return { ok: true, channel: "sms" };
+    }
+    throw waErr;
   }
 }
