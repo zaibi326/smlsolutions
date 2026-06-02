@@ -267,7 +267,22 @@ function SettingsPage() {
                   <h3 className="font-display text-base font-semibold">WhatsApp · Meta Cloud API</h3>
                   <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
                 </div>
-                <StatusBadge status={s.meta_status} />
+                <div className="flex items-center gap-2">
+                  <CredentialsHelpDialog
+                    url="https://developers.facebook.com/apps/"
+                    title="Meta WhatsApp Cloud API"
+                    label="Open Meta for Developers"
+                    steps={[
+                      "Create or open an app at developers.facebook.com/apps (new tab)",
+                      "Add the WhatsApp product to your app",
+                      "In WhatsApp → API Setup, copy the Phone Number ID and WhatsApp Business Account ID",
+                      "Generate a permanent System User Access Token with whatsapp_business_messaging + whatsapp_business_management",
+                      "Set a Webhook Verify Token of your choice and paste the webhook URL shown below into Meta",
+                      "Paste all values back into Inboxly and press Test connection",
+                    ]}
+                  />
+                  <StatusBadge status={s.meta_status} />
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Primary channel for AI conversations, appointment reminders, follow-ups, lead nurturing, booking confirmations, onboarding and project notifications.
@@ -302,7 +317,22 @@ function SettingsPage() {
                   <h3 className="font-display text-base font-semibold">SMS · Twilio</h3>
                   <Badge variant="outline" className="bg-muted text-muted-foreground">Optional</Badge>
                 </div>
-                <StatusBadge status={s.twilio_status} />
+                <div className="flex items-center gap-2">
+                  <CredentialsHelpDialog
+                    url="https://console.twilio.com/"
+                    title="Twilio SMS"
+                    label="Open Twilio Console"
+                    steps={[
+                      "Open console.twilio.com (new tab) and sign in",
+                      "Copy your Account SID from the dashboard",
+                      "Create an Auth Token or restricted API Key with Messaging permissions",
+                      "Buy or pick an SMS-capable phone number under Phone Numbers → Active numbers",
+                      "Enable SMS Pumping Protection and review SMS Geo Permissions before going live",
+                      "Paste Account SID, Auth Token and sender number back into Inboxly",
+                    ]}
+                  />
+                  <StatusBadge status={s.twilio_status} />
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Optional backup channel. When configured and enabled, Inboxly automatically falls back to SMS if WhatsApp delivery fails. Leaving this blank does not break any workflow.
