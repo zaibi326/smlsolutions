@@ -535,6 +535,16 @@ async function drainConversation(ctx: {
           metadata: { conversation_id: convoId, contact_id: contactId },
         });
       }
+      if ((q as any).budget_concern) {
+        await log(ownerId, "warn", "admin", `💰 Budget review needed: ${phone}`, { budget: q.extracted?.budget, summary: q.summary });
+        await emitNotification({
+          ownerId, type: "escalation",
+          title: `Budget review needed: ${contact.name ?? phone}`,
+          body: `Stated budget may be unrealistic${q.extracted?.budget ? ` (${q.extracted.budget})` : ""}. Lead moved to follow-up for human decision — NOT marked as Lost.`,
+          link: `/inbox?c=${convoId}`,
+          metadata: { conversation_id: convoId, contact_id: contactId, budget: q.extracted?.budget },
+        });
+      }
 
     }).catch(() => {});
 
