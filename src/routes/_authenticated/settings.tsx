@@ -859,20 +859,14 @@ function EmailSmtpSection() {
 
 // Opens the provider's developer console in a brand-new browser tab.
 // External consoles (Meta, Google, Microsoft, Twilio) block iframe embedding,
-// so we MUST never let them load inside the Inboxly/preview iframe.
+// so we rely on a native <a target="_blank"> click (a real user gesture).
+// Avoid window.open + top-level navigation fallback: inside a sandboxed
+// preview iframe the fallback navigates the preview itself to the provider
+// URL, which then shows "refused to connect".
 function CredentialsHelpDialog({
   url, title, label, steps,
 }: { url: string; title: string; label: string; steps: string[] }) {
   const [open, setOpen] = useState(false);
-  const openExternal = () => {
-    const w = typeof window !== "undefined"
-      ? window.open(url, "_blank", "noopener,noreferrer")
-      : null;
-    if (!w && typeof window !== "undefined") {
-      try { window.top!.location.href = url; } catch { window.location.href = url; }
-    }
-    setOpen(false);
-  };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -898,14 +892,16 @@ function CredentialsHelpDialog({
         </div>
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => { e.preventDefault(); openExternal(); }}
-          >
-            <Button>{label} ↗</Button>
-          </a>
+          <Button asChild>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+            >
+              {label} ↗
+            </a>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
