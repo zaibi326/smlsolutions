@@ -182,11 +182,12 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
         properties: {
           intent: { type: "string", enum: ["greeting", "inquiry", "pricing", "demo", "support", "complaint", "other"] },
           is_hot_lead: { type: "boolean", description: "True if user asked for demo, pricing with clear intent, timeline, or to speak to sales." },
-          qualification: { type: "string", enum: ["new", "warm", "hot", "qualified", "not_interested"] },
+          qualification: { type: "string", enum: ["new", "warm", "hot", "qualified", "not_interested"], description: "ONLY use 'not_interested' if the customer EXPLICITLY says they are not interested, do not want it, want to cancel, or to stop messaging. NEVER mark not_interested based on budget being low/unrealistic, slow replies, or your own judgement. Budget mismatch alone => keep as 'warm' or 'new' and set budget_concern=true." },
           lead_score: { type: "number" },
           urgency: { type: "string", enum: ["low", "medium", "high"], description: "How urgent the buying intent / timeline is." },
           service_interest: { type: "string", description: "Short label of the primary product/service the user is interested in (e.g. 'ERP', 'POS', 'Tax filing'). Empty if unclear." },
-          needs_human: { type: "boolean" },
+          needs_human: { type: "boolean", description: "Set true when a human should decide — e.g. unrealistic budget, complex negotiation, complaint, legal question." },
+          budget_concern: { type: "boolean", description: "True if the stated budget appears unrealistic or significantly below typical project cost. This is informational ONLY — never disqualify the lead because of it." },
           language: { type: "string" },
           extracted: {
             type: "object",
