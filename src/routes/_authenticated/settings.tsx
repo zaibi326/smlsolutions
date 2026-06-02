@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -634,6 +635,8 @@ type ProviderSpec = {
   fields: { key: string; label: string; placeholder?: string; secret?: boolean; hint?: string; type?: string }[];
   webhookPath?: string;
   helpUrl?: string;
+  helpLabel?: string;
+  helpSteps?: string[];
 };
 
 const PROVIDER_SPECS: ProviderSpec[] = [
@@ -651,6 +654,16 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/google/callback",
     helpUrl: "https://console.cloud.google.com/apis/credentials",
+    helpLabel: "Open Google Cloud Console",
+    helpSteps: [
+      "Open Google Cloud Console (new tab)",
+      "Create or select a project",
+      "Enable the Google Calendar API",
+      "Create OAuth 2.0 Client credentials (Web application)",
+      "Add the redirect URI shown above to Authorized redirect URIs",
+      "Copy the Client ID and Client Secret",
+      "Paste both back into Inboxly and complete the OAuth flow",
+    ],
   },
   {
     id: "outlook_calendar",
@@ -666,6 +679,16 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/outlook/callback",
     helpUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    helpLabel: "Open Microsoft Entra",
+    helpSteps: [
+      "Open Microsoft Entra → App registrations (new tab)",
+      "Create a new App registration (single or multi-tenant)",
+      "Add the redirect URI shown above under Authentication → Web",
+      "Generate a Client Secret under Certificates & secrets",
+      "Grant Calendars.ReadWrite + offline_access API permissions and admin-consent if required",
+      "Copy the Application (Client) ID, Tenant ID and Secret Value",
+      "Paste them back into Inboxly and complete the OAuth flow",
+    ],
   },
   {
     id: "meta_messenger",
@@ -681,10 +704,19 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/meta/webhook",
     helpUrl: "https://developers.facebook.com/apps",
+    helpLabel: "Open Meta for Developers",
+    helpSteps: [
+      "Create a Meta App at developers.facebook.com/apps (new tab)",
+      "Add the Messenger and/or Instagram Messaging product",
+      "Connect your Facebook Page and Instagram Business account",
+      "Generate a long-lived Page Access Token",
+      "Copy your Facebook Page ID and (optional) Instagram Business Account ID",
+      "Set a Webhook Verify Token of your choice and paste the webhook URL above into Meta",
+      "Paste all credentials back into Inboxly and press Test connection",
+    ],
   },
   // NOTE: email_smtp is intentionally NOT listed here. Email SMTP is the single
   // source of truth and lives only in the Communications tab (EmailSmtpSection).
-
 ];
 
 const integrationsOpts = queryOptions({
@@ -755,6 +787,13 @@ const EMAIL_SMTP_SPEC: ProviderSpec = {
     { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where the Test Connection email is sent" },
   ],
   helpUrl: "https://support.google.com/mail/answer/185833",
+  helpLabel: "Open SMTP help",
+  helpSteps: [
+    "For Gmail: enable 2-Step Verification and create an App Password",
+    "For other providers: find SMTP host, port and credentials in your mailbox settings",
+    "Use port 587 with TLS, or 465 with SSL",
+    "Paste the values back into Inboxly and press Test connection",
+  ],
 };
 
 function EmailSmtpSection() {
@@ -785,6 +824,61 @@ function EmailSmtpSection() {
         toast.success("Email SMTP disconnected");
       }}
     />
+  );
+}
+
+// Opens the provider's developer console in a brand-new browser tab.
+// External consoles (Meta, Google, Microsoft, Twilio) block iframe embedding,
+// so we MUST never let them load inside the Inboxly/preview iframe.
+function CredentialsHelpDialog({
+  url, title, label, steps,
+}: { url: string; title: string; label: string; steps: string[] }) {
+  const [open, setOpen] = useState(false);
+  const openExternal = () => {
+    const w = typeof window !== "undefined"
+      ? window.open(url, "_blank", "noopener,noreferrer")
+      : null;
+    if (!w && typeof window !== "undefined") {
+      try { window.top!.location.href = url; } catch { window.location.href = url; }
+    }
+    setOpen(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button type="button" className="text-[11px] font-medium text-primary hover:underline">
+          Get credentials →
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Get credentials for {title}</DialogTitle>
+          <DialogDescription>
+            We'll open the developer console in a new browser tab. Follow these steps,
+            then paste the values back into Inboxly.
+          </DialogDescription>
+        </DialogHeader>
+        {steps.length > 0 && (
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground/90">
+            {steps.map((s, i) => <li key={i}>{s}</li>)}
+          </ol>
+        )}
+        <div className="rounded-md border bg-muted/40 p-2 text-[11px] text-muted-foreground break-all">
+          {url}
+        </div>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => { e.preventDefault(); openExternal(); }}
+          >
+            <Button>{label} ↗</Button>
+          </a>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -858,14 +952,12 @@ function IntegrationCard({
           </div>
         </div>
         {spec.helpUrl && (
-          <a
-            href={spec.helpUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[11px] font-medium text-primary hover:underline"
-          >
-            Get credentials →
-          </a>
+          <CredentialsHelpDialog
+            url={spec.helpUrl}
+            title={spec.title}
+            label={spec.helpLabel ?? "Get credentials"}
+            steps={spec.helpSteps ?? []}
+          />
         )}
       </div>
 
