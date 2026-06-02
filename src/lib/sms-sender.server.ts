@@ -64,12 +64,12 @@ export async function sendOwnerSms(
 export async function isSmsConfigured(ownerId: string): Promise<boolean> {
   const { data: s } = await supabaseAdmin
     .from("whatsapp_settings")
-    .select("twilio_account_sid, twilio_auth_token_set, twilio_phone_number, sms_enabled")
+    .select("twilio_account_sid, twilio_auth_token, twilio_phone_number, sms_enabled")
     .eq("owner_id", ownerId)
     .maybeSingle();
   if (!s) return false;
   if ((s as any).sms_enabled === false) return false;
-  return Boolean(s.twilio_account_sid && (s as any).twilio_auth_token_set && s.twilio_phone_number);
+  return Boolean(s.twilio_account_sid && s.twilio_auth_token && s.twilio_phone_number);
 }
 
 /**
