@@ -110,11 +110,23 @@ function SettingsPage() {
   const [tToken, setTToken] = useState("");
   const [tPhone, setTPhone] = useState(s.twilio_phone_number ?? "");
   const [smsEnabled, setSmsEnabled] = useState<boolean>(s.sms_enabled !== false);
+  // Twilio WhatsApp (separate credentials, secondary channel)
+  const [twSid, setTwSid] = useState(s.twilio_wa_account_sid ?? "");
+  const [twToken, setTwToken] = useState("");
+  const [twPhone, setTwPhone] = useState(s.twilio_wa_phone_number ?? "");
   // Meta WhatsApp Cloud API (primary)
   const [mPhoneId, setMPhoneId] = useState(s.meta_phone_number_id ?? "");
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
   const [mVerify, setMVerify] = useState(s.webhook_verify_token ?? "");
+  // Routing & failover
+  const DEFAULT_PRIORITY = ["meta_whatsapp", "twilio_whatsapp", "twilio_sms", "email"] as const;
+  type Channel = typeof DEFAULT_PRIORITY[number];
+  const [priority, setPriority] = useState<Channel[]>(
+    (s.channel_priority as Channel[] | undefined) ?? [...DEFAULT_PRIORITY],
+  );
+  const [autoFailover, setAutoFailover] = useState<boolean>(s.auto_failover !== false);
+  const [maxRetry, setMaxRetry] = useState<number>(s.max_retry_attempts ?? 2);
   // Agent
   const [aiProvider, setAiProvider] = useState<string>(s.ai_provider ?? "lovable");
   const [aiKey, setAiKey] = useState("");
