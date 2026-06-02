@@ -460,13 +460,26 @@ async function drainConversation(ctx: {
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
       if (q.urgency === "high") tags.add("urgent");
+      if ((q as any).budget_concern) { tags.add("needs-review"); tags.add("budget-review"); }
       if (q.extracted.industry) tags.add(q.extracted.industry.toLowerCase().slice(0, 30));
       updates.tags = Array.from(tags);
-      // Auto-advance pipeline stage based on AI qualification
+
+      // Auto-advance pipeline stage based on AI qualification.
+      // SAFETY: never auto-move to "lost". Only an explicit "not_interested" from the customer
+      // (handled by the qualifier) can downgrade — and even then we route to follow-up for human review,
+      // not Lost. Budget concerns always go to follow-up, never to Lost.
       const currentStage = (contact.lead_stage as string) || "new";
-      if (currentStage === "new" || currentStage === "contacted") {
+      if ((q as any).budget_concern) {
+        // Force a human-in-the-loop review — keep visible in pipeline, never Lost.
+        if (currentStage === "new" || currentStage === "lost") updates.lead_stage = "contacted";
+        updates.next_followup_at = updates.next_followup_at ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      } else if (currentStage === "new" || currentStage === "contacted") {
         if (q.is_hot_lead || q.qualification === "hot" || q.qualification === "qualified") updates.lead_stage = "qualified";
         else if (q.qualification === "warm") updates.lead_stage = "contacted";
+      }
+      // Defensive: if anything upstream set stage to "lost" without explicit not_interested, revert.
+      if (updates.lead_stage === "lost" && q.qualification !== "not_interested") {
+        delete updates.lead_stage;
       }
       await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
 
