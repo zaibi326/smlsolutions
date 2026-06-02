@@ -86,7 +86,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
         ownerId: rid,
         type: "system",
         title: `⏰ Project deadline approaching: ${p.name}`,
-        body: `Due ${p.due_date}. Please submit final updates and confirm delivery status.`,
+        body: `Due ${p.due_date!}. Please submit final updates and confirm delivery status.`,
         link: `/projects?focus=${p.id}`,
         metadata: { project_id: p.id, kind: "deadline_approaching", due_date: p.due_date },
       });
@@ -97,7 +97,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
     const pmEmail = (pm as any)?.user?.email;
     if (pmEmail) {
       await sendOwnerEmail(p.owner_id, pmEmail, `Project deadline approaching — ${p.name}`, {
-        text: `Project "${p.name}" is due on ${p.due_date}.\n\nPlease:\n• Schedule the completion review meeting\n• Submit final project updates\n• Confirm delivery status with the client\n\nOpen project: /projects?focus=${p.id}`,
+        text: `Project "${p.name}" is due on ${p.due_date!}.\n\nPlease:\n• Schedule the completion review meeting\n• Submit final project updates\n• Confirm delivery status with the client\n\nOpen project: /projects?focus=${p.id}`,
       });
     }
 
@@ -109,7 +109,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
       reminder_type: "project_deadline",
       title: `Completion review — ${p.name}`,
       note: `Run the project completion review meeting and confirm delivery.`,
-      due_at: new Date(`${p.due_date}T09:00:00Z`).toISOString(),
+      due_at: new Date(`${p.due_date!}T09:00:00Z`).toISOString(),
       status: "pending",
     } as any);
 
@@ -117,7 +117,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
       owner_id: p.owner_id,
       contact_id: p.contact_id ?? null,
       activity_type: "project_deadline_notified",
-      description: `Deadline reminder fired for project "${p.name}" (due ${p.due_date}).`,
+      description: `Deadline reminder fired for project "${p.name}" (due ${p.due_date!}).`,
       metadata: { project_id: p.id, due_date: p.due_date } as any,
     });
 
@@ -146,7 +146,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
         ownerId: rid,
         type: "escalation",
         title: `🚨 Project overdue: ${p.name}`,
-        body: `Was due ${p.due_date}. Escalated — confirm status & next steps now.`,
+        body: `Was due ${p.due_date!}. Escalated — confirm status & next steps now.`,
         link: `/projects?focus=${p.id}`,
         metadata: { project_id: p.id, kind: "deadline_overdue", due_date: p.due_date },
       });
@@ -155,7 +155,7 @@ export async function runProjectDeadlineMonitoring(limit = 100) {
       owner_id: p.owner_id,
       contact_id: p.contact_id ?? null,
       activity_type: "project_overdue",
-      description: `Project "${p.name}" passed its due date (${p.due_date}).`,
+      description: `Project "${p.name}" passed its due date (${p.due_date!}).`,
       metadata: { project_id: p.id, due_date: p.due_date } as any,
     });
     await supabaseAdmin
@@ -215,7 +215,7 @@ export async function runProjectCompletionWorkflow(limit = 50) {
         ownerId: rid,
         type: "system",
         title: `✅ Project completed: ${p.name}`,
-        body: `Marked complete${p.due_date ? ` (was due ${p.due_date})` : ""}. Customer notified, project archived.`,
+        body: `Marked complete${p.due_date ? ` (was due ${p.due_date!})` : ""}. Customer notified, project archived.`,
         link: `/projects?focus=${p.id}`,
         metadata: { project_id: p.id, kind: "project_completed", contact_id: p.contact_id },
       });
