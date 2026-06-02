@@ -1258,7 +1258,7 @@ function NotificationsPanel() {
         <h2 className="font-display text-lg font-semibold">Notification preferences</h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        Choose which events should ping you by email or in the notification bell. Email channels require SMTP under Integrations.
+        Choose which events should ping you by email or in the notification bell. Email channels require SMTP configured in the Communications tab.
       </p>
       {isLoading ? (
         <div className="py-6 text-center text-sm text-muted-foreground"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
