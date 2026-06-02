@@ -219,7 +219,7 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
     const [contactsRes, convosRes, projectsRes, tasksRes, notifRes] = await Promise.all([
       supabaseAdmin.from("contacts").select("lead_stage, deal_value, assigned_agent, created_at").eq("owner_id", owner),
       supabaseAdmin.from("conversations").select("id, last_message_at, ai_priority, urgency").eq("owner_id", owner),
-      supabaseAdmin.from("projects").select("status, priority, due_date").eq("owner_id", owner),
+      supabaseAdmin.from("projects").select("status, priority, due_date, risk_level, risk_score, project_value_cents, satisfaction_rating, overdue_notified_at").eq("owner_id", owner),
       supabaseAdmin.from("project_tasks").select("status, due_date").eq("owner_id", owner),
       supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("owner_id", owner).is("read_at", null),
     ]);
