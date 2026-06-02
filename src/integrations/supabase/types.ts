@@ -1340,39 +1340,54 @@ export type Database = {
       }
       projects: {
         Row: {
+          archived_at: string | null
           assigned_to: string | null
+          completed_at: string | null
+          completion_workflow_at: string | null
           contact_id: string | null
           created_at: string
+          deadline_notified_at: string | null
           description: string | null
           due_date: string | null
           id: string
           name: string
+          overdue_notified_at: string | null
           owner_id: string
           priority: string
           status: string
           updated_at: string
         }
         Insert: {
+          archived_at?: string | null
           assigned_to?: string | null
+          completed_at?: string | null
+          completion_workflow_at?: string | null
           contact_id?: string | null
           created_at?: string
+          deadline_notified_at?: string | null
           description?: string | null
           due_date?: string | null
           id?: string
           name: string
+          overdue_notified_at?: string | null
           owner_id: string
           priority?: string
           status?: string
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           assigned_to?: string | null
+          completed_at?: string | null
+          completion_workflow_at?: string | null
           contact_id?: string | null
           created_at?: string
+          deadline_notified_at?: string | null
           description?: string | null
           due_date?: string | null
           id?: string
           name?: string
+          overdue_notified_at?: string | null
           owner_id?: string
           priority?: string
           status?: string
