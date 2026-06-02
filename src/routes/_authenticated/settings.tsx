@@ -386,6 +386,24 @@ function SettingsPage() {
                   <Input value={twPhone} onChange={(e) => setTwPhone(e.target.value)} placeholder="+14155238886" />
                 </Field>
               </div>
+              <div className="space-y-2">
+                <WebhookPanel
+                  label="Incoming Message Webhook URL"
+                  url={typeof window !== "undefined" ? `${window.location.origin}/api/public/webhooks/twilio` : ""}
+                  onCopy={copy}
+                  hint="Paste into Twilio Console → Messaging → your WhatsApp sender → 'A message comes in' (HTTP POST)."
+                />
+                <WebhookPanel
+                  label="Delivery Status Callback URL"
+                  url={typeof window !== "undefined" ? `${window.location.origin}/api/public/hooks/twilio-status` : ""}
+                  onCopy={copy}
+                  hint="Paste into Twilio Messaging Service → 'Status callback URL' (HTTP POST)."
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-secondary/30 px-3 py-2 text-[11px] text-muted-foreground">
+                  <span>Webhook status: <span className="font-medium text-foreground">{s.twilio_last_inbound_at ? "Verified · receiving messages" : "Awaiting first inbound message"}</span></span>
+                  <span>Last inbound: <span className="font-medium text-foreground">{s.twilio_last_inbound_at ? new Date(s.twilio_last_inbound_at).toLocaleString() : "—"}</span></span>
+                </div>
+              </div>
               <ActionsRow
                 onTest={() => { setProvider("twilio"); runTest("twilio_wa"); }} testing={busy === "twilio_wa"}
                 onSave={() => { setProvider("twilio"); handleSave({ provider: "twilio" }); }} saving={busy === "save"}
