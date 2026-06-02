@@ -328,11 +328,55 @@ function SettingsPage() {
               />
             </div>
 
-            {/* 2. Email SMTP — REQUIRED (single source of truth) */}
+            {/* 2. Twilio WhatsApp — SECONDARY */}
+            <div className="rounded-xl border bg-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-emerald-600" />
+                  <h3 className="font-display text-base font-semibold">WhatsApp · Twilio</h3>
+                  <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30">Secondary</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CredentialsHelpDialog
+                    url="https://console.twilio.com/"
+                    title="Twilio WhatsApp"
+                    label="Open Twilio Console"
+                    steps={[
+                      "Sign in to console.twilio.com",
+                      "Go to Messaging → Try it out → Send a WhatsApp message (sandbox) OR provision a WhatsApp-enabled sender",
+                      "Copy the Account SID and an Auth Token (or restricted API Key with Messaging scope)",
+                      "Copy your WhatsApp sender number (e.g. +14155238886 for the sandbox)",
+                      "Paste all three values back into Inboxly and press Test connection",
+                    ]}
+                  />
+                  <StatusBadge status={s.twilio_wa_status} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Secondary WhatsApp channel. Used automatically when Meta WhatsApp delivery fails (if auto-failover is on). Uses its own Twilio credentials — independent from Twilio SMS.
+              </p>
+              <ProviderHeader title="" status={s.twilio_wa_status} lastError={s.twilio_wa_last_error} lastTestedAt={s.twilio_wa_last_tested_at} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Account SID"><Input value={twSid} onChange={(e) => setTwSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
+                <Field label="Auth Token" hint={s.twilio_wa_auth_token_set ? "Saved — leave blank to keep" : "Required"}>
+                  <Input type="password" value={twToken} onChange={(e) => setTwToken(e.target.value)} placeholder={s.twilio_wa_auth_token_set ? "••••" : "Enter auth token"} />
+                </Field>
+                <Field label="WhatsApp sender number" hint="E.164, e.g. +14155238886">
+                  <Input value={twPhone} onChange={(e) => setTwPhone(e.target.value)} placeholder="+14155238886" />
+                </Field>
+              </div>
+              <ActionsRow
+                onTest={() => runTest("twilio_wa")} testing={busy === "twilio_wa"}
+                onSave={() => handleSave()} saving={busy === "save"}
+                onDisconnect={() => handleDisconnect("twilio_wa")} disconnecting={busy === "dc-twilio_wa"}
+                connected={s.twilio_wa_status === "connected"}
+              />
+            </div>
+
+            {/* 3. Email SMTP — REQUIRED (single source of truth) */}
             <EmailSmtpSection />
 
-
-            {/* 3. Twilio SMS — OPTIONAL */}
+            {/* 4. Twilio SMS — OPTIONAL */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -358,7 +402,7 @@ function SettingsPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Optional backup channel. When configured and enabled, Inboxly automatically falls back to SMS if WhatsApp delivery fails. Leaving this blank does not break any workflow.
+                Optional fallback channel — independent from Twilio WhatsApp. When configured and enabled, Inboxly falls back to SMS after both WhatsApp channels fail.
               </p>
 
               <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
@@ -373,7 +417,7 @@ function SettingsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Account SID"><Input value={tSid} onChange={(e) => setTSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
                 <Field label="Auth Token" hint={s.twilio_auth_token_set ? "Saved — leave blank to keep" : "Optional"}>
-                  <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? s.twilio_auth_token ?? "••••" : "Enter auth token"} />
+                  <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? "••••" : "Enter auth token"} />
                 </Field>
                 <Field label="Sender phone number" hint="E.164 format, e.g. +14155238886">
                   <Input value={tPhone} onChange={(e) => setTPhone(e.target.value)} placeholder="+14155238886" />
@@ -391,6 +435,21 @@ function SettingsPage() {
                 connected={s.twilio_status === "connected"}
               />
             </div>
+
+            {/* Routing & failover */}
+            <RoutingPanel
+              priority={priority}
+              setPriority={setPriority}
+              autoFailover={autoFailover}
+              setAutoFailover={setAutoFailover}
+              maxRetry={maxRetry}
+              setMaxRetry={setMaxRetry}
+              onSave={() => handleSave()}
+              saving={busy === "save"}
+            />
+
+            {/* Delivery logs */}
+            <DeliveryLogsPanel />
 
             <div className="flex items-center justify-between rounded-xl border bg-card p-4">
               <div>
