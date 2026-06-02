@@ -22,8 +22,8 @@ export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — Inboxly" }] }),
   beforeLoad: async () => {
     if (typeof window !== "undefined") {
-      const { data } = await supabase.auth.getSession();
-      if (data.session) throw redirect({ to: "/inbox" });
+      const { data } = await supabase.auth.getUser();
+      if (data.user) throw redirect({ to: "/inbox" });
     }
   },
   component: Login,
