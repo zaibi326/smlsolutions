@@ -275,3 +275,51 @@ export const clearLogs = createServerFn({ method: "POST" })
     await context.supabase.from("provider_logs").delete().eq("owner_id", context.userId);
     return { ok: true };
   });
+
+export const testTwilioWhatsApp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const s = await getRow(supabase, userId);
+    const sid = (s as any).twilio_wa_account_sid;
+    const token = (s as any).twilio_wa_auth_token;
+    if (!sid || !token) {
+      await supabase.from("whatsapp_settings").update({
+        twilio_wa_status: "invalid",
+        twilio_wa_last_error: "Missing credentials",
+        twilio_wa_last_tested_at: new Date().toISOString(),
+      }).eq("owner_id", userId);
+      return { ok: false, error: "Add Account SID and Auth Token first" };
+    }
+    try {
+      const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
+        headers: { Authorization: `Basic ${btoa(`${sid}:${token}`)}` },
+      });
+      const ok = res.ok;
+      await supabase.from("whatsapp_settings").update({
+        twilio_wa_status: ok ? "connected" : "invalid",
+        twilio_wa_last_error: ok ? null : `HTTP ${res.status}`,
+        twilio_wa_last_tested_at: new Date().toISOString(),
+      }).eq("owner_id", userId);
+      await log(supabase, userId, "twilio_wa", ok ? "info" : "error",
+        ok ? "Twilio WhatsApp OK" : `Twilio WhatsApp failed: ${res.status}`);
+      return { ok, error: ok ? null : `HTTP ${res.status}` };
+    } catch (e: any) {
+      await supabase.from("whatsapp_settings").update({
+        twilio_wa_status: "invalid",
+        twilio_wa_last_error: e.message,
+        twilio_wa_last_tested_at: new Date().toISOString(),
+      }).eq("owner_id", userId);
+      return { ok: false, error: e.message };
+    }
+  });
+
+export const getDeliveryLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("delivery_logs").select("*").eq("owner_id", context.userId)
+      .order("created_at", { ascending: false }).limit(100);
+    return { logs: data ?? [] };
+  });
+
