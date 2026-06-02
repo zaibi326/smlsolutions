@@ -102,12 +102,13 @@ function SettingsPage() {
   const disconnect = useServerFn(disconnectProvider);
   const sendTest = useServerFn(sendTestMessage);
 
-  const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "twilio");
-  // Twilio
+  const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "meta");
+  // Twilio (SMS only — WhatsApp uses Meta Cloud API)
   const [tSid, setTSid] = useState(s.twilio_account_sid ?? "");
   const [tToken, setTToken] = useState("");
   const [tPhone, setTPhone] = useState(s.twilio_phone_number ?? "");
-  // Meta
+  const [smsEnabled, setSmsEnabled] = useState<boolean>(s.sms_enabled !== false);
+  // Meta WhatsApp Cloud API (primary)
   const [mPhoneId, setMPhoneId] = useState(s.meta_phone_number_id ?? "");
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
