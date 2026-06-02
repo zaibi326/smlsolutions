@@ -723,6 +723,7 @@ function StatusMonitor({ s }: { s: any }) {
       lines: [
         ["Last tested", fmt(s.twilio_wa_last_tested_at)],
         ["Last inbound", since(s.twilio_last_inbound_at) ?? "no traffic yet"],
+        ["Webhook", s.twilio_last_inbound_at ? "verified" : "awaiting first message"],
         ["Sender number", s.twilio_wa_phone_number ?? "—"],
       ],
       err: twilioWaStatus === "connected" ? null : s.twilio_wa_last_error,
