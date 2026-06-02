@@ -249,3 +249,41 @@ function fmtSize(b?: number) {
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
   return `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
+
+function SearchHit({ index, hit }: { index: number; hit: { content: string; similarity: number } }) {
+  const [expanded, setExpanded] = useState(false);
+  const isLong = hit.content.length > 600;
+  const blob = new Blob([hit.content], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  return (
+    <li className="rounded border border-border bg-background p-3 text-sm">
+      <div className="mb-2 flex items-center justify-between text-xs">
+        <span className="font-semibold text-muted-foreground">Match #{index + 1}</span>
+        <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-primary">
+          sim {hit.similarity.toFixed(3)}
+        </span>
+      </div>
+      <ScrollArea
+        className={`w-full rounded border border-border/50 bg-muted/20 p-3 ${
+          expanded ? "max-h-[70vh]" : "max-h-48 sm:max-h-56"
+        }`}
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
+        <p className="whitespace-pre-wrap break-words text-foreground/90">{hit.content}</p>
+      </ScrollArea>
+      {isLong && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? (<><ChevronUp className="mr-1 h-3.5 w-3.5" />Collapse</>) : (<><ChevronDown className="mr-1 h-3.5 w-3.5" />Expand</>)}
+          </Button>
+          <Button size="sm" variant="ghost" asChild>
+            <a href={url} target="_blank" rel="noreferrer">
+              <ExternalLink className="mr-1 h-3.5 w-3.5" />View full
+            </a>
+          </Button>
+          <span className="text-xs text-muted-foreground">{hit.content.length} chars</span>
+        </div>
+      )}
+    </li>
+  );
+}
