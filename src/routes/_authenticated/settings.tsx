@@ -737,6 +737,57 @@ function IntegrationsPanel() {
   );
 }
 
+// Single-source-of-truth Email SMTP card, rendered inside the Communications tab.
+const EMAIL_SMTP_SPEC: ProviderSpec = {
+  id: "email_smtp",
+  title: "Email · SMTP",
+  description: "Powers appointment confirmations, reminders, follow-ups, onboarding, completion notifications and admin alerts. Configured once, used everywhere across Inboxly.",
+  icon: Mail,
+  brandClass: "from-primary/15 to-primary/5 text-primary",
+  fields: [
+    { key: "sender_name", label: "Sender Name", placeholder: "Inboxly Notifications" },
+    { key: "sender_email", label: "Sender Email", placeholder: "notify@yourdomain.com" },
+    { key: "smtp_host", label: "SMTP Host", placeholder: "smtp.gmail.com" },
+    { key: "smtp_port", label: "SMTP Port", placeholder: "587", type: "number", hint: "587 for TLS, 465 for SSL" },
+    { key: "smtp_username", label: "SMTP Username", placeholder: "your@email.com" },
+    { key: "smtp_password", label: "SMTP Password", placeholder: "App password or SMTP secret", secret: true },
+    { key: "encryption", label: "Encryption", placeholder: "tls", hint: "tls or ssl" },
+    { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where the Test Connection email is sent" },
+  ],
+  helpUrl: "https://support.google.com/mail/answer/185833",
+};
+
+function EmailSmtpSection() {
+  const { data } = useQuery(integrationsOpts);
+  const qc = useQueryClient();
+  const save = useServerFn(saveIntegration);
+  const test = useServerFn(testIntegration);
+  const disc = useServerFn(disconnectIntegration);
+  const rows: any[] = data?.integrations ?? [];
+  const row = rows.find((r) => r.provider === "email_smtp");
+  return (
+    <IntegrationCard
+      spec={EMAIL_SMTP_SPEC}
+      row={row}
+      onSave={async (config) => {
+        await save({ data: { provider: "email_smtp", config } });
+        qc.invalidateQueries({ queryKey: ["integrations"] });
+        toast.success("Email SMTP saved");
+      }}
+      onTest={async () => {
+        const r: any = await test({ data: { provider: "email_smtp" } });
+        qc.invalidateQueries({ queryKey: ["integrations"] });
+        r?.ok ? toast.success("Email SMTP connected ✓") : toast.error(r?.error ?? "Test failed");
+      }}
+      onDisconnect={async () => {
+        await disc({ data: { provider: "email_smtp" } });
+        qc.invalidateQueries({ queryKey: ["integrations"] });
+        toast.success("Email SMTP disconnected");
+      }}
+    />
+  );
+}
+
 function IntegrationCard({
   spec, row, onSave, onTest, onDisconnect,
 }: {
