@@ -37,12 +37,13 @@ export const upsertProject = createServerFn({ method: "POST" })
       due_date: z.string().optional().nullable(),
       contact_id: z.string().uuid().optional().nullable(),
       assigned_to: z.string().uuid().optional().nullable(),
+      project_value_cents: z.number().int().min(0).optional(),
+      currency: z.string().length(3).optional(),
     }).parse(i),
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
     const payload: any = { ...data, owner_id: owner };
-    // Stamp completed_at the first time a project flips to "completed".
     if (data.status === "completed") {
       payload.completed_at = new Date().toISOString();
     }
@@ -52,6 +53,106 @@ export const upsertProject = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// Re-open a completed project (resets archival + completion markers, increments counter).
+export const reopenProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid(), reason: z.string().max(500).optional() }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { data: p } = await supabaseAdmin.from("projects")
+      .select("id, owner_id, name, contact_id, reopen_count")
+      .eq("id", data.id).eq("owner_id", owner).maybeSingle();
+    if (!p) throw new Error("Project not found");
+    await supabaseAdmin.from("projects").update({
+      status: "active",
+      archived_at: null,
+      completion_workflow_at: null,
+      completed_at: null,
+      final_approval_status: "pending",
+      final_approval_at: null,
+      final_approval_by: null,
+      reopened_at: new Date().toISOString(),
+      reopen_count: (p as any).reopen_count + 1,
+    } as any).eq("id", data.id);
+    if (p.contact_id) {
+      await supabaseAdmin.from("lead_activities").insert({
+        owner_id: owner, contact_id: p.contact_id,
+        activity_type: "project_reopened",
+        description: `Project "${p.name}" was re-opened.${data.reason ? ` Reason: ${data.reason}` : ""}`,
+        metadata: { project_id: p.id, reason: data.reason ?? null } as any,
+      });
+    }
+    return { ok: true };
+  });
+
+// Final approval (manager sign-off before marking complete).
+export const approveProjectCompletion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    id: z.string().uuid(),
+    approve: z.boolean(),
+    note: z.string().max(500).optional(),
+  }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const update: any = {
+      final_approval_status: data.approve ? "approved" : "rejected",
+      final_approval_at: new Date().toISOString(),
+      final_approval_by: context.userId,
+    };
+    if (data.approve) update.status = "completed";
+    const { error } = await supabaseAdmin.from("projects").update(update).eq("id", data.id).eq("owner_id", owner);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// Capture satisfaction rating (1-5) + optional comment. Triggers testimonial logic via cron.
+export const submitProjectSatisfaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    id: z.string().uuid(),
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().max(2000).optional(),
+  }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { data: p } = await supabaseAdmin.from("projects")
+      .select("id, name, contact_id").eq("id", data.id).eq("owner_id", owner).maybeSingle();
+    if (!p) throw new Error("Project not found");
+    await supabaseAdmin.from("projects").update({
+      satisfaction_rating: data.rating,
+      satisfaction_comment: data.comment ?? null,
+      satisfaction_collected_at: new Date().toISOString(),
+    } as any).eq("id", data.id);
+    if (p.contact_id) {
+      await supabaseAdmin.from("lead_activities").insert({
+        owner_id: owner, contact_id: p.contact_id,
+        activity_type: "project_satisfaction_recorded",
+        description: `Satisfaction rating ${data.rating}/5 recorded for "${p.name}".`,
+        metadata: { project_id: p.id, rating: data.rating, comment: data.comment ?? null } as any,
+      });
+    }
+    return { ok: true };
+  });
+
+// Save a testimonial supplied by the customer (manually entered by team).
+export const recordProjectTestimonial = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    id: z.string().uuid(),
+    testimonial: z.string().min(1).max(4000),
+  }).parse(i))
+  .handler(async ({ context, data }) => {
+    const owner = await workspaceOwner(context.userId);
+    const { error } = await supabaseAdmin.from("projects").update({
+      testimonial_text: data.testimonial,
+      testimonial_collected_at: new Date().toISOString(),
+    } as any).eq("id", data.id).eq("owner_id", owner);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 
 
 export const deleteProject = createServerFn({ method: "POST" })
