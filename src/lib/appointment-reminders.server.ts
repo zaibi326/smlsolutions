@@ -1,10 +1,12 @@
 // Appointment reminder + post-meeting follow-up engine.
-// Cron-callable. Sends 24h and 1h before-meeting WhatsApp reminders, and
-// 2h after a completed meeting creates a follow-up reminder for the agent.
+// Cron-callable. Sends 24h and 1h before-meeting reminders and post-meeting
+// follow-ups via the workspace's configured channel-priority router
+// (Meta WA → Twilio WA → Twilio SMS → Email) with auto-failover and logging.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendTwilioWhatsApp, sendMetaWhatsApp, callAI } from "@/lib/ai.server";
+import { callAI } from "@/lib/ai.server";
 import { sendOwnerEmail } from "@/lib/email-sender.server";
 import { sendOwnerWhatsApp } from "@/lib/whatsapp-sender.server";
+import { sendOwnerMessageRouted } from "@/lib/comms-router.server";
 import { emitNotification } from "@/lib/notifications.server";
 
 // Resolve assigned agent's email/phone via auth.admin lookup (best-effort).
@@ -16,33 +18,6 @@ async function getAgentContact(agentUserId: string | null | undefined): Promise<
     if (!u) return null;
     return { email: u.email ?? undefined, phone: u.phone ?? u.user_metadata?.phone ?? undefined };
   } catch { return null; }
-}
-
-
-async function sendWa(ownerId: string, to: string, body: string) {
-  const { data: settings } = await supabaseAdmin
-    .from("whatsapp_settings").select("*").eq("owner_id", ownerId).maybeSingle();
-  if (!settings) return false;
-  const provider = settings.provider === "meta" ? "meta" : "twilio";
-  try {
-    if (provider === "twilio" && settings.twilio_account_sid && settings.twilio_auth_token && settings.twilio_phone_number) {
-      await sendTwilioWhatsApp({
-        accountSid: settings.twilio_account_sid, authToken: settings.twilio_auth_token,
-        fromNumber: settings.twilio_phone_number, to, body,
-      });
-      return true;
-    }
-    if (provider === "meta" && settings.meta_access_token && settings.meta_phone_number_id) {
-      await sendMetaWhatsApp({
-        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
-        to, body,
-      });
-      return true;
-    }
-  } catch (e) {
-    console.error("[appointment-reminder] send failed:", e);
-  }
-  return false;
 }
 
 export async function runAppointmentReminders() {
