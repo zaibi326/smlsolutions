@@ -152,6 +152,7 @@ export type Qualification = {
   urgency: "low" | "medium" | "high";
   service_interest?: string;
   needs_human: boolean;
+  budget_concern?: boolean;
   language: string;
   extracted: {
     name?: string;
