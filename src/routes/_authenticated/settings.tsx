@@ -827,6 +827,61 @@ function EmailSmtpSection() {
   );
 }
 
+// Opens the provider's developer console in a brand-new browser tab.
+// External consoles (Meta, Google, Microsoft, Twilio) block iframe embedding,
+// so we MUST never let them load inside the Inboxly/preview iframe.
+function CredentialsHelpDialog({
+  url, title, label, steps,
+}: { url: string; title: string; label: string; steps: string[] }) {
+  const [open, setOpen] = useState(false);
+  const openExternal = () => {
+    const w = typeof window !== "undefined"
+      ? window.open(url, "_blank", "noopener,noreferrer")
+      : null;
+    if (!w && typeof window !== "undefined") {
+      try { window.top!.location.href = url; } catch { window.location.href = url; }
+    }
+    setOpen(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button type="button" className="text-[11px] font-medium text-primary hover:underline">
+          Get credentials →
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Get credentials for {title}</DialogTitle>
+          <DialogDescription>
+            We'll open the developer console in a new browser tab. Follow these steps,
+            then paste the values back into Inboxly.
+          </DialogDescription>
+        </DialogHeader>
+        {steps.length > 0 && (
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground/90">
+            {steps.map((s, i) => <li key={i}>{s}</li>)}
+          </ol>
+        )}
+        <div className="rounded-md border bg-muted/40 p-2 text-[11px] text-muted-foreground break-all">
+          {url}
+        </div>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => { e.preventDefault(); openExternal(); }}
+          >
+            <Button>{label} ↗</Button>
+          </a>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function IntegrationCard({
   spec, row, onSave, onTest, onDisconnect,
 }: {
