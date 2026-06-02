@@ -682,24 +682,9 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     webhookPath: "/api/public/integrations/meta/webhook",
     helpUrl: "https://developers.facebook.com/apps",
   },
-  {
-    id: "email_smtp",
-    title: "Email Notifications (SMTP)",
-    description: "Send appointment confirmations, reminders, follow-ups and welcome emails from your own mailbox.",
-    icon: Mail,
-    brandClass: "from-amber-500/15 to-orange-500/10 text-amber-600",
-    fields: [
-      { key: "sender_name", label: "Sender Name", placeholder: "Inboxly Notifications" },
-      { key: "sender_email", label: "Sender Email", placeholder: "notify@yourdomain.com" },
-      { key: "smtp_host", label: "SMTP Host", placeholder: "smtp.gmail.com" },
-      { key: "smtp_port", label: "SMTP Port", placeholder: "587", type: "number", hint: "587 for TLS, 465 for SSL" },
-      { key: "smtp_username", label: "SMTP Username", placeholder: "your@email.com" },
-      { key: "smtp_password", label: "SMTP Password", placeholder: "App password or SMTP secret", secret: true },
-      { key: "encryption", label: "Encryption", placeholder: "tls", hint: "tls or ssl" },
-      { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where to send the test email when you press Test" },
-    ],
-    helpUrl: "https://support.google.com/mail/answer/185833",
-  },
+  // NOTE: email_smtp is intentionally NOT listed here. Email SMTP is the single
+  // source of truth and lives only in the Communications tab (EmailSmtpSection).
+
 ];
 
 const integrationsOpts = queryOptions({
