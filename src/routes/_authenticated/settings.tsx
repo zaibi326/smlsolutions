@@ -284,20 +284,27 @@ function SettingsPage() {
                 <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">WhatsApp · Primary</Badge>
                 <ChevronRight className="h-3 w-3" />
                 <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">Email · Required</Badge>
-                <ChevronRight className="h-3 w-3" />
-                <Badge variant="outline" className="bg-muted text-muted-foreground">SMS · Optional fallback</Badge>
+            {/* Active channels — parallel multi-channel delivery */}
+            <div className="rounded-xl border bg-card p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-medium">Active channels</div>
+                  <div className="text-xs text-muted-foreground">
+                    Every enabled & configured channel sends independently. Disable a channel to skip it without removing its credentials.
+                  </div>
+                </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Inboxly works fully with WhatsApp + Email alone. SMS is an optional backup — workflows never fail when SMS is not configured.
-              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChannelToggle label="WhatsApp · Meta" checked={metaWaEnabled} onChange={setMetaWaEnabled} />
+                <ChannelToggle label="WhatsApp · Twilio" checked={twilioWaEnabled} onChange={setTwilioWaEnabled} />
+                <ChannelToggle label="Email · SMTP" checked={emailEnabled} onChange={setEmailEnabled} />
+                <ChannelToggle label="SMS · Twilio" checked={smsEnabled} onChange={setSmsEnabled} />
+              </div>
+              <Button onClick={() => handleSave()} disabled={busy === "save"} size="sm" variant="outline">
+                {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Save channel toggles
+              </Button>
             </div>
-
-            {/* 1. Meta WhatsApp Cloud API — PRIMARY */}
-            <div className="rounded-xl border bg-card p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-primary" />
-                  <h3 className="font-display text-base font-semibold">WhatsApp · Meta Cloud API</h3>
                   <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
                 </div>
                 <div className="flex items-center gap-2">
