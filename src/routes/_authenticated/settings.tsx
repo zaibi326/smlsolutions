@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import {
   getSettings, saveSettings, disconnectProvider,
-  testTwilio, testMeta, testAI, sendTestMessage, getLogs, clearLogs,
+  testTwilio, testMeta, testAI, testTwilioWhatsApp, sendTestMessage,
+  getLogs, clearLogs, getDeliveryLogs,
 } from "@/lib/settings.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,6 +103,7 @@ function SettingsPage() {
   const testA = useServerFn(testAI);
   const disconnect = useServerFn(disconnectProvider);
   const sendTest = useServerFn(sendTestMessage);
+  const testTw = useServerFn(testTwilioWhatsApp);
 
   const [provider, setProvider] = useState<"twilio" | "meta">((s.provider as any) ?? "meta");
   // Twilio (SMS only — WhatsApp uses Meta Cloud API)
@@ -109,11 +111,23 @@ function SettingsPage() {
   const [tToken, setTToken] = useState("");
   const [tPhone, setTPhone] = useState(s.twilio_phone_number ?? "");
   const [smsEnabled, setSmsEnabled] = useState<boolean>(s.sms_enabled !== false);
+  // Twilio WhatsApp (separate credentials, secondary channel)
+  const [twSid, setTwSid] = useState(s.twilio_wa_account_sid ?? "");
+  const [twToken, setTwToken] = useState("");
+  const [twPhone, setTwPhone] = useState(s.twilio_wa_phone_number ?? "");
   // Meta WhatsApp Cloud API (primary)
   const [mPhoneId, setMPhoneId] = useState(s.meta_phone_number_id ?? "");
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
   const [mVerify, setMVerify] = useState(s.webhook_verify_token ?? "");
+  // Routing & failover
+  const DEFAULT_PRIORITY = ["meta_whatsapp", "twilio_whatsapp", "twilio_sms", "email"] as const;
+  type Channel = typeof DEFAULT_PRIORITY[number];
+  const [priority, setPriority] = useState<Channel[]>(
+    (s.channel_priority as Channel[] | undefined) ?? [...DEFAULT_PRIORITY],
+  );
+  const [autoFailover, setAutoFailover] = useState<boolean>(s.auto_failover !== false);
+  const [maxRetry, setMaxRetry] = useState<number>(s.max_retry_attempts ?? 2);
   // Agent
   const [aiProvider, setAiProvider] = useState<string>(s.ai_provider ?? "lovable");
   const [aiKey, setAiKey] = useState("");
@@ -139,6 +153,9 @@ function SettingsPage() {
         twilio_auth_token: tToken || undefined,
         twilio_phone_number: tPhone || null,
         sms_enabled: smsEnabled,
+        twilio_wa_account_sid: twSid || null,
+        twilio_wa_auth_token: twToken || undefined,
+        twilio_wa_phone_number: twPhone || null,
         meta_phone_number_id: mPhoneId || null,
         meta_business_account_id: mBaId || null,
         meta_access_token: mToken || undefined,
@@ -147,21 +164,27 @@ function SettingsPage() {
         ai_api_key: aiKey || undefined,
         ai_model: aiModel,
         ai_voice_replies: voice,
+        channel_priority: priority,
+        auto_failover: autoFailover,
+        max_retry_attempts: maxRetry,
         ...extra,
       }});
-      setTToken(""); setMToken(""); setAiKey("");
+      setTToken(""); setTwToken(""); setMToken(""); setAiKey("");
       refresh();
       toast.success("Settings saved");
     } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
     finally { setBusy(null); }
   };
 
-  const runTest = async (which: "twilio" | "meta" | "ai") => {
+  const runTest = async (which: "twilio" | "twilio_wa" | "meta" | "ai") => {
     setBusy(which);
     try {
       // Save pending values first so the test sees the latest creds
       await handleSave();
-      const fn = which === "twilio" ? testT : which === "meta" ? testM : testA;
+      const fn = which === "twilio" ? testT
+        : which === "twilio_wa" ? testTw
+        : which === "meta" ? testM
+        : testA;
       const r: any = await fn({});
       r?.ok ? toast.success(`${which.toUpperCase()} connection OK`) : toast.error(r?.error ?? `${which} test failed`);
       refresh();
@@ -169,7 +192,7 @@ function SettingsPage() {
     finally { setBusy(null); }
   };
 
-  const handleDisconnect = async (p: "twilio" | "meta" | "ai") => {
+  const handleDisconnect = async (p: "twilio" | "twilio_wa" | "meta" | "ai") => {
     setBusy(`dc-${p}`);
     try { await disconnect({ data: { provider: p } }); refresh(); toast.success(`${p} disconnected`); }
     catch (e: any) { toast.error(e?.message); }
@@ -305,11 +328,55 @@ function SettingsPage() {
               />
             </div>
 
-            {/* 2. Email SMTP — REQUIRED (single source of truth) */}
+            {/* 2. Twilio WhatsApp — SECONDARY */}
+            <div className="rounded-xl border bg-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-emerald-600" />
+                  <h3 className="font-display text-base font-semibold">WhatsApp · Twilio</h3>
+                  <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30">Secondary</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CredentialsHelpDialog
+                    url="https://console.twilio.com/"
+                    title="Twilio WhatsApp"
+                    label="Open Twilio Console"
+                    steps={[
+                      "Sign in to console.twilio.com",
+                      "Go to Messaging → Try it out → Send a WhatsApp message (sandbox) OR provision a WhatsApp-enabled sender",
+                      "Copy the Account SID and an Auth Token (or restricted API Key with Messaging scope)",
+                      "Copy your WhatsApp sender number (e.g. +14155238886 for the sandbox)",
+                      "Paste all three values back into Inboxly and press Test connection",
+                    ]}
+                  />
+                  <StatusBadge status={s.twilio_wa_status} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Secondary WhatsApp channel. Used automatically when Meta WhatsApp delivery fails (if auto-failover is on). Uses its own Twilio credentials — independent from Twilio SMS.
+              </p>
+              <ProviderHeader title="" status={s.twilio_wa_status} lastError={s.twilio_wa_last_error} lastTestedAt={s.twilio_wa_last_tested_at} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Account SID"><Input value={twSid} onChange={(e) => setTwSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
+                <Field label="Auth Token" hint={s.twilio_wa_auth_token_set ? "Saved — leave blank to keep" : "Required"}>
+                  <Input type="password" value={twToken} onChange={(e) => setTwToken(e.target.value)} placeholder={s.twilio_wa_auth_token_set ? "••••" : "Enter auth token"} />
+                </Field>
+                <Field label="WhatsApp sender number" hint="E.164, e.g. +14155238886">
+                  <Input value={twPhone} onChange={(e) => setTwPhone(e.target.value)} placeholder="+14155238886" />
+                </Field>
+              </div>
+              <ActionsRow
+                onTest={() => runTest("twilio_wa")} testing={busy === "twilio_wa"}
+                onSave={() => handleSave()} saving={busy === "save"}
+                onDisconnect={() => handleDisconnect("twilio_wa")} disconnecting={busy === "dc-twilio_wa"}
+                connected={s.twilio_wa_status === "connected"}
+              />
+            </div>
+
+            {/* 3. Email SMTP — REQUIRED (single source of truth) */}
             <EmailSmtpSection />
 
-
-            {/* 3. Twilio SMS — OPTIONAL */}
+            {/* 4. Twilio SMS — OPTIONAL */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -335,7 +402,7 @@ function SettingsPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Optional backup channel. When configured and enabled, Inboxly automatically falls back to SMS if WhatsApp delivery fails. Leaving this blank does not break any workflow.
+                Optional fallback channel — independent from Twilio WhatsApp. When configured and enabled, Inboxly falls back to SMS after both WhatsApp channels fail.
               </p>
 
               <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
@@ -350,7 +417,7 @@ function SettingsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Account SID"><Input value={tSid} onChange={(e) => setTSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" /></Field>
                 <Field label="Auth Token" hint={s.twilio_auth_token_set ? "Saved — leave blank to keep" : "Optional"}>
-                  <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? s.twilio_auth_token ?? "••••" : "Enter auth token"} />
+                  <Input type="password" value={tToken} onChange={(e) => setTToken(e.target.value)} placeholder={s.twilio_auth_token_set ? "••••" : "Enter auth token"} />
                 </Field>
                 <Field label="Sender phone number" hint="E.164 format, e.g. +14155238886">
                   <Input value={tPhone} onChange={(e) => setTPhone(e.target.value)} placeholder="+14155238886" />
@@ -368,6 +435,21 @@ function SettingsPage() {
                 connected={s.twilio_status === "connected"}
               />
             </div>
+
+            {/* Routing & failover */}
+            <RoutingPanel
+              priority={priority}
+              setPriority={setPriority}
+              autoFailover={autoFailover}
+              setAutoFailover={setAutoFailover}
+              maxRetry={maxRetry}
+              setMaxRetry={setMaxRetry}
+              onSave={() => handleSave()}
+              saving={busy === "save"}
+            />
+
+            {/* Delivery logs */}
+            <DeliveryLogsPanel />
 
             <div className="flex items-center justify-between rounded-xl border bg-card p-4">
               <div>
@@ -1473,3 +1555,139 @@ function NotificationsPanel() {
     </div>
   );
 }
+
+const CHANNEL_LABELS: Record<string, string> = {
+  meta_whatsapp: "WhatsApp · Meta",
+  twilio_whatsapp: "WhatsApp · Twilio",
+  twilio_sms: "SMS · Twilio",
+  email: "Email",
+};
+
+function RoutingPanel({
+  priority, setPriority, autoFailover, setAutoFailover, maxRetry, setMaxRetry, onSave, saving,
+}: {
+  priority: string[];
+  setPriority: (v: any) => void;
+  autoFailover: boolean;
+  setAutoFailover: (v: boolean) => void;
+  maxRetry: number;
+  setMaxRetry: (v: number) => void;
+  onSave: () => void;
+  saving: boolean;
+}) {
+  const move = (i: number, dir: -1 | 1) => {
+    const next = [...priority];
+    const j = i + dir;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    setPriority(next);
+  };
+  return (
+    <div className="rounded-xl border bg-card p-5 space-y-4">
+      <div className="flex items-center gap-2">
+        <Activity className="h-4 w-4 text-primary" />
+        <h3 className="font-display text-base font-semibold">Routing & failover</h3>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Drag-order channels (top first). When a channel fails after all retries, Inboxly tries the next one — if auto-failover is on.
+      </p>
+      <div className="space-y-2">
+        {priority.map((ch, i) => (
+          <div key={ch} className="flex items-center justify-between rounded-md border bg-background/40 p-2 text-sm">
+            <div className="flex items-center gap-3">
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
+              <span className="font-medium">{CHANNEL_LABELS[ch] ?? ch}</span>
+            </div>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</Button>
+              <Button variant="ghost" size="sm" onClick={() => move(i, 1)} disabled={i === priority.length - 1}>↓</Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+          <div>
+            <div className="text-sm font-medium">Auto-failover</div>
+            <div className="text-xs text-muted-foreground">Try next channel on delivery failure.</div>
+          </div>
+          <Switch checked={autoFailover} onCheckedChange={setAutoFailover} />
+        </div>
+        <div className="rounded-lg border bg-muted/30 p-3">
+          <Label className="text-xs font-medium">Max retry attempts per channel</Label>
+          <Input
+            type="number" min={1} max={5}
+            value={maxRetry}
+            onChange={(e) => setMaxRetry(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
+            className="mt-1"
+          />
+        </div>
+      </div>
+      <Button onClick={onSave} disabled={saving} className="gradient-brand border-0 text-white">
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
+        Save routing
+      </Button>
+    </div>
+  );
+}
+
+const deliveryLogsOpts = queryOptions({
+  queryKey: ["delivery-logs"],
+  queryFn: () => getDeliveryLogs(),
+  refetchInterval: 8000,
+});
+
+function DeliveryLogsPanel() {
+  const { data, refetch, isFetching } = useQuery(deliveryLogsOpts);
+  const logs = (data?.logs ?? []) as any[];
+  return (
+    <div className="rounded-xl border bg-card">
+      <div className="flex items-center justify-between border-b p-4">
+        <div>
+          <h3 className="font-display text-base font-semibold">Delivery logs</h3>
+          <p className="text-xs text-muted-foreground">Every send attempt across channels · last 100</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          {isFetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCw className="h-3 w-3" />} Refresh
+        </Button>
+      </div>
+      <div className="max-h-[360px] overflow-auto">
+        {logs.length === 0 ? (
+          <div className="p-6 text-center text-xs text-muted-foreground">No delivery attempts yet.</div>
+        ) : (
+          <table className="w-full text-xs">
+            <thead className="bg-muted/40 text-left">
+              <tr>
+                <th className="px-3 py-2">Time</th>
+                <th className="px-3 py-2">Channel</th>
+                <th className="px-3 py-2">To</th>
+                <th className="px-3 py-2">Try</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Error</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map((l) => (
+                <tr key={l.id} className="border-t border-border/60">
+                  <td className="px-3 py-1.5 text-muted-foreground">{new Date(l.created_at).toLocaleTimeString()}</td>
+                  <td className="px-3 py-1.5">{CHANNEL_LABELS[l.channel] ?? l.channel}</td>
+                  <td className="px-3 py-1.5 font-mono">{l.to_address}</td>
+                  <td className="px-3 py-1.5">{l.attempt}</td>
+                  <td className="px-3 py-1.5">
+                    <Badge variant="outline" className={cn(
+                      l.status === "sent" ? "border-success/40 text-success"
+                      : l.status === "failed" ? "border-destructive/40 text-destructive"
+                      : "border-amber-500/40 text-amber-600",
+                    )}>{l.status}</Badge>
+                  </td>
+                  <td className="px-3 py-1.5 text-destructive/80">{l.error ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
