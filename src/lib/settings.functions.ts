@@ -74,7 +74,7 @@ export const saveSettings = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     // Drop empty-string secrets so we don't overwrite existing values with blanks
     const patch: any = { ...data };
-    for (const k of ["twilio_auth_token", "meta_access_token", "ai_api_key"]) {
+    for (const k of ["twilio_auth_token", "twilio_wa_auth_token", "meta_access_token", "ai_api_key"]) {
       if (patch[k] === "" || patch[k] == null) delete patch[k];
     }
     const { error } = await supabase.from("whatsapp_settings").update(patch).eq("owner_id", userId);
