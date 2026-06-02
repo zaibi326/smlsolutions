@@ -126,6 +126,12 @@ function SettingsPage() {
   const [priority, setPriority] = useState<Channel[]>(
     (s.channel_priority as Channel[] | undefined) ?? [...DEFAULT_PRIORITY],
   );
+  const [routingMode, setRoutingMode] = useState<"parallel" | "failover">(
+    (s.routing_mode as any) ?? "parallel",
+  );
+  const [metaWaEnabled, setMetaWaEnabled] = useState<boolean>(s.meta_wa_enabled !== false);
+  const [twilioWaEnabled, setTwilioWaEnabled] = useState<boolean>(s.twilio_wa_enabled !== false);
+  const [emailEnabled, setEmailEnabled] = useState<boolean>(s.email_enabled !== false);
   const [autoFailover, setAutoFailover] = useState<boolean>(s.auto_failover !== false);
   const [maxRetry, setMaxRetry] = useState<number>(s.max_retry_attempts ?? 2);
   // Agent
@@ -167,6 +173,10 @@ function SettingsPage() {
         channel_priority: priority,
         auto_failover: autoFailover,
         max_retry_attempts: maxRetry,
+        routing_mode: routingMode,
+        meta_wa_enabled: metaWaEnabled,
+        twilio_wa_enabled: twilioWaEnabled,
+        email_enabled: emailEnabled,
         ...extra,
       }});
       setTToken(""); setTwToken(""); setMToken(""); setAiKey("");
@@ -267,22 +277,27 @@ function SettingsPage() {
 
           {/* Communications: WhatsApp (primary) · Email (required) · SMS (optional) */}
           <TabsContent value="providers" className="space-y-4">
-            {/* Channel priority banner */}
-            <div className="rounded-xl border bg-card p-4">
-              <div className="text-sm font-medium">Channel priority</div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">WhatsApp · Primary</Badge>
-                <ChevronRight className="h-3 w-3" />
-                <Badge className="bg-primary/15 text-primary border-primary/30" variant="outline">Email · Required</Badge>
-                <ChevronRight className="h-3 w-3" />
-                <Badge variant="outline" className="bg-muted text-muted-foreground">SMS · Optional fallback</Badge>
+            {/* Active channels — parallel multi-channel delivery */}
+            <div className="rounded-xl border bg-card p-4 space-y-3">
+              <div>
+                <div className="text-sm font-medium">Active channels</div>
+                <div className="text-xs text-muted-foreground">
+                  Every enabled & configured channel sends independently. Disable a channel to skip it without removing its credentials.
+                </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Inboxly works fully with WhatsApp + Email alone. SMS is an optional backup — workflows never fail when SMS is not configured.
-              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChannelToggle label="WhatsApp · Meta" checked={metaWaEnabled} onChange={setMetaWaEnabled} />
+                <ChannelToggle label="WhatsApp · Twilio" checked={twilioWaEnabled} onChange={setTwilioWaEnabled} />
+                <ChannelToggle label="Email · SMTP" checked={emailEnabled} onChange={setEmailEnabled} />
+                <ChannelToggle label="SMS · Twilio" checked={smsEnabled} onChange={setSmsEnabled} />
+              </div>
+              <Button onClick={() => handleSave()} disabled={busy === "save"} size="sm" variant="outline">
+                {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Save channel toggles
+              </Button>
             </div>
 
-            {/* 1. Meta WhatsApp Cloud API — PRIMARY */}
+            {/* 1. Meta WhatsApp Cloud API */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -436,8 +451,10 @@ function SettingsPage() {
               />
             </div>
 
-            {/* Routing & failover */}
+            {/* Advanced routing — optional failover mode */}
             <RoutingPanel
+              mode={routingMode}
+              setMode={setRoutingMode}
               priority={priority}
               setPriority={setPriority}
               autoFailover={autoFailover}
@@ -1563,9 +1580,20 @@ const CHANNEL_LABELS: Record<string, string> = {
   email: "Email",
 };
 
+function ChannelToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-lg border bg-background/40 p-3 text-sm">
+      <span className="font-medium">{label}</span>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </label>
+  );
+}
+
 function RoutingPanel({
-  priority, setPriority, autoFailover, setAutoFailover, maxRetry, setMaxRetry, onSave, saving,
+  mode, setMode, priority, setPriority, autoFailover, setAutoFailover, maxRetry, setMaxRetry, onSave, saving,
 }: {
+  mode: "parallel" | "failover";
+  setMode: (v: "parallel" | "failover") => void;
   priority: string[];
   setPriority: (v: any) => void;
   autoFailover: boolean;
@@ -1586,43 +1614,64 @@ function RoutingPanel({
     <div className="rounded-xl border bg-card p-5 space-y-4">
       <div className="flex items-center gap-2">
         <Activity className="h-4 w-4 text-primary" />
-        <h3 className="font-display text-base font-semibold">Routing & failover</h3>
+        <h3 className="font-display text-base font-semibold">Advanced routing</h3>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Drag-order channels (top first). When a channel fails after all retries, Inboxly tries the next one — if auto-failover is on.
-      </p>
-      <div className="space-y-2">
-        {priority.map((ch, i) => (
-          <div key={ch} className="flex items-center justify-between rounded-md border bg-background/40 p-2 text-sm">
-            <div className="flex items-center gap-3">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
-              <span className="font-medium">{CHANNEL_LABELS[ch] ?? ch}</span>
-            </div>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</Button>
-              <Button variant="ghost" size="sm" onClick={() => move(i, 1)} disabled={i === priority.length - 1}>↓</Button>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${mode === "parallel" ? "border-primary bg-primary/5" : "bg-background/40"}`}>
+          <input type="radio" name="routing-mode" checked={mode === "parallel"} onChange={() => setMode("parallel")} className="mt-1" />
           <div>
-            <div className="text-sm font-medium">Auto-failover</div>
-            <div className="text-xs text-muted-foreground">Try next channel on delivery failure.</div>
+            <div className="text-sm font-medium">Parallel multi-channel (default)</div>
+            <div className="text-xs text-muted-foreground">Send via every enabled & configured channel independently. Recommended.</div>
           </div>
-          <Switch checked={autoFailover} onCheckedChange={setAutoFailover} />
-        </div>
-        <div className="rounded-lg border bg-muted/30 p-3">
-          <Label className="text-xs font-medium">Max retry attempts per channel</Label>
-          <Input
-            type="number" min={1} max={5}
-            value={maxRetry}
-            onChange={(e) => setMaxRetry(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
-            className="mt-1"
-          />
-        </div>
+        </label>
+        <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${mode === "failover" ? "border-primary bg-primary/5" : "bg-background/40"}`}>
+          <input type="radio" name="routing-mode" checked={mode === "failover"} onChange={() => setMode("failover")} className="mt-1" />
+          <div>
+            <div className="text-sm font-medium">Priority failover</div>
+            <div className="text-xs text-muted-foreground">Try one channel at a time in the order below. Falls back on failure.</div>
+          </div>
+        </label>
       </div>
+
+      {mode === "failover" && (
+        <>
+          <p className="text-xs text-muted-foreground">Order channels (top first). Disabled channels are skipped.</p>
+          <div className="space-y-2">
+            {priority.map((ch, i) => (
+              <div key={ch} className="flex items-center justify-between rounded-md border bg-background/40 p-2 text-sm">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
+                  <span className="font-medium">{CHANNEL_LABELS[ch] ?? ch}</span>
+                </div>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</Button>
+                  <Button variant="ghost" size="sm" onClick={() => move(i, 1)} disabled={i === priority.length - 1}>↓</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+              <div>
+                <div className="text-sm font-medium">Auto-failover</div>
+                <div className="text-xs text-muted-foreground">Try next channel on delivery failure.</div>
+              </div>
+              <Switch checked={autoFailover} onCheckedChange={setAutoFailover} />
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <Label className="text-xs font-medium">Max retry attempts per channel</Label>
+              <Input
+                type="number" min={1} max={5}
+                value={maxRetry}
+                onChange={(e) => setMaxRetry(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
+                className="mt-1"
+              />
+            </div>
+          </div>
+        </>
+      )}
+
       <Button onClick={onSave} disabled={saving} className="gradient-brand border-0 text-white">
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
         Save routing

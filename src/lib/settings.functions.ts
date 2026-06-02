@@ -61,6 +61,10 @@ const saveSchema = z.object({
   channel_priority: z.array(CHANNEL).min(1).max(4).optional(),
   auto_failover: z.boolean().optional(),
   max_retry_attempts: z.number().int().min(1).max(5).optional(),
+  routing_mode: z.enum(["parallel", "failover"]).optional(),
+  meta_wa_enabled: z.boolean().optional(),
+  twilio_wa_enabled: z.boolean().optional(),
+  email_enabled: z.boolean().optional(),
   // Misc
   ai_voice_replies: z.boolean().optional(),
   sms_enabled: z.boolean().optional(),
