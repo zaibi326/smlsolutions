@@ -654,6 +654,16 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/google/callback",
     helpUrl: "https://console.cloud.google.com/apis/credentials",
+    helpLabel: "Open Google Cloud Console",
+    helpSteps: [
+      "Open Google Cloud Console (new tab)",
+      "Create or select a project",
+      "Enable the Google Calendar API",
+      "Create OAuth 2.0 Client credentials (Web application)",
+      "Add the redirect URI shown above to Authorized redirect URIs",
+      "Copy the Client ID and Client Secret",
+      "Paste both back into Inboxly and complete the OAuth flow",
+    ],
   },
   {
     id: "outlook_calendar",
@@ -669,6 +679,16 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/outlook/callback",
     helpUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    helpLabel: "Open Microsoft Entra",
+    helpSteps: [
+      "Open Microsoft Entra → App registrations (new tab)",
+      "Create a new App registration (single or multi-tenant)",
+      "Add the redirect URI shown above under Authentication → Web",
+      "Generate a Client Secret under Certificates & secrets",
+      "Grant Calendars.ReadWrite + offline_access API permissions and admin-consent if required",
+      "Copy the Application (Client) ID, Tenant ID and Secret Value",
+      "Paste them back into Inboxly and complete the OAuth flow",
+    ],
   },
   {
     id: "meta_messenger",
@@ -684,10 +704,19 @@ const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     webhookPath: "/api/public/integrations/meta/webhook",
     helpUrl: "https://developers.facebook.com/apps",
+    helpLabel: "Open Meta for Developers",
+    helpSteps: [
+      "Create a Meta App at developers.facebook.com/apps (new tab)",
+      "Add the Messenger and/or Instagram Messaging product",
+      "Connect your Facebook Page and Instagram Business account",
+      "Generate a long-lived Page Access Token",
+      "Copy your Facebook Page ID and (optional) Instagram Business Account ID",
+      "Set a Webhook Verify Token of your choice and paste the webhook URL above into Meta",
+      "Paste all credentials back into Inboxly and press Test connection",
+    ],
   },
   // NOTE: email_smtp is intentionally NOT listed here. Email SMTP is the single
   // source of truth and lives only in the Communications tab (EmailSmtpSection).
-
 ];
 
 const integrationsOpts = queryOptions({
