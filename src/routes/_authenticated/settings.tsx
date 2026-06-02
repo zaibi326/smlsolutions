@@ -787,6 +787,13 @@ const EMAIL_SMTP_SPEC: ProviderSpec = {
     { key: "test_email", label: "Test Email Address", placeholder: "you@yourdomain.com", hint: "Where the Test Connection email is sent" },
   ],
   helpUrl: "https://support.google.com/mail/answer/185833",
+  helpLabel: "Open SMTP help",
+  helpSteps: [
+    "For Gmail: enable 2-Step Verification and create an App Password",
+    "For other providers: find SMTP host, port and credentials in your mailbox settings",
+    "Use port 587 with TLS, or 465 with SSL",
+    "Paste the values back into Inboxly and press Test connection",
+  ],
 };
 
 function EmailSmtpSection() {
