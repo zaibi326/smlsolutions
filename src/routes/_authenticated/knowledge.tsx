@@ -193,15 +193,7 @@ function KnowledgePage() {
             {hits && hits.length > 0 && (
               <ul className="mt-3 space-y-2">
                 {hits.map((h, i) => (
-                  <li key={i} className="rounded border border-border bg-background p-3 text-sm">
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-semibold text-muted-foreground">Match #{i + 1}</span>
-                      <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-primary">
-                        sim {h.similarity.toFixed(3)}
-                      </span>
-                    </div>
-                    <p className="whitespace-pre-wrap text-foreground/90">{h.content}</p>
-                  </li>
+                  <SearchHit key={i} index={i} hit={h} />
                 ))}
               </ul>
             )}
