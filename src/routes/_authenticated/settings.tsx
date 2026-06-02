@@ -1555,3 +1555,139 @@ function NotificationsPanel() {
     </div>
   );
 }
+
+const CHANNEL_LABELS: Record<string, string> = {
+  meta_whatsapp: "WhatsApp · Meta",
+  twilio_whatsapp: "WhatsApp · Twilio",
+  twilio_sms: "SMS · Twilio",
+  email: "Email",
+};
+
+function RoutingPanel({
+  priority, setPriority, autoFailover, setAutoFailover, maxRetry, setMaxRetry, onSave, saving,
+}: {
+  priority: string[];
+  setPriority: (v: any) => void;
+  autoFailover: boolean;
+  setAutoFailover: (v: boolean) => void;
+  maxRetry: number;
+  setMaxRetry: (v: number) => void;
+  onSave: () => void;
+  saving: boolean;
+}) {
+  const move = (i: number, dir: -1 | 1) => {
+    const next = [...priority];
+    const j = i + dir;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    setPriority(next);
+  };
+  return (
+    <div className="rounded-xl border bg-card p-5 space-y-4">
+      <div className="flex items-center gap-2">
+        <Activity className="h-4 w-4 text-primary" />
+        <h3 className="font-display text-base font-semibold">Routing & failover</h3>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Drag-order channels (top first). When a channel fails after all retries, Inboxly tries the next one — if auto-failover is on.
+      </p>
+      <div className="space-y-2">
+        {priority.map((ch, i) => (
+          <div key={ch} className="flex items-center justify-between rounded-md border bg-background/40 p-2 text-sm">
+            <div className="flex items-center gap-3">
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
+              <span className="font-medium">{CHANNEL_LABELS[ch] ?? ch}</span>
+            </div>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</Button>
+              <Button variant="ghost" size="sm" onClick={() => move(i, 1)} disabled={i === priority.length - 1}>↓</Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+          <div>
+            <div className="text-sm font-medium">Auto-failover</div>
+            <div className="text-xs text-muted-foreground">Try next channel on delivery failure.</div>
+          </div>
+          <Switch checked={autoFailover} onCheckedChange={setAutoFailover} />
+        </div>
+        <div className="rounded-lg border bg-muted/30 p-3">
+          <Label className="text-xs font-medium">Max retry attempts per channel</Label>
+          <Input
+            type="number" min={1} max={5}
+            value={maxRetry}
+            onChange={(e) => setMaxRetry(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
+            className="mt-1"
+          />
+        </div>
+      </div>
+      <Button onClick={onSave} disabled={saving} className="gradient-brand border-0 text-white">
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
+        Save routing
+      </Button>
+    </div>
+  );
+}
+
+const deliveryLogsOpts = queryOptions({
+  queryKey: ["delivery-logs"],
+  queryFn: () => getDeliveryLogs(),
+  refetchInterval: 8000,
+});
+
+function DeliveryLogsPanel() {
+  const { data, refetch, isFetching } = useQuery(deliveryLogsOpts);
+  const logs = (data?.logs ?? []) as any[];
+  return (
+    <div className="rounded-xl border bg-card">
+      <div className="flex items-center justify-between border-b p-4">
+        <div>
+          <h3 className="font-display text-base font-semibold">Delivery logs</h3>
+          <p className="text-xs text-muted-foreground">Every send attempt across channels · last 100</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          {isFetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCw className="h-3 w-3" />} Refresh
+        </Button>
+      </div>
+      <div className="max-h-[360px] overflow-auto">
+        {logs.length === 0 ? (
+          <div className="p-6 text-center text-xs text-muted-foreground">No delivery attempts yet.</div>
+        ) : (
+          <table className="w-full text-xs">
+            <thead className="bg-muted/40 text-left">
+              <tr>
+                <th className="px-3 py-2">Time</th>
+                <th className="px-3 py-2">Channel</th>
+                <th className="px-3 py-2">To</th>
+                <th className="px-3 py-2">Try</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Error</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map((l) => (
+                <tr key={l.id} className="border-t border-border/60">
+                  <td className="px-3 py-1.5 text-muted-foreground">{new Date(l.created_at).toLocaleTimeString()}</td>
+                  <td className="px-3 py-1.5">{CHANNEL_LABELS[l.channel] ?? l.channel}</td>
+                  <td className="px-3 py-1.5 font-mono">{l.to_address}</td>
+                  <td className="px-3 py-1.5">{l.attempt}</td>
+                  <td className="px-3 py-1.5">
+                    <Badge variant="outline" className={cn(
+                      l.status === "sent" ? "border-success/40 text-success"
+                      : l.status === "failed" ? "border-destructive/40 text-destructive"
+                      : "border-amber-500/40 text-amber-600",
+                    )}>{l.status}</Badge>
+                  </td>
+                  <td className="px-3 py-1.5 text-destructive/80">{l.error ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
