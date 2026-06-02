@@ -317,7 +317,22 @@ function SettingsPage() {
                   <h3 className="font-display text-base font-semibold">SMS · Twilio</h3>
                   <Badge variant="outline" className="bg-muted text-muted-foreground">Optional</Badge>
                 </div>
-                <StatusBadge status={s.twilio_status} />
+                <div className="flex items-center gap-2">
+                  <CredentialsHelpDialog
+                    url="https://console.twilio.com/"
+                    title="Twilio SMS"
+                    label="Open Twilio Console"
+                    steps={[
+                      "Open console.twilio.com (new tab) and sign in",
+                      "Copy your Account SID from the dashboard",
+                      "Create an Auth Token or restricted API Key with Messaging permissions",
+                      "Buy or pick an SMS-capable phone number under Phone Numbers → Active numbers",
+                      "Enable SMS Pumping Protection and review SMS Geo Permissions before going live",
+                      "Paste Account SID, Auth Token and sender number back into Inboxly",
+                    ]}
+                  />
+                  <StatusBadge status={s.twilio_status} />
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Optional backup channel. When configured and enabled, Inboxly automatically falls back to SMS if WhatsApp delivery fails. Leaving this blank does not break any workflow.
