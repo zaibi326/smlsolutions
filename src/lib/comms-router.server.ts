@@ -176,9 +176,24 @@ async function attempt(
   }
 }
 
+function isChannelEnabled(channel: CommsChannel, s: any): boolean {
+  if (channel === "meta_whatsapp") return s.meta_wa_enabled !== false;
+  if (channel === "twilio_whatsapp") return s.twilio_wa_enabled !== false;
+  if (channel === "twilio_sms") return s.sms_enabled !== false;
+  if (channel === "email") return s.email_enabled !== false;
+  return false;
+}
+
 /**
- * Send a message across the workspace's configured channels with priority-
- * ordered failover. SMS and Email skip silently if not configured.
+ * Send a message across the workspace's configured channels.
+ *
+ * Default mode is "parallel" — every enabled & configured channel sends
+ * independently. A disabled channel is skipped silently. The send is
+ * considered successful if at least one channel delivers.
+ *
+ * Advanced mode "failover" preserves the original priority-ordered behavior:
+ * try channels in `channel_priority` order, with retries, stopping on first
+ * success.
  */
 export async function sendOwnerMessageRouted(
   args: SendOwnerMessageArgs,
@@ -193,51 +208,72 @@ export async function sendOwnerMessageRouted(
     return { ok: false, attempts: [], error: "Workspace has no comms settings" };
   }
 
-  const priority: CommsChannel[] =
-    (args.channels && args.channels.length > 0
+  const s: any = settings;
+  const mode: "parallel" | "failover" =
+    s.routing_mode === "failover" ? "failover" : "parallel";
+  const all: CommsChannel[] =
+    args.channels && args.channels.length > 0
       ? args.channels
-      : ((settings as any).channel_priority as CommsChannel[])) ?? DEFAULT_PRIORITY;
-  const autoFailover = (settings as any).auto_failover !== false;
-  const maxAttempts = Math.max(1, Math.min(5, (settings as any).max_retry_attempts ?? 2));
-
+      : (s.channel_priority as CommsChannel[]) ?? DEFAULT_PRIORITY;
+  const channels = all.filter((c) => isChannelEnabled(c, s));
   const attempts: SendOwnerMessageResult["attempts"] = [];
   const toAddr = args.to.phone ?? args.to.email ?? "";
 
-  for (const channel of priority) {
-    for (let n = 1; n <= maxAttempts; n++) {
-      const r = await attempt(channel, args, settings);
-      if (r.ok) {
-        attempts.push({ channel, attempt: n, status: "sent" });
+  // ---- PARALLEL (default) ----
+  if (mode === "parallel") {
+    const results = await Promise.all(
+      channels.map(async (channel) => {
+        const r = await attempt(channel, args, s);
+        const isSkip = !r.ok && /no phone|no email|disabled|not configured|skipped/i.test((r as any).error ?? "");
+        const status: "sent" | "failed" | "skipped" = r.ok ? "sent" : isSkip ? "skipped" : "failed";
         await log({
           ownerId: args.ownerId,
           contactId: args.contactId,
           to: toAddr,
           channel,
-          attempt: n,
-          status: "sent",
-          providerMessageId: r.id ?? null,
+          attempt: 1,
+          status,
+          providerMessageId: r.ok ? r.id ?? null : null,
+          error: r.ok ? null : (r as any).error,
           body: args.body,
+        });
+        return { channel, attempt: 1, status, error: r.ok ? undefined : (r as any).error };
+      }),
+    );
+    attempts.push(...results);
+    const firstSent = results.find((r) => r.status === "sent");
+    if (firstSent) return { ok: true, channel: firstSent.channel, attempts };
+    return {
+      ok: false,
+      attempts,
+      error: attempts.length ? "All enabled channels failed" : "No channel enabled",
+    };
+  }
+
+  // ---- FAILOVER (advanced, priority-ordered) ----
+  const maxAttempts = Math.max(1, Math.min(5, s.max_retry_attempts ?? 2));
+  const autoFailover = s.auto_failover !== false;
+
+  for (const channel of channels) {
+    for (let n = 1; n <= maxAttempts; n++) {
+      const r = await attempt(channel, args, s);
+      if (r.ok) {
+        attempts.push({ channel, attempt: n, status: "sent" });
+        await log({
+          ownerId: args.ownerId, contactId: args.contactId, to: toAddr,
+          channel, attempt: n, status: "sent",
+          providerMessageId: r.id ?? null, body: args.body,
         });
         return { ok: true, channel, attempts };
       }
       const isSkip = /no phone|no email|disabled|not configured|skipped/i.test(r.error);
-      attempts.push({
-        channel,
-        attempt: n,
-        status: isSkip ? "skipped" : "failed",
-        error: r.error,
-      });
+      attempts.push({ channel, attempt: n, status: isSkip ? "skipped" : "failed", error: r.error });
       await log({
-        ownerId: args.ownerId,
-        contactId: args.contactId,
-        to: toAddr,
-        channel,
-        attempt: n,
-        status: isSkip ? "skipped" : "failed",
-        error: r.error,
-        body: args.body,
+        ownerId: args.ownerId, contactId: args.contactId, to: toAddr,
+        channel, attempt: n, status: isSkip ? "skipped" : "failed",
+        error: r.error, body: args.body,
       });
-      if (isSkip) break; // try next channel immediately
+      if (isSkip) break;
       if (n >= maxAttempts) break;
       await new Promise((res) => setTimeout(res, 300 * n));
     }
