@@ -202,7 +202,7 @@ async function fireWarning(p: any, days: 7 | 3 | 1) {
     });
   }
   await logActivity(p, `project_warning_${days}d`, `${days}-day deadline warning fired.`, { due_date: p.due_date });
-  await supabaseAdmin.from("projects").update({ [col]: new Date().toISOString() }).eq("id", p.id);
+  await supabaseAdmin.from("projects").update({ [col]: new Date().toISOString() } as any).eq("id", p.id);
 }
 
 export async function runDeadlineWarnings(limit = 200) {
