@@ -141,6 +141,7 @@ function SettingsPage() {
   const [voice, setVoice] = useState(!!s.ai_voice_replies);
 
   const [busy, setBusy] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("providers");
   const [testTo, setTestTo] = useState("");
   const [testBody, setTestBody] = useState("Hi from Inboxly 👋");
 
@@ -249,14 +250,14 @@ function SettingsPage() {
         </div>
 
         {/* Wizard */}
-        <Wizard step={step} />
+        <Wizard step={step} onStepSelect={(target) => setActiveTab(target)} />
 
         {/* Provider status monitor */}
         <StatusMonitor s={s} />
 
 
 
-        <Tabs defaultValue="providers">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto">
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
