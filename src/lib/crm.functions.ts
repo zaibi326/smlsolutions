@@ -135,7 +135,7 @@ export const getCrmAnalytics = createServerFn({ method: "GET" })
     ]);
 
     const contacts = contactsRes.data ?? [];
-    const funnel: Record<string, number> = { new: 0, contacted: 0, qualified: 0, proposal: 0, won: 0, lost: 0 };
+    const funnel: Record<string, number> = { new: 0, contacted: 0, qualified: 0, appointment_scheduled: 0, proposal_sent: 0, invoice_sent: 0, deposit_paid: 0, project_active: 0, won: 0, lost: 0 };
     let pipelineValue = 0; let wonValue = 0;
     for (const c of contacts) {
       const s = (c.lead_stage as string) || "new";
