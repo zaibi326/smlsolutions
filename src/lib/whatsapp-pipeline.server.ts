@@ -693,37 +693,25 @@ async function drainConversation(ctx: {
     }
 
     // 8. Lead qualification + admin notifications (best-effort, async)
-    qualifyLead(convoMsgs).then(async (q) => {
+    Promise.resolve(leadQualification).then(async (q) => {
       if (!q) return;
       const { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("id", contactId).single();
       if (!contact) return;
+      const persisted = await persistLeadMemoryFromQualification({ ownerId, contactId, convoId, contact, q });
       const updates: Record<string, any> = {
-        qualification: q.qualification,
-        lead_score: q.lead_score,
+        qualification: persisted.complete ? "qualified" : q.qualification,
+        lead_stage: persisted.complete ? "qualified" : undefined,
+        lead_score: persisted.complete ? Math.max(q.lead_score ?? 0, contact.lead_score ?? 0, 80) : q.lead_score,
         last_contacted_at: new Date().toISOString(),
       };
-      if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
-      if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
-      if (q.service_interest && q.service_interest.trim()) updates.service_interest = q.service_interest.slice(0, 80);
-
-      // Persist extended lead fields into contacts.lead_data so subsequent turns
-      // don't re-ask them. Merge on top of whatever is already stored.
-      const prevLeadData: Record<string, any> = ((contact as any).lead_data as any) ?? {};
       const ex = q.extracted as any;
-      const mergedLead = { ...prevLeadData };
-      const setIfNew = (k: string, v: any) => { if (v && String(v).trim() && !mergedLead[k]) mergedLead[k] = String(v).trim(); };
-      setIfNew("full_name", ex.full_name || ex.name);
-      setIfNew("name", ex.name || ex.full_name);
-      setIfNew("phone", ex.phone || contact.phone);
-      setIfNew("email", ex.email);
-      setIfNew("property_address", ex.property_address || ex.address);
-      setIfNew("address", ex.address || ex.property_address);
-      setIfNew("budget", ex.budget);
-      setIfNew("project_type", ex.project_type || q.service_interest);
-      setIfNew("preferred_start_date", ex.preferred_start_date || ex.start_date || ex.timeline);
-      setIfNew("start_date", ex.start_date || ex.preferred_start_date || ex.timeline);
-      updates.lead_data = mergedLead;
-      await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, merged_lead: mergedLead });
+      const fullName = cleanLeadValue(ex.full_name ?? ex.name);
+      const email = cleanLeadValue(ex.email);
+      const projectType = cleanLeadValue(ex.project_type ?? q.service_interest);
+      if (fullName && !contact.name) updates.name = fullName;
+      if (email && !contact.email) updates.email = email;
+      if (projectType && !contact.service_interest) updates.service_interest = projectType.slice(0, 80);
+      await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, lead_state: persisted.knownFields, complete: persisted.complete });
       const tags = new Set((contact.tags as string[] | null) ?? []);
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
@@ -749,6 +737,7 @@ async function drainConversation(ctx: {
       if (updates.lead_stage === "lost" && q.qualification !== "not_interested") {
         delete updates.lead_stage;
       }
+      Object.keys(updates).forEach((k) => updates[k] === undefined && delete updates[k]);
       await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
 
       // Persist AI intelligence onto the conversation row for the inbox
