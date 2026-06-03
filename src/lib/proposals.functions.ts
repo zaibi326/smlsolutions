@@ -72,6 +72,22 @@ export const sendProposal = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const acceptProposal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; signer_name?: string }) => d)
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from("proposals")
+      .update({ status: "accepted", signed_at: new Date().toISOString(), signer_name: data.signer_name ?? null })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    try {
+      const { onProposalAccepted } = await import("@/lib/crm-automation.server");
+      await onProposalAccepted(data.id);
+    } catch (e) { console.error("[crm-automation] onProposalAccepted failed", e); }
+    return { ok: true };
+  });
+
 export const deleteProposal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => d)
