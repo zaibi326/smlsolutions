@@ -148,7 +148,8 @@ export async function onProposalAccepted(proposalId: string) {
     .select("id").eq("contact_id", prop.contact_id)
     .like("notes", `%proposal:${proposalId}%`).limit(1).maybeSingle();
   if (existingInv) {
-    await advanceStage(prop.contact_id, "invoice_sent");
+  await logActivity(prop.owner_id, prop.contact_id, "proposal_accepted", `Proposal accepted: ${prop.title}`, { proposalId });
+  await advanceStage(prop.contact_id, "invoice_sent");
     return { ok: true, invoiceId: existingInv.id, created: false };
   }
 
