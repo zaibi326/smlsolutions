@@ -3,6 +3,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { generateProposalDraft } from "./proposals.server";
 import { runWorkflowsForEvent } from "./workflows.server";
+import { emitNotification } from "./notifications.server";
 
 export const STAGE_ORDER = [
   "new",
@@ -125,7 +126,9 @@ export async function onLeadQualified(ownerId: string, contactId: string) {
     public_token: randToken(24),
   }).select("id").single();
 
+  console.log(`[crm-automation] Proposal Created proposal=${proposal?.id} contact=${contactId}`);
   await advanceStage(contactId, "proposal_sent");
+  await logActivity(ownerId, contactId, "proposal_created", "Proposal Created after qualification", { proposalId: proposal?.id });
   await logActivity(ownerId, contactId, "proposal_generated", "Proposal auto-generated after qualification", { proposalId: proposal?.id });
   return { proposalId: proposal?.id, created: true };
 }
@@ -143,13 +146,23 @@ export async function onProposalAccepted(proposalId: string) {
     return { ok: false };
   }
 
+  console.log(`[crm-automation] Proposal Accepted proposal=${proposalId} contact=${prop.contact_id}`);
+  await logActivity(prop.owner_id, prop.contact_id, "proposal_accepted", `Proposal Accepted: ${prop.title}`, { proposalId });
+  await emitNotification({
+    ownerId: prop.owner_id,
+    type: "system",
+    title: "Proposal accepted",
+    body: `Proposal accepted: ${prop.title}`,
+    metadata: { proposalId, contactId: prop.contact_id },
+  });
+
   // Idempotent: skip if a deposit invoice already exists for this proposal/contact.
   const { data: existingInv } = await supabaseAdmin.from("invoices")
     .select("id").eq("contact_id", prop.contact_id)
     .like("notes", `%proposal:${proposalId}%`).limit(1).maybeSingle();
   if (existingInv) {
-  await logActivity(prop.owner_id, prop.contact_id, "proposal_accepted", `Proposal accepted: ${prop.title}`, { proposalId });
-  await advanceStage(prop.contact_id, "invoice_sent");
+    await advanceStage(prop.contact_id, "invoice_sent");
+    console.log(`[crm-automation] Invoice Sent invoice=${existingInv.id} proposal=${proposalId}`);
     return { ok: true, invoiceId: existingInv.id, created: false };
   }
 
@@ -168,7 +181,10 @@ export async function onProposalAccepted(proposalId: string) {
   }).select("id").single();
 
   await advanceStage(prop.contact_id, "invoice_sent");
-  await logActivity(prop.owner_id, prop.contact_id, "invoice_generated", "Deposit invoice auto-generated after proposal acceptance", { invoiceId: inv?.id, proposalId });
+  console.log(`[crm-automation] Invoice Generated invoice=${inv?.id} proposal=${proposalId}`);
+  await logActivity(prop.owner_id, prop.contact_id, "invoice_generated", "Invoice Generated: deposit invoice auto-created after proposal acceptance", { invoiceId: inv?.id, proposalId });
+  console.log(`[crm-automation] Invoice Sent invoice=${inv?.id} proposal=${proposalId}`);
+  await logActivity(prop.owner_id, prop.contact_id, "invoice_sent", "Invoice Sent after proposal acceptance", { invoiceId: inv?.id, proposalId });
   return { ok: true, invoiceId: inv?.id, created: true };
 }
 
