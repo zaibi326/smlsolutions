@@ -23,6 +23,10 @@ export async function signProposal(token: string, signerName: string, signerIp: 
     })
     .eq("id", p.id);
   if (uErr) throw new Error(uErr.message);
+  try {
+    const { onProposalAccepted } = await import("@/lib/crm-automation.server");
+    await onProposalAccepted(p.id);
+  } catch (e) { console.error("[crm-automation] signProposal → onProposalAccepted failed", e); }
   return { ok: true };
 }
 
