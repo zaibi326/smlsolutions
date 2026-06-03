@@ -15,6 +15,7 @@ const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
 const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
 const AI_TIMEOUT_MS = 45_000;      // hard timeout for a single AI call
 const MAX_DRAIN_LOOPS = 6;         // safety cap to avoid runaway loops
+const DEFAULT_BOOKING_URL = "https://calendly.com/zasdq20/30min";
 
 type Provider = "twilio" | "meta";
 
@@ -470,36 +471,56 @@ async function drainConversation(ctx: {
       .order("created_at", { ascending: false }).limit(50);
     const hist = (histDesc ?? []).slice().reverse();
 
-    // Load current contact + persisted lead state (persists across messages and days)
-    const { data: contactNow } = await supabaseAdmin.from("contacts")
+    const convoMsgs = toChatHistory(hist);
+
+    // Extract and persist lead memory BEFORE generating the next reply.
+    let { data: contactNow } = await supabaseAdmin.from("contacts")
       .select("*").eq("id", contactId).maybeSingle();
-    const leadData: Record<string, any> = ((contactNow as any)?.lead_data as any) ?? {};
+    let leadQualification: Awaited<ReturnType<typeof qualifyLead>> = null;
+    try {
+      leadQualification = await qualifyLead(convoMsgs);
+      if (leadQualification && contactNow) {
+        const persisted = await persistLeadMemoryFromQualification({ ownerId, contactId, convoId, contact: contactNow, q: leadQualification });
+        await log(ownerId, "info", "ai", `🧾 Extracted entities before reply`, {
+          extracted: leadQualification.extracted, lead_state: persisted.knownFields, complete: persisted.complete,
+        });
+        const refreshed = await supabaseAdmin.from("contacts").select("*").eq("id", contactId).maybeSingle();
+        contactNow = refreshed.data ?? contactNow;
+      }
+    } catch (e) {
+      await log(ownerId, "warn", "ai", `Lead memory extraction failed before reply: ${(e as Error).message}`);
+    }
+
     // Canonical field names — never re-ask once filled.
-    const knownFields: Record<string, any> = {
-      full_name: leadData.full_name ?? leadData.name ?? contactNow?.name,
-      phone: contactNow?.phone ?? leadData.phone,
-      email: contactNow?.email ?? leadData.email,
-      property_address: leadData.property_address ?? leadData.address,
-      project_type: leadData.project_type ?? contactNow?.service_interest,
-      budget: leadData.budget,
-      preferred_start_date: leadData.preferred_start_date ?? leadData.start_date,
-    };
+    const knownFields = getKnownLeadFields(contactNow);
     const filledKeys = Object.entries(knownFields).filter(([, v]) => v && String(v).trim()).map(([k]) => k);
+    const missingKeys = LEAD_FIELD_KEYS.filter((k) => !cleanLeadValue(knownFields[k]));
     const { data: convoSummaryRow } = await supabaseAdmin.from("conversations")
       .select("ai_summary").eq("id", convoId).maybeSingle();
     const convoSummary = (convoSummaryRow as any)?.ai_summary ?? null;
     await log(ownerId, "info", "ai", `🧠 Memory loaded — known fields: [${filledKeys.join(", ") || "none"}]`, {
-      lead_state: knownFields, history_len: hist.length, has_summary: !!convoSummary,
+      lead_state: knownFields, missing_fields: missingKeys, history_len: hist.length, has_summary: !!convoSummary,
     });
 
+    if (allRequiredLeadFieldsPresent(knownFields)) {
+      const { data: calReady } = await supabaseAdmin.from("calendar_settings")
+        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+      const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
+      const replyText = `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`;
+      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified and sending booking link`, { lead_state: knownFields, url: bookingUrl });
+      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
+      await supabaseAdmin.from("conversations")
+        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+      continue;
+    }
+
     // ---- BOOKING INTENT SHORT-CIRCUIT ----
-    const BOOKING_FALLBACK_URL = "https://calendly.com/zasdq20/30min";
     const BOOKING_REGEX = /\b(booking link|meeting link|appointment|schedule (a )?call|consultation|book (a )?(call|meeting|demo)|calendly)\b/i;
     const wantsBooking = BOOKING_REGEX.test(mergedPreview);
     if (wantsBooking) {
       const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calEarly?.booking_url || BOOKING_FALLBACK_URL;
+      const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
       const replyText = `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`;
       await log(ownerId, "info", "ai", `🔗 Booking intent detected — returning link directly`, { url: bookingUrl });
       await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
