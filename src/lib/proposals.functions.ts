@@ -88,7 +88,7 @@ export const updateProposalStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; status: "draft" | "sent" | "accepted" | "approved" | "signed" | "rejected"; signer_name?: string }) => d)
   .handler(async ({ context, data }) => {
-    const patch: Record<string, unknown> = { status: data.status };
+    const patch: { status: string; sent_at?: string; signed_at?: string; signer_name?: string } = { status: data.status };
     if (data.status === "sent") patch.sent_at = new Date().toISOString();
     if (ACCEPT_STATUSES.has(data.status)) {
       patch.signed_at = new Date().toISOString();
