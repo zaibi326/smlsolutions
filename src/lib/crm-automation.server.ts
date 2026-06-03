@@ -170,38 +170,69 @@ export async function onProposalAccepted(proposalId: string) {
  * link the related entities, and flip the stage to "project_active".
  */
 export async function onInvoicePaid(ownerId: string, invoiceId: string) {
+  console.log(`[crm-automation] onInvoicePaid fired invoice=${invoiceId}`);
   const { data: inv } = await supabaseAdmin.from("invoices")
     .select("id, contact_id, amount_cents, currency, notes").eq("id", invoiceId).maybeSingle();
-  if (!inv || !inv.contact_id) return { ok: false };
+  if (!inv || !inv.contact_id) {
+    console.warn(`[crm-automation] onInvoicePaid: invoice or contact missing`);
+    return { ok: false };
+  }
 
   await advanceStage(inv.contact_id, "deposit_paid");
+
+  // Pull related context: contact, latest proposal, latest appointment.
+  const { data: contact } = await supabaseAdmin.from("contacts")
+    .select("id, name, email, phone, lead_data, service_interest").eq("id", inv.contact_id).maybeSingle();
+  const lead = (contact?.lead_data as Record<string, any>) ?? {};
+  const clientName = lead.full_name || contact?.name || "Client";
+  const service = lead.project_type || contact?.service_interest || "Project";
+  const budget = lead.budget ?? null;
+  const { data: proposal } = await supabaseAdmin.from("proposals")
+    .select("id, title, amount_cents").eq("contact_id", inv.contact_id)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: appointment } = await supabaseAdmin.from("appointments")
+    .select("id, scheduled_at").eq("contact_id", inv.contact_id)
+    .order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
 
   // Idempotent: don't create a duplicate project for this contact.
   const { data: existingProject } = await supabaseAdmin.from("projects")
     .select("id").eq("contact_id", inv.contact_id).limit(1).maybeSingle();
-  if (existingProject) {
-    await advanceStage(inv.contact_id, "project_active");
-    return { ok: true, projectId: existingProject.id, created: false };
+  let projectId = existingProject?.id ?? null;
+  let created = false;
+
+  if (!projectId) {
+    const description = [
+      `Client: ${clientName}`,
+      contact?.phone ? `Phone: ${contact.phone}` : "",
+      contact?.email ? `Email: ${contact.email}` : "",
+      `Service: ${service}`,
+      budget ? `Budget: ${budget}` : "",
+      appointment ? `Appointment: ${appointment.scheduled_at}` : "",
+      proposal ? `Proposal: ${proposal.title}` : "",
+      `Invoice: ${invoiceId}`,
+    ].filter(Boolean).join("\n");
+
+    const { data: project, error: projErr } = await supabaseAdmin.from("projects").insert({
+      owner_id: ownerId,
+      contact_id: inv.contact_id,
+      name: `${service} — ${clientName}`,
+      description,
+      status: "active",
+      priority: "medium",
+      project_value_cents: Number(inv.amount_cents ?? 0),
+      currency: inv.currency || "USD",
+    }).select("id").single();
+    if (projErr) console.error(`[crm-automation] project insert failed`, projErr);
+    projectId = project?.id ?? null;
+    created = true;
+    await logActivity(ownerId, inv.contact_id, "project_created",
+      "Project auto-created after deposit payment",
+      { projectId, invoiceId, proposalId: proposal?.id, appointmentId: appointment?.id });
   }
 
-  const { data: contact } = await supabaseAdmin.from("contacts")
-    .select("name, lead_data, service_interest").eq("id", inv.contact_id).maybeSingle();
-  const lead = (contact?.lead_data as Record<string, any>) ?? {};
-  const clientName = lead.full_name || contact?.name || "Client";
-  const service = lead.project_type || contact?.service_interest || "Project";
-
-  const { data: project } = await supabaseAdmin.from("projects").insert({
-    owner_id: ownerId,
-    contact_id: inv.contact_id,
-    name: `${service} — ${clientName}`,
-    description: `Auto-created after deposit paid (invoice ${invoiceId}).`,
-    status: "active",
-    priority: "medium",
-    project_value_cents: Number(inv.amount_cents ?? 0),
-    currency: inv.currency || "USD",
-  }).select("id").single();
-
   await advanceStage(inv.contact_id, "project_active");
-  await logActivity(ownerId, inv.contact_id, "project_created", "Project auto-created after deposit payment", { projectId: project?.id, invoiceId });
-  return { ok: true, projectId: project?.id, created: true };
+  await advanceStage(inv.contact_id, "won");
+  await logActivity(ownerId, inv.contact_id, "lead_won", "Lead moved to Won after deposit payment", { invoiceId, projectId });
+  console.log(`[crm-automation] onInvoicePaid done project=${projectId} stage=won`);
+  return { ok: true, projectId, created };
 }
