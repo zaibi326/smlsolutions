@@ -43,6 +43,16 @@ export async function markProposalViewed(token: string) {
     .eq("public_token", token)
     .is("viewed_at", null);
 
+  if (proposal?.contact_id) {
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: proposal.owner_id,
+      contact_id: proposal.contact_id,
+      activity_type: "proposal_link_opened",
+      description: `Proposal link opened: ${proposal.title}`,
+      metadata: { proposalId: proposal.id, engagement: "link_opened" },
+    });
+  }
+
   if (proposal?.contact_id && !proposal.viewed_at) {
     console.log(`[crm-automation] Proposal Viewed proposal=${proposal.id} contact=${proposal.contact_id}`);
     await supabaseAdmin.from("lead_activities").insert({
