@@ -568,9 +568,10 @@ async function drainConversation(ctx: {
     }
     // Inject already-collected lead fields so the AI does NOT re-ask
     if (filledKeys.length) {
-      const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k]}`).join("\n");
+      const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k as keyof typeof knownFields]}`).join("\n");
       sys += `\n\n---\n\n# Already collected (DO NOT re-ask these — they are confirmed)\n${knownBlock}\n\nOnly ask for fields that are still missing. Never repeat questions for fields above.`;
     }
+    sys += `\n\n---\n\n# CRM lead fields\nRequired fields: ${LEAD_FIELD_KEYS.join(", ")}.\nMissing fields: ${missingKeys.join(", ") || "none"}.\nBefore asking any qualifying question, check the already-collected fields above. Ask for at most ONE missing field per reply. If no fields are missing, do not ask more qualifying questions; offer the booking link.`;
     const modelOverride = activePrompt?.model || settings.ai_model;
 
     // RAG: fetch top-k knowledge-base chunks for the merged inbound question
@@ -587,10 +588,6 @@ async function drainConversation(ctx: {
       await log(ownerId, "warn", "rag", `KB search failed: ${(e as Error).message}`);
     }
 
-    const convoMsgs = (hist ?? []).map((m) => ({
-      role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
-      content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
-    }));
     const aiMessages = [{ role: "system" as const, content: sys }, ...convoMsgs];
 
     await log(ownerId, "info", "ai", `🤖 AI request → ${settings.ai_provider || "lovable"}/${modelOverride}`, {
@@ -635,7 +632,7 @@ async function drainConversation(ctx: {
       // instead of dropping the turn. Otherwise send a soft holding message.
       const { data: calFb } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calFb?.booking_url || BOOKING_FALLBACK_URL;
+      const bookingUrl = calFb?.booking_url || DEFAULT_BOOKING_URL;
       replyText = `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`;
       await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl });
     }
