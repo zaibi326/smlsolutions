@@ -8,6 +8,7 @@ import {
 } from "@/lib/ai.server";
 import { searchKb } from "@/lib/kb.functions";
 import { emitNotification } from "@/lib/notifications.server";
+import { validateAIReply } from "@/lib/ai-reply-validator.server";
 
 
 const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
