@@ -155,6 +155,7 @@ export type Qualification = {
   budget_concern?: boolean;
   language: string;
   extracted: {
+    full_name?: string;
     name?: string;
     email?: string;
     company?: string;
@@ -167,8 +168,10 @@ export type Qualification = {
     budget?: string;
     timeline?: string;
     phone?: string;
+    property_address?: string;
     address?: string;
     project_type?: string;
+    preferred_start_date?: string;
     start_date?: string;
   };
   summary: string;
@@ -219,7 +222,7 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
         messages: [
-          { role: "system", content: "You analyze a WhatsApp sales conversation and extract structured lead qualification. Be conservative: only mark 'hot' when intent is clear. CRITICAL: NEVER mark a lead as 'not_interested' just because their budget seems low or unrealistic — only mark 'not_interested' when the customer EXPLICITLY says they don't want it / are not interested / want to stop. If budget seems unrealistic, set budget_concern=true and needs_human=true, but keep qualification as 'warm' or 'new' so a human can decide." },
+          { role: "system", content: "You analyze a WhatsApp sales conversation and extract structured lead qualification. Extract these canonical CRM fields whenever present: full_name, phone, email, property_address, project_type, budget, preferred_start_date. Use the latest explicit customer-provided value. Be conservative: only mark 'hot' when intent is clear. CRITICAL: NEVER mark a lead as 'not_interested' just because their budget seems low or unrealistic — only mark 'not_interested' when the customer EXPLICITLY says they don't want it / are not interested / want to stop. If budget seems unrealistic, set budget_concern=true and needs_human=true, but keep qualification as 'warm' or 'new' so a human can decide." },
           ...history,
         ],
         tools: [tool],
@@ -230,8 +233,25 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
     const data = await res.json();
     const args = data.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
     if (!args) return null;
-    return JSON.parse(args) as Qualification;
+    return parseToolArguments(args) as Qualification;
   } catch { return null; }
+}
+
+function parseToolArguments(args: unknown): unknown {
+  if (typeof args !== "string") return args;
+  let cleaned = args
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+  const start = cleaned.search(/[\{\[]/);
+  if (start > 0) cleaned = cleaned.slice(start);
+  const end = cleaned.startsWith("[") ? cleaned.lastIndexOf("]") : cleaned.lastIndexOf("}");
+  if (end >= 0) cleaned = cleaned.slice(0, end + 1);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return JSON.parse(cleaned.replace(/,\s*}/g, "}").replace(/,\s*]/g, "]").replace(/[\x00-\x1F\x7F]/g, ""));
+  }
 }
 
 // ---------- Outbound senders ----------
