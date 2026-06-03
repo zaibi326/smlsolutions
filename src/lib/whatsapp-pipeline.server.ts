@@ -557,38 +557,72 @@ async function drainConversation(ctx: {
     const { data: cal } = await supabaseAdmin.from("calendar_settings")
       .select("*").eq("owner_id", ownerId).maybeSingle();
     const baseSys = activePrompt?.system_prompt ?? DEFAULT_ERP_TAX_PROMPT;
-    let sys = buildBusinessSystemPrompt(baseSys, biz);
-    if (cal?.auto_offer && cal?.booking_url) {
-      const fields = (cal.ask_for_fields || "name,email,phone,preferred_time").split(",").map((s) => s.trim()).filter(Boolean).join(", ");
-      sys += `\n\n---\n\n# Booking / appointments\n- When the user wants a meeting, demo, call or appointment, offer this booking link: ${cal.booking_url} (provider: ${cal.provider}, slot ${cal.slot_minutes} min).\n- Politely collect: ${fields}.\n${cal.booking_instructions ? `- Extra instructions: ${cal.booking_instructions}\n` : ""}- Never invent times; always direct them to the link to pick a slot.`;
-    }
-    // Inject persisted conversation summary so memory survives long histories / days.
-    if (convoSummary) {
-      sys += `\n\n---\n\n# Conversation summary so far\n${convoSummary}`;
-    }
-    // Inject already-collected lead fields so the AI does NOT re-ask
-    if (filledKeys.length) {
-      const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k as keyof typeof knownFields]}`).join("\n");
-      sys += `\n\n---\n\n# Already collected (DO NOT re-ask these — they are confirmed)\n${knownBlock}\n\nOnly ask for fields that are still missing. Never repeat questions for fields above.`;
-    }
-    sys += `\n\n---\n\n# CRM lead fields\nRequired fields: ${LEAD_FIELD_KEYS.join(", ")}.\nMissing fields: ${missingKeys.join(", ") || "none"}.\nBefore asking any qualifying question, check the already-collected fields above. Ask for at most ONE missing field per reply. If no fields are missing, do not ask more qualifying questions; offer the booking link.`;
     const modelOverride = activePrompt?.model || settings.ai_model;
 
-    // RAG: fetch top-k knowledge-base chunks for the merged inbound question
+    // ---- RAG: ALWAYS retrieve KB before generating (priority over model general knowledge) ----
+    let kbBlock = "";
+    let kbCount = 0;
     try {
-      const kbHits = await searchKb(ownerId, mergedPreview, 5);
+      const kbHits = await searchKb(ownerId, mergedPreview, 8);
+      kbCount = kbHits.length;
       if (kbHits.length > 0) {
-        const kbBlock = kbHits.map((h, i) => `[${i + 1}] (sim ${h.similarity.toFixed(2)})\n${h.content}`).join("\n\n");
-        sys = `${sys}\n\n---\n\n# Knowledge base (use only relevant snippets; do NOT mention you are reading them)\n${kbBlock}`;
+        kbBlock = kbHits.map((h, i) => `[${i + 1}] (sim ${h.similarity.toFixed(2)})\n${h.content}`).join("\n\n");
         await log(ownerId, "info", "rag", `📚 Retrieved ${kbHits.length} KB chunks`, {
           top_sim: kbHits[0]?.similarity, preview: kbHits[0]?.content.slice(0, 160),
         });
+      } else {
+        await log(ownerId, "info", "rag", `📚 No KB matches for query`, { query: mergedPreview.slice(0, 120) });
       }
     } catch (e) {
       await log(ownerId, "warn", "rag", `KB search failed: ${(e as Error).message}`);
     }
 
+    // ---- Build prompt in strict priority order ----
+    // 1) SYSTEM RULES  2) AGENT PROMPT (+ business)  3) CONTACT RECORD
+    // 4) CONVERSATION SUMMARY  5) KNOWLEDGE BASE  6) USER MESSAGE (in convoMsgs)
+    const SYSTEM_RULES = `# SYSTEM RULES (highest priority — must be followed)
+1. Follow the AGENT PROMPT below EXACTLY. Never contradict it.
+2. When KNOWLEDGE BASE snippets are provided and relevant, use them as the source of truth — they override your general knowledge.
+3. Use CONTACT RECORD + CONVERSATION HISTORY to avoid re-asking for any field already collected.
+4. Continue qualification from the current stage. Never restart the conversation.
+5. Ask for at most ONE missing field per reply. If all required fields are present, offer the booking link instead of asking more questions.
+6. If AGENT PROMPT and KNOWLEDGE BASE both apply, combine them. Only fall back to general knowledge when neither covers the question.
+7. Never invent prices, dates, policies, or facts that contradict the AGENT PROMPT or KNOWLEDGE BASE.`;
+
+    const AGENT_PROMPT = buildBusinessSystemPrompt(baseSys, biz);
+
+    let BOOKING_BLOCK = "";
+    if (cal?.auto_offer && cal?.booking_url) {
+      const fields = (cal.ask_for_fields || "name,email,phone,preferred_time").split(",").map((s) => s.trim()).filter(Boolean).join(", ");
+      BOOKING_BLOCK = `# Booking / appointments\n- When the user wants a meeting, demo, call or appointment, offer this booking link: ${cal.booking_url} (provider: ${cal.provider}, slot ${cal.slot_minutes} min).\n- Politely collect: ${fields}.\n${cal.booking_instructions ? `- Extra instructions: ${cal.booking_instructions}\n` : ""}- Never invent times; always direct them to the link to pick a slot.`;
+    }
+
+    const knownBlock = filledKeys.length
+      ? filledKeys.map((k) => `- ${k}: ${knownFields[k as keyof typeof knownFields]}`).join("\n")
+      : "(none collected yet)";
+    const CONTACT_RECORD = `# CONTACT RECORD (already collected — DO NOT re-ask these)
+${knownBlock}
+
+Required CRM fields: ${LEAD_FIELD_KEYS.join(", ")}
+Still missing: ${missingKeys.join(", ") || "none"}`;
+
+    const CONVERSATION_SUMMARY = convoSummary
+      ? `# CONVERSATION SUMMARY SO FAR\n${convoSummary}`
+      : "";
+
+    const KNOWLEDGE_BASE = kbBlock
+      ? `# KNOWLEDGE BASE (authoritative — prefer over general knowledge; do NOT mention you are reading them)\n${kbBlock}`
+      : `# KNOWLEDGE BASE\n(no matching snippets — rely on AGENT PROMPT)`;
+
+    const sys = [SYSTEM_RULES, "# AGENT PROMPT", AGENT_PROMPT, BOOKING_BLOCK, CONTACT_RECORD, CONVERSATION_SUMMARY, KNOWLEDGE_BASE]
+      .filter((s) => s && s.trim())
+      .join("\n\n---\n\n");
+
     const aiMessages = [{ role: "system" as const, content: sys }, ...convoMsgs];
+    await log(ownerId, "info", "ai", `🧩 Prompt assembled`, {
+      sys_len: sys.length, kb_chunks: kbCount, history_len: convoMsgs.length,
+      filled: filledKeys, missing: missingKeys,
+    });
 
     await log(ownerId, "info", "ai", `🤖 AI request → ${settings.ai_provider || "lovable"}/${modelOverride}`, {
       msg_count: aiMessages.length, merged_count: pending.length, preview: mergedPreview.slice(0, 200),
