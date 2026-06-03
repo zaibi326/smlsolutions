@@ -103,6 +103,118 @@ async function withAITimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
+const LEAD_FIELD_KEYS = [
+  "full_name",
+  "phone",
+  "email",
+  "property_address",
+  "project_type",
+  "budget",
+  "preferred_start_date",
+] as const;
+
+function cleanLeadValue(value: any): string | null {
+  if (value == null) return null;
+  const text = Array.isArray(value) ? value.join(", ") : String(value);
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned || /^unknown|none|n\/?a|null|undefined$/i.test(cleaned)) return null;
+  return cleaned;
+}
+
+function getKnownLeadFields(contact: any | null): Record<(typeof LEAD_FIELD_KEYS)[number], string> {
+  const leadData: Record<string, any> = (contact?.lead_data as any) ?? {};
+  return {
+    full_name: cleanLeadValue(leadData.full_name ?? leadData.name ?? contact?.name) ?? "",
+    phone: cleanLeadValue(contact?.phone ?? leadData.phone) ?? "",
+    email: cleanLeadValue(contact?.email ?? leadData.email) ?? "",
+    property_address: cleanLeadValue(leadData.property_address ?? leadData.address) ?? "",
+    project_type: cleanLeadValue(leadData.project_type ?? contact?.service_interest) ?? "",
+    budget: cleanLeadValue(leadData.budget) ?? "",
+    preferred_start_date: cleanLeadValue(leadData.preferred_start_date ?? leadData.start_date) ?? "",
+  };
+}
+
+function allRequiredLeadFieldsPresent(fields: Record<string, any>) {
+  return LEAD_FIELD_KEYS.every((key) => !!cleanLeadValue(fields[key]));
+}
+
+function toChatHistory(messages: any[]) {
+  return (messages ?? []).map((m) => ({
+    role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
+    content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
+  }));
+}
+
+async function persistLeadMemoryFromQualification(opts: {
+  ownerId: string; contactId: string; convoId: string; contact: any; q: any;
+}) {
+  const { ownerId, contactId, convoId, contact, q } = opts;
+  const prevLeadData: Record<string, any> = ((contact as any)?.lead_data as any) ?? {};
+  const ex = (q?.extracted ?? {}) as Record<string, any>;
+  const incoming: Record<string, any> = {
+    full_name: ex.full_name ?? ex.name,
+    phone: ex.phone ?? contact?.phone,
+    email: ex.email,
+    property_address: ex.property_address ?? ex.address,
+    project_type: ex.project_type ?? q?.service_interest,
+    budget: ex.budget,
+    preferred_start_date: ex.preferred_start_date ?? ex.start_date ?? ex.timeline,
+  };
+
+  const mergedLead = { ...prevLeadData };
+  let changed = false;
+  for (const key of LEAD_FIELD_KEYS) {
+    const cleaned = cleanLeadValue(incoming[key]);
+    if (cleaned && mergedLead[key] !== cleaned) {
+      mergedLead[key] = cleaned;
+      changed = true;
+    }
+  }
+  // Keep legacy aliases in sync for existing prompt/UI fallbacks.
+  if (mergedLead.full_name && mergedLead.name !== mergedLead.full_name) { mergedLead.name = mergedLead.full_name; changed = true; }
+  if (mergedLead.property_address && mergedLead.address !== mergedLead.property_address) { mergedLead.address = mergedLead.property_address; changed = true; }
+  if (mergedLead.preferred_start_date && mergedLead.start_date !== mergedLead.preferred_start_date) { mergedLead.start_date = mergedLead.preferred_start_date; changed = true; }
+
+  const projectedContact = { ...contact, lead_data: mergedLead };
+  if (mergedLead.full_name) projectedContact.name = mergedLead.full_name;
+  if (mergedLead.email) projectedContact.email = mergedLead.email;
+  if (mergedLead.project_type) projectedContact.service_interest = mergedLead.project_type;
+  const knownFields = getKnownLeadFields(projectedContact);
+  const complete = allRequiredLeadFieldsPresent(knownFields);
+
+  const updates: Record<string, any> = {};
+  if (changed) updates.lead_data = mergedLead;
+  if (mergedLead.full_name && contact?.name !== mergedLead.full_name) updates.name = mergedLead.full_name;
+  if (mergedLead.email && contact?.email !== mergedLead.email) updates.email = mergedLead.email;
+  if (mergedLead.project_type && contact?.service_interest !== mergedLead.project_type) updates.service_interest = mergedLead.project_type;
+  if (complete) {
+    updates.qualification = "qualified";
+    updates.lead_stage = "qualified";
+    updates.lead_score = Math.max(Number(contact?.lead_score ?? 0), Number(q?.lead_score ?? 0), 80);
+  }
+
+  if (Object.keys(updates).length) {
+    await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: ownerId,
+      contact_id: contactId,
+      activity_type: complete ? "lead_qualified" : "lead_fields_captured",
+      description: complete ? "Lead qualified after all required fields were captured" : "Captured lead fields from WhatsApp conversation",
+      metadata: { extracted: ex, lead_data: mergedLead, complete },
+    });
+  }
+  if (q?.summary) {
+    await supabaseAdmin.from("conversations").update({
+      ai_summary: String(q.summary).slice(0, 600),
+      urgency: q.urgency ?? null,
+      buying_intent: q.intent ?? null,
+      ai_priority: (Number(q.lead_score) || 0) + (q.urgency === "high" ? 30 : q.urgency === "medium" ? 15 : 0) + (q.is_hot_lead ? 25 : 0),
+      ai_analyzed_at: new Date().toISOString(),
+    } as any).eq("id", convoId);
+  }
+  return { knownFields, complete, changed: Object.keys(updates).length > 0, leadData: mergedLead };
+}
+
 /** Persist an outbound AI reply + send it via the active provider. */
 async function sendAndPersistReply(opts: {
   replyText: string; convoId: string; ownerId: string; contactId: string;
