@@ -358,7 +358,7 @@ async function drainConversation(ctx: {
     // Load current contact + persisted lead state
     const { data: contactNow } = await supabaseAdmin.from("contacts")
       .select("*").eq("id", contactId).maybeSingle();
-    const leadData: Record<string, any> = (contactNow?.lead_data as any) ?? {};
+    const leadData: Record<string, any> = ((contactNow as any)?.lead_data as any) ?? {};
     const knownFields: Record<string, any> = {
       name: contactNow?.name ?? leadData.name,
       phone: contactNow?.phone ?? leadData.phone,
