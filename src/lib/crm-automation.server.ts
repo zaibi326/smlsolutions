@@ -75,6 +75,7 @@ export async function onAppointmentBooked(contactId: string) {
  * (one per contact) and advance the stage.
  */
 export async function onLeadQualified(ownerId: string, contactId: string) {
+  console.log(`[crm-automation] onLeadQualified contact=${contactId}`);
   await advanceStage(contactId, "qualified");
 
   // Idempotent: skip if a proposal already exists for this contact.
