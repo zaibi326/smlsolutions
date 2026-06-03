@@ -15,6 +15,7 @@ const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
 const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
 const AI_TIMEOUT_MS = 45_000;      // hard timeout for a single AI call
 const MAX_DRAIN_LOOPS = 6;         // safety cap to avoid runaway loops
+const DEFAULT_BOOKING_URL = "https://calendly.com/zasdq20/30min";
 
 type Provider = "twilio" | "meta";
 
@@ -101,6 +102,118 @@ async function withAITimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     p,
     new Promise<T>((_, rej) => setTimeout(() => rej(new Error(`AI timeout after ${ms}ms`)), ms)),
   ]);
+}
+
+const LEAD_FIELD_KEYS = [
+  "full_name",
+  "phone",
+  "email",
+  "property_address",
+  "project_type",
+  "budget",
+  "preferred_start_date",
+] as const;
+
+function cleanLeadValue(value: any): string | null {
+  if (value == null) return null;
+  const text = Array.isArray(value) ? value.join(", ") : String(value);
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned || /^unknown|none|n\/?a|null|undefined$/i.test(cleaned)) return null;
+  return cleaned;
+}
+
+function getKnownLeadFields(contact: any | null): Record<(typeof LEAD_FIELD_KEYS)[number], string> {
+  const leadData: Record<string, any> = (contact?.lead_data as any) ?? {};
+  return {
+    full_name: cleanLeadValue(leadData.full_name ?? leadData.name ?? contact?.name) ?? "",
+    phone: cleanLeadValue(contact?.phone ?? leadData.phone) ?? "",
+    email: cleanLeadValue(contact?.email ?? leadData.email) ?? "",
+    property_address: cleanLeadValue(leadData.property_address ?? leadData.address) ?? "",
+    project_type: cleanLeadValue(leadData.project_type ?? contact?.service_interest) ?? "",
+    budget: cleanLeadValue(leadData.budget) ?? "",
+    preferred_start_date: cleanLeadValue(leadData.preferred_start_date ?? leadData.start_date) ?? "",
+  };
+}
+
+function allRequiredLeadFieldsPresent(fields: Record<string, any>) {
+  return LEAD_FIELD_KEYS.every((key) => !!cleanLeadValue(fields[key]));
+}
+
+function toChatHistory(messages: any[]) {
+  return (messages ?? []).map((m) => ({
+    role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
+    content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
+  }));
+}
+
+async function persistLeadMemoryFromQualification(opts: {
+  ownerId: string; contactId: string; convoId: string; contact: any; q: any;
+}) {
+  const { ownerId, contactId, convoId, contact, q } = opts;
+  const prevLeadData: Record<string, any> = ((contact as any)?.lead_data as any) ?? {};
+  const ex = (q?.extracted ?? {}) as Record<string, any>;
+  const incoming: Record<string, any> = {
+    full_name: ex.full_name ?? ex.name,
+    phone: ex.phone ?? contact?.phone,
+    email: ex.email,
+    property_address: ex.property_address ?? ex.address,
+    project_type: ex.project_type ?? q?.service_interest,
+    budget: ex.budget,
+    preferred_start_date: ex.preferred_start_date ?? ex.start_date ?? ex.timeline,
+  };
+
+  const mergedLead = { ...prevLeadData };
+  let changed = false;
+  for (const key of LEAD_FIELD_KEYS) {
+    const cleaned = cleanLeadValue(incoming[key]);
+    if (cleaned && mergedLead[key] !== cleaned) {
+      mergedLead[key] = cleaned;
+      changed = true;
+    }
+  }
+  // Keep legacy aliases in sync for existing prompt/UI fallbacks.
+  if (mergedLead.full_name && mergedLead.name !== mergedLead.full_name) { mergedLead.name = mergedLead.full_name; changed = true; }
+  if (mergedLead.property_address && mergedLead.address !== mergedLead.property_address) { mergedLead.address = mergedLead.property_address; changed = true; }
+  if (mergedLead.preferred_start_date && mergedLead.start_date !== mergedLead.preferred_start_date) { mergedLead.start_date = mergedLead.preferred_start_date; changed = true; }
+
+  const projectedContact = { ...contact, lead_data: mergedLead };
+  if (mergedLead.full_name) projectedContact.name = mergedLead.full_name;
+  if (mergedLead.email) projectedContact.email = mergedLead.email;
+  if (mergedLead.project_type) projectedContact.service_interest = mergedLead.project_type;
+  const knownFields = getKnownLeadFields(projectedContact);
+  const complete = allRequiredLeadFieldsPresent(knownFields);
+
+  const updates: Record<string, any> = {};
+  if (changed) updates.lead_data = mergedLead;
+  if (mergedLead.full_name && contact?.name !== mergedLead.full_name) updates.name = mergedLead.full_name;
+  if (mergedLead.email && contact?.email !== mergedLead.email) updates.email = mergedLead.email;
+  if (mergedLead.project_type && contact?.service_interest !== mergedLead.project_type) updates.service_interest = mergedLead.project_type;
+  if (complete) {
+    updates.qualification = "qualified";
+    updates.lead_stage = "qualified";
+    updates.lead_score = Math.max(Number(contact?.lead_score ?? 0), Number(q?.lead_score ?? 0), 80);
+  }
+
+  if (Object.keys(updates).length) {
+    await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: ownerId,
+      contact_id: contactId,
+      activity_type: complete ? "lead_qualified" : "lead_fields_captured",
+      description: complete ? "Lead qualified after all required fields were captured" : "Captured lead fields from WhatsApp conversation",
+      metadata: { extracted: ex, lead_data: mergedLead, complete },
+    });
+  }
+  if (q?.summary) {
+    await supabaseAdmin.from("conversations").update({
+      ai_summary: String(q.summary).slice(0, 600),
+      urgency: q.urgency ?? null,
+      buying_intent: q.intent ?? null,
+      ai_priority: (Number(q.lead_score) || 0) + (q.urgency === "high" ? 30 : q.urgency === "medium" ? 15 : 0) + (q.is_hot_lead ? 25 : 0),
+      ai_analyzed_at: new Date().toISOString(),
+    } as any).eq("id", convoId);
+  }
+  return { knownFields, complete, changed: Object.keys(updates).length > 0, leadData: mergedLead };
 }
 
 /** Persist an outbound AI reply + send it via the active provider. */
@@ -358,36 +471,56 @@ async function drainConversation(ctx: {
       .order("created_at", { ascending: false }).limit(50);
     const hist = (histDesc ?? []).slice().reverse();
 
-    // Load current contact + persisted lead state (persists across messages and days)
-    const { data: contactNow } = await supabaseAdmin.from("contacts")
+    const convoMsgs = toChatHistory(hist);
+
+    // Extract and persist lead memory BEFORE generating the next reply.
+    let { data: contactNow } = await supabaseAdmin.from("contacts")
       .select("*").eq("id", contactId).maybeSingle();
-    const leadData: Record<string, any> = ((contactNow as any)?.lead_data as any) ?? {};
+    let leadQualification: Awaited<ReturnType<typeof qualifyLead>> = null;
+    try {
+      leadQualification = await qualifyLead(convoMsgs);
+      if (leadQualification && contactNow) {
+        const persisted = await persistLeadMemoryFromQualification({ ownerId, contactId, convoId, contact: contactNow, q: leadQualification });
+        await log(ownerId, "info", "ai", `🧾 Extracted entities before reply`, {
+          extracted: leadQualification.extracted, lead_state: persisted.knownFields, complete: persisted.complete,
+        });
+        const refreshed = await supabaseAdmin.from("contacts").select("*").eq("id", contactId).maybeSingle();
+        contactNow = refreshed.data ?? contactNow;
+      }
+    } catch (e) {
+      await log(ownerId, "warn", "ai", `Lead memory extraction failed before reply: ${(e as Error).message}`);
+    }
+
     // Canonical field names — never re-ask once filled.
-    const knownFields: Record<string, any> = {
-      full_name: leadData.full_name ?? leadData.name ?? contactNow?.name,
-      phone: contactNow?.phone ?? leadData.phone,
-      email: contactNow?.email ?? leadData.email,
-      property_address: leadData.property_address ?? leadData.address,
-      project_type: leadData.project_type ?? contactNow?.service_interest,
-      budget: leadData.budget,
-      preferred_start_date: leadData.preferred_start_date ?? leadData.start_date,
-    };
+    const knownFields = getKnownLeadFields(contactNow);
     const filledKeys = Object.entries(knownFields).filter(([, v]) => v && String(v).trim()).map(([k]) => k);
+    const missingKeys = LEAD_FIELD_KEYS.filter((k) => !cleanLeadValue(knownFields[k]));
     const { data: convoSummaryRow } = await supabaseAdmin.from("conversations")
       .select("ai_summary").eq("id", convoId).maybeSingle();
     const convoSummary = (convoSummaryRow as any)?.ai_summary ?? null;
     await log(ownerId, "info", "ai", `🧠 Memory loaded — known fields: [${filledKeys.join(", ") || "none"}]`, {
-      lead_state: knownFields, history_len: hist.length, has_summary: !!convoSummary,
+      lead_state: knownFields, missing_fields: missingKeys, history_len: hist.length, has_summary: !!convoSummary,
     });
 
+    if (allRequiredLeadFieldsPresent(knownFields)) {
+      const { data: calReady } = await supabaseAdmin.from("calendar_settings")
+        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+      const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
+      const replyText = `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`;
+      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified and sending booking link`, { lead_state: knownFields, url: bookingUrl });
+      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
+      await supabaseAdmin.from("conversations")
+        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+      continue;
+    }
+
     // ---- BOOKING INTENT SHORT-CIRCUIT ----
-    const BOOKING_FALLBACK_URL = "https://calendly.com/zasdq20/30min";
     const BOOKING_REGEX = /\b(booking link|meeting link|appointment|schedule (a )?call|consultation|book (a )?(call|meeting|demo)|calendly)\b/i;
     const wantsBooking = BOOKING_REGEX.test(mergedPreview);
     if (wantsBooking) {
       const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calEarly?.booking_url || BOOKING_FALLBACK_URL;
+      const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
       const replyText = `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`;
       await log(ownerId, "info", "ai", `🔗 Booking intent detected — returning link directly`, { url: bookingUrl });
       await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
@@ -435,9 +568,10 @@ async function drainConversation(ctx: {
     }
     // Inject already-collected lead fields so the AI does NOT re-ask
     if (filledKeys.length) {
-      const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k]}`).join("\n");
+      const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k as keyof typeof knownFields]}`).join("\n");
       sys += `\n\n---\n\n# Already collected (DO NOT re-ask these — they are confirmed)\n${knownBlock}\n\nOnly ask for fields that are still missing. Never repeat questions for fields above.`;
     }
+    sys += `\n\n---\n\n# CRM lead fields\nRequired fields: ${LEAD_FIELD_KEYS.join(", ")}.\nMissing fields: ${missingKeys.join(", ") || "none"}.\nBefore asking any qualifying question, check the already-collected fields above. Ask for at most ONE missing field per reply. If no fields are missing, do not ask more qualifying questions; offer the booking link.`;
     const modelOverride = activePrompt?.model || settings.ai_model;
 
     // RAG: fetch top-k knowledge-base chunks for the merged inbound question
@@ -454,10 +588,6 @@ async function drainConversation(ctx: {
       await log(ownerId, "warn", "rag", `KB search failed: ${(e as Error).message}`);
     }
 
-    const convoMsgs = (hist ?? []).map((m) => ({
-      role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
-      content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
-    }));
     const aiMessages = [{ role: "system" as const, content: sys }, ...convoMsgs];
 
     await log(ownerId, "info", "ai", `🤖 AI request → ${settings.ai_provider || "lovable"}/${modelOverride}`, {
@@ -502,7 +632,7 @@ async function drainConversation(ctx: {
       // instead of dropping the turn. Otherwise send a soft holding message.
       const { data: calFb } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calFb?.booking_url || BOOKING_FALLBACK_URL;
+      const bookingUrl = calFb?.booking_url || DEFAULT_BOOKING_URL;
       replyText = `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`;
       await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl });
     }
@@ -563,37 +693,25 @@ async function drainConversation(ctx: {
     }
 
     // 8. Lead qualification + admin notifications (best-effort, async)
-    qualifyLead(convoMsgs).then(async (q) => {
+    Promise.resolve(leadQualification).then(async (q) => {
       if (!q) return;
       const { data: contact } = await supabaseAdmin.from("contacts").select("*").eq("id", contactId).single();
       if (!contact) return;
+      const persisted = await persistLeadMemoryFromQualification({ ownerId, contactId, convoId, contact, q });
       const updates: Record<string, any> = {
-        qualification: q.qualification,
-        lead_score: q.lead_score,
+        qualification: persisted.complete ? "qualified" : q.qualification,
+        lead_stage: persisted.complete ? "qualified" : undefined,
+        lead_score: persisted.complete ? Math.max(q.lead_score ?? 0, contact.lead_score ?? 0, 80) : q.lead_score,
         last_contacted_at: new Date().toISOString(),
       };
-      if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
-      if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
-      if (q.service_interest && q.service_interest.trim()) updates.service_interest = q.service_interest.slice(0, 80);
-
-      // Persist extended lead fields into contacts.lead_data so subsequent turns
-      // don't re-ask them. Merge on top of whatever is already stored.
-      const prevLeadData: Record<string, any> = ((contact as any).lead_data as any) ?? {};
       const ex = q.extracted as any;
-      const mergedLead = { ...prevLeadData };
-      const setIfNew = (k: string, v: any) => { if (v && String(v).trim() && !mergedLead[k]) mergedLead[k] = String(v).trim(); };
-      setIfNew("full_name", ex.full_name || ex.name);
-      setIfNew("name", ex.name || ex.full_name);
-      setIfNew("phone", ex.phone || contact.phone);
-      setIfNew("email", ex.email);
-      setIfNew("property_address", ex.property_address || ex.address);
-      setIfNew("address", ex.address || ex.property_address);
-      setIfNew("budget", ex.budget);
-      setIfNew("project_type", ex.project_type || q.service_interest);
-      setIfNew("preferred_start_date", ex.preferred_start_date || ex.start_date || ex.timeline);
-      setIfNew("start_date", ex.start_date || ex.preferred_start_date || ex.timeline);
-      updates.lead_data = mergedLead;
-      await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, merged_lead: mergedLead });
+      const fullName = cleanLeadValue(ex.full_name ?? ex.name);
+      const email = cleanLeadValue(ex.email);
+      const projectType = cleanLeadValue(ex.project_type ?? q.service_interest);
+      if (fullName && !contact.name) updates.name = fullName;
+      if (email && !contact.email) updates.email = email;
+      if (projectType && !contact.service_interest) updates.service_interest = projectType.slice(0, 80);
+      await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, lead_state: persisted.knownFields, complete: persisted.complete });
       const tags = new Set((contact.tags as string[] | null) ?? []);
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
@@ -607,7 +725,7 @@ async function drainConversation(ctx: {
       // (handled by the qualifier) can downgrade — and even then we route to follow-up for human review,
       // not Lost. Budget concerns always go to follow-up, never to Lost.
       const currentStage = (contact.lead_stage as string) || "new";
-      if ((q as any).budget_concern) {
+      if ((q as any).budget_concern && !persisted.complete) {
         // Force a human-in-the-loop review — keep visible in pipeline, never Lost.
         if (currentStage === "new" || currentStage === "lost") updates.lead_stage = "contacted";
         updates.next_followup_at = updates.next_followup_at ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -619,6 +737,7 @@ async function drainConversation(ctx: {
       if (updates.lead_stage === "lost" && q.qualification !== "not_interested") {
         delete updates.lead_stage;
       }
+      Object.keys(updates).forEach((k) => updates[k] === undefined && delete updates[k]);
       await supabaseAdmin.from("contacts").update(updates as any).eq("id", contactId);
 
       // Persist AI intelligence onto the conversation row for the inbox
