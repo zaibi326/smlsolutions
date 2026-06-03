@@ -2,6 +2,7 @@
 // All functions are idempotent and only ever advance pipeline stages forward.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { generateProposalDraft } from "./proposals.server";
+import { runWorkflowsForEvent } from "./workflows.server";
 
 export const STAGE_ORDER = [
   "new",
@@ -45,6 +46,16 @@ export async function advanceStage(contactId: string, newStage: Stage): Promise<
   if (rank(newStage) <= rank(c.lead_stage)) return false;
   await supabaseAdmin.from("contacts").update({ lead_stage: newStage }).eq("id", contactId);
   await logActivity(c.owner_id, contactId, "stage_changed", `Stage → ${newStage}`, { from: c.lead_stage, to: newStage });
+  // Fire user-defined workflows for this transition (best-effort).
+  try {
+    await runWorkflowsForEvent(c.owner_id, "lead_stage_changed", {
+      contactId,
+      contact: { ...c, lead_stage: newStage },
+      payload: { new_stage: newStage, previous_stage: c.lead_stage },
+    });
+  } catch (e) {
+    console.error("[crm-automation] workflow trigger failed", e);
+  }
   return true;
 }
 
