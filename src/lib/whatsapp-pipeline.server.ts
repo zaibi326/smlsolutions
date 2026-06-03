@@ -462,16 +462,28 @@ async function drainConversation(ctx: {
     while (attempts < MAX_AI_ATTEMPTS && !replyText.trim()) {
       attempts++;
       try {
-        replyText = await withAITimeout(generateAIResponse(aiMessages, {
+        const raw = await withAITimeout(generateAIResponse(aiMessages, {
           ai_provider: settings.ai_provider, ai_api_key: settings.ai_api_key, ai_model: modelOverride,
         }), AI_TIMEOUT_MS);
+        const validated = validateAIReply(raw);
         await log(ownerId, "info", "ai", `📝 Raw AI response (attempt ${attempts})`, {
-          length: replyText?.length ?? 0, preview: (replyText ?? "").slice(0, 240),
+          length: typeof raw === "string" ? raw.length : 0,
+          preview: (typeof raw === "string" ? raw : "").slice(0, 240),
+          valid: validated.ok, reason: validated.reason,
+          unwrapped: validated.unwrapped, truncated: validated.truncated,
         });
+        if (validated.ok) {
+          replyText = validated.text;
+        } else {
+          await log(ownerId, "warn", "ai", `❌ AI reply failed validation (attempt ${attempts}): ${validated.reason}`, {
+            normalized_preview: validated.text.slice(0, 240),
+          });
+        }
       } catch (e) {
         const msg = (e as Error).message;
         await log(ownerId, attempts >= MAX_AI_ATTEMPTS ? "error" : "warn", "ai", `AI attempt ${attempts} failed: ${msg}`);
-        if (attempts >= MAX_AI_ATTEMPTS) break;
+      }
+      if (!replyText.trim() && attempts < MAX_AI_ATTEMPTS) {
         await new Promise((r) => setTimeout(r, 600 * attempts));
       }
     }
@@ -482,7 +494,7 @@ async function drainConversation(ctx: {
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calFb?.booking_url || BOOKING_FALLBACK_URL;
       replyText = `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`;
-      await log(ownerId, "warn", "ai", `⚠️ AI empty — sending safe fallback reply`, { used_booking_url: bookingUrl });
+      await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl });
     }
 
     await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
