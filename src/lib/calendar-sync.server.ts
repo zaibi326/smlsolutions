@@ -211,6 +211,17 @@ export async function pullCalendarEvents(ownerId: string): Promise<{ pulled: num
     } else {
       await supabaseAdmin.from("appointments").insert(row);
       pulled++;
+      // If we can map the attendee to a contact by email, advance pipeline stage.
+      if (ev.customer_email) {
+        const { data: matched } = await supabaseAdmin.from("contacts")
+          .select("id").eq("owner_id", ownerId).eq("email", ev.customer_email).maybeSingle();
+        if (matched?.id) {
+          try {
+            const { onAppointmentBooked } = await import("@/lib/crm-automation.server");
+            await onAppointmentBooked(matched.id);
+          } catch {}
+        }
+      }
     }
   }
   return { pulled };
