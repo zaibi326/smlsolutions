@@ -145,7 +145,7 @@ async function main() {
     const r4 = await onInvoicePaid(ownerId, r3.invoiceId!);
     expect(r4.ok, "onInvoicePaid ok");
     expect(r4.projectId, "project was created");
-    expect(await getStage(contactId) === "project_active", "stage advanced to project_active");
+    expect(await getStage(contactId) === "won", "stage advanced through project_active → won");
     expect(await hasActivity(contactId, "project_created"), "activity 'project_created' logged");
     const { data: proj } = await supabaseAdmin.from("projects").select("name,status,contact_id,project_value_cents").eq("id", r4.projectId!).maybeSingle();
     expect(proj?.contact_id === contactId, "project linked to contact");
@@ -163,7 +163,7 @@ async function main() {
     // 6) Stage guards
     c.step("6) advanceStage refuses backward moves");
     const moved = await advanceStage(contactId, "qualified");
-    expect(moved === false, "cannot move project_active → qualified");
+    expect(moved === false, "cannot move won → qualified");
 
     // Final timeline dump
     c.step("Timeline for contact");
