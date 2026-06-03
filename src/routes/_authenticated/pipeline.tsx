@@ -33,7 +33,12 @@ const STAGE_META: Record<string, { label: string; color: string; accent: string 
   new: { label: "New", color: "bg-muted text-muted-foreground", accent: "border-t-muted-foreground/40" },
   contacted: { label: "Contacted", color: "bg-blue-500/15 text-blue-600", accent: "border-t-blue-500" },
   qualified: { label: "Qualified", color: "bg-emerald-500/15 text-emerald-600", accent: "border-t-emerald-500" },
+  appointment_scheduled: { label: "Appointment", color: "bg-cyan-500/15 text-cyan-600", accent: "border-t-cyan-500" },
   proposal: { label: "Proposal", color: "bg-amber-500/15 text-amber-600", accent: "border-t-amber-500" },
+  proposal_sent: { label: "Proposal Sent", color: "bg-amber-500/15 text-amber-600", accent: "border-t-amber-500" },
+  invoice_sent: { label: "Invoice Sent", color: "bg-orange-500/15 text-orange-600", accent: "border-t-orange-500" },
+  deposit_paid: { label: "Deposit Paid", color: "bg-lime-500/15 text-lime-600", accent: "border-t-lime-500" },
+  project_active: { label: "Project Active", color: "bg-indigo-500/15 text-indigo-600", accent: "border-t-indigo-500" },
   won: { label: "Won", color: "bg-primary/15 text-primary", accent: "border-t-primary" },
   lost: { label: "Lost", color: "bg-destructive/15 text-destructive", accent: "border-t-destructive" },
 };
