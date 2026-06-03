@@ -68,5 +68,10 @@ export async function markInvoicePaidFromWebhook(sessionId: string, paymentInten
     provider: "stripe",
     payload: { sessionId, paymentIntentId },
   });
+  // Auto-create project + advance stage to project_active.
+  try {
+    const { onInvoicePaid } = await import("@/lib/crm-automation.server");
+    await onInvoicePaid(inv.owner_id, inv.id);
+  } catch (e) { console.error("[crm-automation] onInvoicePaid failed", e); }
   return { ok: true, invoiceId: inv.id, ownerId: inv.owner_id };
 }
