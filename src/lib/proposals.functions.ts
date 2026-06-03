@@ -57,6 +57,16 @@ export const createProposal = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+    if (row?.contact_id) {
+      try {
+        await supabase.from("lead_activities").insert({
+          owner_id: userId, contact_id: row.contact_id,
+          activity_type: "proposal_generated",
+          description: `Proposal created: ${row.title}`,
+          metadata: { proposalId: row.id },
+        });
+      } catch {}
+    }
     return { proposal: row };
   });
 
@@ -69,6 +79,29 @@ export const sendProposal = createServerFn({ method: "POST" })
       .update({ status: "sent", sent_at: new Date().toISOString() })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+const ACCEPT_STATUSES = new Set(["accepted", "approved", "signed"]);
+
+export const updateProposalStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; status: "draft" | "sent" | "accepted" | "approved" | "signed" | "rejected"; signer_name?: string }) => d)
+  .handler(async ({ context, data }) => {
+    const patch: Record<string, unknown> = { status: data.status };
+    if (data.status === "sent") patch.sent_at = new Date().toISOString();
+    if (ACCEPT_STATUSES.has(data.status)) {
+      patch.signed_at = new Date().toISOString();
+      if (data.signer_name) patch.signer_name = data.signer_name;
+    }
+    const { error } = await context.supabase.from("proposals").update(patch).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    if (ACCEPT_STATUSES.has(data.status)) {
+      try {
+        const { onProposalAccepted } = await import("@/lib/crm-automation.server");
+        await onProposalAccepted(data.id);
+      } catch (e) { console.error("[crm-automation] updateProposalStatus → onProposalAccepted failed", e); }
+    }
     return { ok: true };
   });
 
