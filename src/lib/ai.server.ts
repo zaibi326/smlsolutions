@@ -200,13 +200,13 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
           extracted: {
             type: "object",
             properties: {
-              name: { type: "string" }, email: { type: "string" }, company: { type: "string" },
+              full_name: { type: "string" }, name: { type: "string" }, email: { type: "string" }, company: { type: "string" },
               industry: { type: "string" }, company_size: { type: "string" }, country: { type: "string" },
               current_software: { type: "string" }, pain_point: { type: "string" },
               modules_needed: { type: "array", items: { type: "string" } },
               budget: { type: "string" }, timeline: { type: "string" },
-              phone: { type: "string" }, address: { type: "string" },
-              project_type: { type: "string" }, start_date: { type: "string" },
+              phone: { type: "string" }, property_address: { type: "string" }, address: { type: "string" },
+              project_type: { type: "string" }, preferred_start_date: { type: "string" }, start_date: { type: "string" },
             },
           },
           summary: { type: "string" },
