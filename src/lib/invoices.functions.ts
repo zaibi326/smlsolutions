@@ -59,13 +59,19 @@ export const updateInvoiceStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; status: "draft" | "sent" | "paid" | "void" | "failed"; payment_url?: string }) => d)
   .handler(async ({ context, data }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
     const patch: { status: typeof data.status; sent_at?: string; paid_at?: string; payment_url?: string } = { status: data.status };
     if (data.status === "sent") patch.sent_at = new Date().toISOString();
     if (data.status === "paid") patch.paid_at = new Date().toISOString();
     if (data.payment_url) patch.payment_url = data.payment_url;
     const { error } = await supabase.from("invoices").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (data.status === "paid") {
+      try {
+        const { onInvoicePaid } = await import("@/lib/crm-automation.server");
+        await onInvoicePaid(userId, data.id);
+      } catch (e) { console.error("[crm-automation] manual paid hook failed", e); }
+    }
     return { ok: true };
   });
 

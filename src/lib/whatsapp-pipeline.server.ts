@@ -9,6 +9,7 @@ import {
 import { searchKb } from "@/lib/kb.functions";
 import { emitNotification } from "@/lib/notifications.server";
 import { validateAIReply } from "@/lib/ai-reply-validator.server";
+import { onContactedFirstReply, onLeadQualified } from "@/lib/crm-automation.server";
 
 
 const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
@@ -190,7 +191,6 @@ async function persistLeadMemoryFromQualification(opts: {
   if (mergedLead.project_type && contact?.service_interest !== mergedLead.project_type) updates.service_interest = mergedLead.project_type;
   if (complete) {
     updates.qualification = "qualified";
-    updates.lead_stage = "qualified";
     updates.lead_score = Math.max(Number(contact?.lead_score ?? 0), Number(q?.lead_score ?? 0), 80);
   }
 
@@ -203,6 +203,12 @@ async function persistLeadMemoryFromQualification(opts: {
       description: complete ? "Lead qualified after all required fields were captured" : "Captured lead fields from WhatsApp conversation",
       metadata: { extracted: ex, lead_data: mergedLead, complete },
     });
+  }
+  if (complete) {
+    // Auto-generate proposal + advance stage to proposal_sent.
+    try { await onLeadQualified(ownerId, contactId); } catch (e) {
+      console.error("[crm-automation] onLeadQualified failed", e);
+    }
   }
   if (q?.summary) {
     await supabaseAdmin.from("conversations").update({
@@ -236,6 +242,8 @@ async function sendAndPersistReply(opts: {
     next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     last_followup_at: null,
   }).eq("id", contactId);
+  // Move stage new → contacted after the first AI reply (idempotent, only advances forward).
+  try { await onContactedFirstReply(contactId); } catch {}
 
   if (provider === "twilio") {
     const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
@@ -691,6 +699,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       last_followup_at: null,
     }).eq("id", contactId);
+    // Move stage new → contacted after the first AI reply.
+    try { await onContactedFirstReply(contactId); } catch {}
 
     // 7. Send via provider
     if (provider === "twilio") {

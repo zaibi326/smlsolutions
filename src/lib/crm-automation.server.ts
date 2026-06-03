@@ -1,0 +1,196 @@
+// Centralized CRM stage automation + cross-entity hooks.
+// All functions are idempotent and only ever advance pipeline stages forward.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { generateProposalDraft } from "./proposals.server";
+
+export const STAGE_ORDER = [
+  "new",
+  "contacted",
+  "qualified",
+  "appointment_scheduled",
+  "proposal_sent",
+  "invoice_sent",
+  "deposit_paid",
+  "project_active",
+  "won",
+  "lost",
+] as const;
+export type Stage = (typeof STAGE_ORDER)[number];
+
+function rank(stage: string | null | undefined): number {
+  const idx = STAGE_ORDER.indexOf((stage ?? "new") as Stage);
+  return idx < 0 ? 0 : idx;
+}
+
+function randToken(len = 24) {
+  const a = new Uint8Array(len);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function logActivity(ownerId: string, contactId: string, activity_type: string, description: string, metadata: any = {}) {
+  try {
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: ownerId, contact_id: contactId, activity_type, description, metadata,
+    });
+  } catch {}
+}
+
+/** Move a contact forward in the pipeline. Never moves backward. Skips "lost". */
+export async function advanceStage(contactId: string, newStage: Stage): Promise<boolean> {
+  const { data: c } = await supabaseAdmin.from("contacts")
+    .select("id, owner_id, lead_stage").eq("id", contactId).maybeSingle();
+  if (!c) return false;
+  if (c.lead_stage === "lost" || c.lead_stage === "won") return false;
+  if (rank(newStage) <= rank(c.lead_stage)) return false;
+  await supabaseAdmin.from("contacts").update({ lead_stage: newStage }).eq("id", contactId);
+  await logActivity(c.owner_id, contactId, "stage_changed", `Stage → ${newStage}`, { from: c.lead_stage, to: newStage });
+  return true;
+}
+
+/** Mark the lead as contacted after the first outbound AI reply. */
+export async function onContactedFirstReply(contactId: string) {
+  await advanceStage(contactId, "contacted");
+}
+
+/** After Calendly / inbound calendar event ties to a contact. */
+export async function onAppointmentBooked(contactId: string) {
+  await advanceStage(contactId, "appointment_scheduled");
+}
+
+/**
+ * When all qualifying fields are collected, auto-generate a draft proposal
+ * (one per contact) and advance the stage.
+ */
+export async function onLeadQualified(ownerId: string, contactId: string) {
+  await advanceStage(contactId, "qualified");
+
+  // Idempotent: skip if a proposal already exists for this contact.
+  const { data: existing } = await supabaseAdmin.from("proposals")
+    .select("id").eq("contact_id", contactId).limit(1).maybeSingle();
+  if (existing) return { proposalId: existing.id, created: false };
+
+  const { data: contact } = await supabaseAdmin.from("contacts")
+    .select("name, lead_data, service_interest, deal_value, currency").eq("id", contactId).maybeSingle();
+  const lead = (contact?.lead_data as Record<string, any>) ?? {};
+  const clientName = lead.full_name || contact?.name || "Client";
+  const service = lead.project_type || contact?.service_interest || "Project";
+  const brief = [
+    `Client: ${clientName}`,
+    `Service: ${service}`,
+    lead.property_address ? `Address: ${lead.property_address}` : "",
+    lead.budget ? `Budget: ${lead.budget}` : "",
+    lead.preferred_start_date ? `Preferred start: ${lead.preferred_start_date}` : "",
+    lead.notes ? `Notes: ${lead.notes}` : "",
+  ].filter(Boolean).join("\n");
+
+  let content_md = "";
+  try {
+    content_md = await generateProposalDraft(ownerId, {
+      title: `${service} — ${clientName}`,
+      contactId,
+      brief,
+    });
+  } catch {
+    content_md = `# ${service} — ${clientName}\n\n${brief}\n\n_Draft auto-generated; please refine._`;
+  }
+
+  // Parse numeric budget like "$25,000" or "25000 USD" → cents.
+  const budgetStr = String(lead.budget ?? "");
+  const numMatch = budgetStr.replace(/[, ]/g, "").match(/(\d+(?:\.\d+)?)/);
+  const amountCents = numMatch ? Math.round(parseFloat(numMatch[1]) * 100) : null;
+
+  const { data: proposal } = await supabaseAdmin.from("proposals").insert({
+    owner_id: ownerId,
+    contact_id: contactId,
+    title: `${service} — ${clientName}`,
+    content_md,
+    amount_cents: amountCents,
+    currency: (contact?.currency || "USD").toUpperCase(),
+    status: "sent",
+    sent_at: new Date().toISOString(),
+    public_token: randToken(24),
+  }).select("id").single();
+
+  await advanceStage(contactId, "proposal_sent");
+  await logActivity(ownerId, contactId, "proposal_generated", "Proposal auto-generated after qualification", { proposalId: proposal?.id });
+  return { proposalId: proposal?.id, created: true };
+}
+
+/**
+ * When a proposal is accepted (signed via public link or marked accepted in CRM),
+ * auto-create a 30% deposit invoice and advance the stage.
+ */
+export async function onProposalAccepted(proposalId: string) {
+  const { data: prop } = await supabaseAdmin.from("proposals")
+    .select("id, owner_id, contact_id, title, amount_cents, currency").eq("id", proposalId).maybeSingle();
+  if (!prop || !prop.contact_id) return { ok: false };
+
+  // Idempotent: skip if a deposit invoice already exists for this proposal/contact.
+  const { data: existingInv } = await supabaseAdmin.from("invoices")
+    .select("id").eq("contact_id", prop.contact_id)
+    .like("notes", `%proposal:${proposalId}%`).limit(1).maybeSingle();
+  if (existingInv) {
+    await advanceStage(prop.contact_id, "invoice_sent");
+    return { ok: true, invoiceId: existingInv.id, created: false };
+  }
+
+  const total = Number(prop.amount_cents ?? 0);
+  const depositCents = total > 0 ? Math.round(total * 0.3) : 0;
+
+  const { data: inv } = await supabaseAdmin.from("invoices").insert({
+    owner_id: prop.owner_id,
+    contact_id: prop.contact_id,
+    amount_cents: depositCents,
+    currency: prop.currency || "USD",
+    status: "sent",
+    sent_at: new Date().toISOString(),
+    line_items: [{ description: `Deposit (30%) — ${prop.title}`, amount_cents: depositCents, quantity: 1 }],
+    notes: `Auto-generated deposit invoice for proposal:${proposalId}`,
+  }).select("id").single();
+
+  await advanceStage(prop.contact_id, "invoice_sent");
+  await logActivity(prop.owner_id, prop.contact_id, "invoice_generated", "Deposit invoice auto-generated after proposal acceptance", { invoiceId: inv?.id, proposalId });
+  return { ok: true, invoiceId: inv?.id, created: true };
+}
+
+/**
+ * When a deposit invoice is marked paid, auto-create a project,
+ * link the related entities, and flip the stage to "project_active".
+ */
+export async function onInvoicePaid(ownerId: string, invoiceId: string) {
+  const { data: inv } = await supabaseAdmin.from("invoices")
+    .select("id, contact_id, amount_cents, currency, notes").eq("id", invoiceId).maybeSingle();
+  if (!inv || !inv.contact_id) return { ok: false };
+
+  await advanceStage(inv.contact_id, "deposit_paid");
+
+  // Idempotent: don't create a duplicate project for this contact.
+  const { data: existingProject } = await supabaseAdmin.from("projects")
+    .select("id").eq("contact_id", inv.contact_id).limit(1).maybeSingle();
+  if (existingProject) {
+    await advanceStage(inv.contact_id, "project_active");
+    return { ok: true, projectId: existingProject.id, created: false };
+  }
+
+  const { data: contact } = await supabaseAdmin.from("contacts")
+    .select("name, lead_data, service_interest").eq("id", inv.contact_id).maybeSingle();
+  const lead = (contact?.lead_data as Record<string, any>) ?? {};
+  const clientName = lead.full_name || contact?.name || "Client";
+  const service = lead.project_type || contact?.service_interest || "Project";
+
+  const { data: project } = await supabaseAdmin.from("projects").insert({
+    owner_id: ownerId,
+    contact_id: inv.contact_id,
+    name: `${service} — ${clientName}`,
+    description: `Auto-created after deposit paid (invoice ${invoiceId}).`,
+    status: "active",
+    priority: "medium",
+    project_value_cents: Number(inv.amount_cents ?? 0),
+    currency: inv.currency || "USD",
+  }).select("id").single();
+
+  await advanceStage(inv.contact_id, "project_active");
+  await logActivity(ownerId, inv.contact_id, "project_created", "Project auto-created after deposit payment", { projectId: project?.id, invoiceId });
+  return { ok: true, projectId: project?.id, created: true };
+}
