@@ -242,6 +242,8 @@ async function sendAndPersistReply(opts: {
     next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     last_followup_at: null,
   }).eq("id", contactId);
+  // Move stage new → contacted after the first AI reply (idempotent, only advances forward).
+  try { await onContactedFirstReply(contactId); } catch {}
 
   if (provider === "twilio") {
     const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
