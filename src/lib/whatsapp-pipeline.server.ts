@@ -351,27 +351,33 @@ async function drainConversation(ctx: {
     const latestTs = pending[pending.length - 1].created_at;
     await supabaseAdmin.from("conversations").update({ last_ai_processed_at: latestTs }).eq("id", convoId);
 
-    // 3. Build full history (40 msgs) + active prompt
-    const { data: hist } = await supabaseAdmin.from("messages")
+    // 3. Build full history (last 50 msgs, chronological) + persisted memory.
+    // Fetch DESC + reverse so we keep the most recent 50 even on long convos.
+    const { data: histDesc } = await supabaseAdmin.from("messages")
       .select("direction, content, transcription").eq("conversation_id", convoId)
-      .order("created_at", { ascending: true }).limit(40);
+      .order("created_at", { ascending: false }).limit(50);
+    const hist = (histDesc ?? []).slice().reverse();
 
-    // Load current contact + persisted lead state
+    // Load current contact + persisted lead state (persists across messages and days)
     const { data: contactNow } = await supabaseAdmin.from("contacts")
       .select("*").eq("id", contactId).maybeSingle();
     const leadData: Record<string, any> = ((contactNow as any)?.lead_data as any) ?? {};
+    // Canonical field names — never re-ask once filled.
     const knownFields: Record<string, any> = {
-      name: contactNow?.name ?? leadData.name,
+      full_name: leadData.full_name ?? leadData.name ?? contactNow?.name,
       phone: contactNow?.phone ?? leadData.phone,
       email: contactNow?.email ?? leadData.email,
-      address: leadData.address,
-      budget: leadData.budget,
+      property_address: leadData.property_address ?? leadData.address,
       project_type: leadData.project_type ?? contactNow?.service_interest,
-      start_date: leadData.start_date,
+      budget: leadData.budget,
+      preferred_start_date: leadData.preferred_start_date ?? leadData.start_date,
     };
     const filledKeys = Object.entries(knownFields).filter(([, v]) => v && String(v).trim()).map(([k]) => k);
+    const { data: convoSummaryRow } = await supabaseAdmin.from("conversations")
+      .select("ai_summary").eq("id", convoId).maybeSingle();
+    const convoSummary = (convoSummaryRow as any)?.ai_summary ?? null;
     await log(ownerId, "info", "ai", `🧠 Memory loaded — known fields: [${filledKeys.join(", ") || "none"}]`, {
-      lead_state: knownFields, history_len: hist?.length ?? 0,
+      lead_state: knownFields, history_len: hist.length, has_summary: !!convoSummary,
     });
 
     // ---- BOOKING INTENT SHORT-CIRCUIT ----
@@ -423,10 +429,14 @@ async function drainConversation(ctx: {
       const fields = (cal.ask_for_fields || "name,email,phone,preferred_time").split(",").map((s) => s.trim()).filter(Boolean).join(", ");
       sys += `\n\n---\n\n# Booking / appointments\n- When the user wants a meeting, demo, call or appointment, offer this booking link: ${cal.booking_url} (provider: ${cal.provider}, slot ${cal.slot_minutes} min).\n- Politely collect: ${fields}.\n${cal.booking_instructions ? `- Extra instructions: ${cal.booking_instructions}\n` : ""}- Never invent times; always direct them to the link to pick a slot.`;
     }
+    // Inject persisted conversation summary so memory survives long histories / days.
+    if (convoSummary) {
+      sys += `\n\n---\n\n# Conversation summary so far\n${convoSummary}`;
+    }
     // Inject already-collected lead fields so the AI does NOT re-ask
     if (filledKeys.length) {
       const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k]}`).join("\n");
-      sys += `\n\n---\n\n# Already collected (DO NOT re-ask these)\n${knownBlock}\n\nOnly ask for fields that are still missing.`;
+      sys += `\n\n---\n\n# Already collected (DO NOT re-ask these — they are confirmed)\n${knownBlock}\n\nOnly ask for fields that are still missing. Never repeat questions for fields above.`;
     }
     const modelOverride = activePrompt?.model || settings.ai_model;
 
@@ -572,13 +582,16 @@ async function drainConversation(ctx: {
       const ex = q.extracted as any;
       const mergedLead = { ...prevLeadData };
       const setIfNew = (k: string, v: any) => { if (v && String(v).trim() && !mergedLead[k]) mergedLead[k] = String(v).trim(); };
-      setIfNew("name", ex.name);
+      setIfNew("full_name", ex.full_name || ex.name);
+      setIfNew("name", ex.name || ex.full_name);
       setIfNew("phone", ex.phone || contact.phone);
       setIfNew("email", ex.email);
-      setIfNew("address", ex.address);
+      setIfNew("property_address", ex.property_address || ex.address);
+      setIfNew("address", ex.address || ex.property_address);
       setIfNew("budget", ex.budget);
       setIfNew("project_type", ex.project_type || q.service_interest);
-      setIfNew("start_date", ex.start_date || ex.timeline);
+      setIfNew("preferred_start_date", ex.preferred_start_date || ex.start_date || ex.timeline);
+      setIfNew("start_date", ex.start_date || ex.preferred_start_date || ex.timeline);
       updates.lead_data = mergedLead;
       await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, merged_lead: mergedLead });
       const tags = new Set((contact.tags as string[] | null) ?? []);
