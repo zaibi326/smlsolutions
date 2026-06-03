@@ -205,7 +205,7 @@ export async function onInvoicePaid(ownerId: string, invoiceId: string) {
 
   // Pull related context: contact, latest proposal, latest appointment.
   const { data: contact } = await supabaseAdmin.from("contacts")
-    .select("id, name, email, phone, lead_data, service_interest").eq("id", inv.contact_id).maybeSingle();
+    .select("id, owner_id, name, email, phone, lead_data, service_interest, assigned_agent").eq("id", inv.contact_id).maybeSingle();
   const lead = (contact?.lead_data as Record<string, any>) ?? {};
   const clientName = lead.full_name || contact?.name || "Client";
   const service = lead.project_type || contact?.service_interest || "Project";
@@ -242,6 +242,7 @@ export async function onInvoicePaid(ownerId: string, invoiceId: string) {
       description,
       status: "active",
       priority: "medium",
+      assigned_to: contact?.assigned_agent ?? ownerId,
       project_value_cents: Number(inv.amount_cents ?? 0),
       currency: inv.currency || "USD",
     }).select("id").single();
@@ -250,7 +251,7 @@ export async function onInvoicePaid(ownerId: string, invoiceId: string) {
     created = true;
     await logActivity(ownerId, inv.contact_id, "project_created",
       "Project auto-created after deposit payment",
-      { projectId, invoiceId, proposalId: proposal?.id, appointmentId: appointment?.id });
+      { projectId, invoiceId, proposalId: proposal?.id, appointmentId: appointment?.id, assignedTo: contact?.assigned_agent ?? ownerId });
   }
 
   await advanceStage(inv.contact_id, "project_active");
