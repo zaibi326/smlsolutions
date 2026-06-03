@@ -2074,6 +2074,26 @@ export type Database = {
     }
     Functions: {
       cleanup_expired_oauth_states: { Args: never; Returns: undefined }
+      crm_advance_contact_stage: {
+        Args: {
+          _contact_id: string
+          _metadata?: Json
+          _new_stage: string
+          _owner_id: string
+        }
+        Returns: boolean
+      }
+      crm_log_activity: {
+        Args: {
+          _activity_type: string
+          _contact_id: string
+          _description: string
+          _metadata?: Json
+          _owner_id: string
+        }
+        Returns: undefined
+      }
+      crm_stage_rank: { Args: { _stage: string }; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
