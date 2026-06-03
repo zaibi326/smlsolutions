@@ -725,7 +725,7 @@ async function drainConversation(ctx: {
       // (handled by the qualifier) can downgrade — and even then we route to follow-up for human review,
       // not Lost. Budget concerns always go to follow-up, never to Lost.
       const currentStage = (contact.lead_stage as string) || "new";
-      if ((q as any).budget_concern) {
+      if ((q as any).budget_concern && !persisted.complete) {
         // Force a human-in-the-loop review — keep visible in pipeline, never Lost.
         if (currentStage === "new" || currentStage === "lost") updates.lead_stage = "contacted";
         updates.next_followup_at = updates.next_followup_at ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
