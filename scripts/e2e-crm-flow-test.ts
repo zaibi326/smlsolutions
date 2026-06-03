@@ -55,9 +55,9 @@ async function hasActivity(contactId: string, type: string) {
 
 async function pickOwner(): Promise<string> {
   if (ownerArg) return ownerArg;
-  const { data } = await supabaseAdmin.from("profiles").select("id").limit(1).maybeSingle();
-  if (!data) throw new Error("No profile/user found. Pass --owner=<uuid>.");
-  return data.id;
+  const { data } = await supabaseAdmin.from("profiles").select("id").limit(1);
+  if (!data || data.length === 0) throw new Error("No profile/user found. Pass --owner=<uuid>.");
+  return data[0].id;
 }
 
 async function cleanup(contactId: string) {
