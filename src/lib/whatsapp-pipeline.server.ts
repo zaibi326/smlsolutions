@@ -552,6 +552,22 @@ async function drainConversation(ctx: {
       if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
       if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
       if (q.service_interest && q.service_interest.trim()) updates.service_interest = q.service_interest.slice(0, 80);
+
+      // Persist extended lead fields into contacts.lead_data so subsequent turns
+      // don't re-ask them. Merge on top of whatever is already stored.
+      const prevLeadData: Record<string, any> = (contact.lead_data as any) ?? {};
+      const ex = q.extracted as any;
+      const mergedLead = { ...prevLeadData };
+      const setIfNew = (k: string, v: any) => { if (v && String(v).trim() && !mergedLead[k]) mergedLead[k] = String(v).trim(); };
+      setIfNew("name", ex.name);
+      setIfNew("phone", ex.phone || contact.phone);
+      setIfNew("email", ex.email);
+      setIfNew("address", ex.address);
+      setIfNew("budget", ex.budget);
+      setIfNew("project_type", ex.project_type || q.service_interest);
+      setIfNew("start_date", ex.start_date || ex.timeline);
+      updates.lead_data = mergedLead;
+      await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, merged_lead: mergedLead });
       const tags = new Set((contact.tags as string[] | null) ?? []);
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
