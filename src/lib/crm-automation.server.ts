@@ -135,9 +135,13 @@ export async function onLeadQualified(ownerId: string, contactId: string) {
  * auto-create a 30% deposit invoice and advance the stage.
  */
 export async function onProposalAccepted(proposalId: string) {
+  console.log(`[crm-automation] onProposalAccepted proposal=${proposalId}`);
   const { data: prop } = await supabaseAdmin.from("proposals")
     .select("id, owner_id, contact_id, title, amount_cents, currency").eq("id", proposalId).maybeSingle();
-  if (!prop || !prop.contact_id) return { ok: false };
+  if (!prop || !prop.contact_id) {
+    console.warn(`[crm-automation] onProposalAccepted: proposal or contact missing`);
+    return { ok: false };
+  }
 
   // Idempotent: skip if a deposit invoice already exists for this proposal/contact.
   const { data: existingInv } = await supabaseAdmin.from("invoices")
