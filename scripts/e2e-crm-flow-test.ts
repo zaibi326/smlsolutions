@@ -145,7 +145,7 @@ async function main() {
     const r4 = await onInvoicePaid(ownerId, r3.invoiceId!);
     expect(r4.ok, "onInvoicePaid ok");
     expect(r4.projectId, "project was created");
-    expect(await getStage(contactId) === "project_active", "stage advanced to project_active");
+    expect(await getStage(contactId) === "won", "stage advanced through project_active → won");
     expect(await hasActivity(contactId, "project_created"), "activity 'project_created' logged");
     const { data: proj } = await supabaseAdmin.from("projects").select("name,status,contact_id,project_value_cents").eq("id", r4.projectId!).maybeSingle();
     expect(proj?.contact_id === contactId, "project linked to contact");
