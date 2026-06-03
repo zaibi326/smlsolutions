@@ -699,6 +699,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       last_followup_at: null,
     }).eq("id", contactId);
+    // Move stage new → contacted after the first AI reply.
+    try { await onContactedFirstReply(contactId); } catch {}
 
     // 7. Send via provider
     if (provider === "twilio") {
