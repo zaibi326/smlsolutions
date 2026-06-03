@@ -166,6 +166,10 @@ export type Qualification = {
     modules_needed?: string[];
     budget?: string;
     timeline?: string;
+    phone?: string;
+    address?: string;
+    project_type?: string;
+    start_date?: string;
   };
   summary: string;
 };
@@ -198,6 +202,8 @@ export async function qualifyLead(history: ChatMsg[]): Promise<Qualification | n
               current_software: { type: "string" }, pain_point: { type: "string" },
               modules_needed: { type: "array", items: { type: "string" } },
               budget: { type: "string" }, timeline: { type: "string" },
+              phone: { type: "string" }, address: { type: "string" },
+              project_type: { type: "string" }, start_date: { type: "string" },
             },
           },
           summary: { type: "string" },

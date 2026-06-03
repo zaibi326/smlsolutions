@@ -102,6 +102,51 @@ async function withAITimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
+/** Persist an outbound AI reply + send it via the active provider. */
+async function sendAndPersistReply(opts: {
+  replyText: string; convoId: string; ownerId: string; contactId: string;
+  provider: Provider; phone: string; settings: any;
+}) {
+  const { replyText, convoId, ownerId, contactId, provider, phone, settings } = opts;
+  await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 1500)));
+  await supabaseAdmin.from("messages").insert({
+    conversation_id: convoId, owner_id: ownerId, direction: "outbound", sender: "ai",
+    type: "text", content: replyText, status: "sent",
+  });
+  await supabaseAdmin.from("conversations").update({
+    last_message_at: new Date().toISOString(),
+    last_message_preview: replyText.slice(0, 120),
+  }).eq("id", convoId);
+  await supabaseAdmin.from("contacts").update({
+    followup_stage: "1h",
+    next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    last_followup_at: null,
+  }).eq("id", contactId);
+
+  if (provider === "twilio") {
+    const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
+    const token = settings.twilio_wa_auth_token || settings.twilio_auth_token;
+    const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
+    if (sid && token && fromRaw) {
+      const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
+      const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
+      if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
+      else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+    } else {
+      await log(ownerId, "warn", "twilio", "Twilio WhatsApp credentials missing — reply only in inbox");
+    }
+  } else if (settings.meta_access_token && settings.meta_phone_number_id) {
+    const r = await sendMetaWhatsApp({
+      accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+      to: phone, body: replyText,
+    });
+    if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+    else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+  } else {
+    await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
+  }
+}
+
 export type EnqueueArgs = {
   provider: Provider;
   settings: any;
@@ -309,6 +354,42 @@ async function drainConversation(ctx: {
     const { data: hist } = await supabaseAdmin.from("messages")
       .select("direction, content, transcription").eq("conversation_id", convoId)
       .order("created_at", { ascending: true }).limit(40);
+
+    // Load current contact + persisted lead state
+    const { data: contactNow } = await supabaseAdmin.from("contacts")
+      .select("*").eq("id", contactId).maybeSingle();
+    const leadData: Record<string, any> = ((contactNow as any)?.lead_data as any) ?? {};
+    const knownFields: Record<string, any> = {
+      name: contactNow?.name ?? leadData.name,
+      phone: contactNow?.phone ?? leadData.phone,
+      email: contactNow?.email ?? leadData.email,
+      address: leadData.address,
+      budget: leadData.budget,
+      project_type: leadData.project_type ?? contactNow?.service_interest,
+      start_date: leadData.start_date,
+    };
+    const filledKeys = Object.entries(knownFields).filter(([, v]) => v && String(v).trim()).map(([k]) => k);
+    await log(ownerId, "info", "ai", `🧠 Memory loaded — known fields: [${filledKeys.join(", ") || "none"}]`, {
+      lead_state: knownFields, history_len: hist?.length ?? 0,
+    });
+
+    // ---- BOOKING INTENT SHORT-CIRCUIT ----
+    const BOOKING_FALLBACK_URL = "https://calendly.com/zasdq20/30min";
+    const BOOKING_REGEX = /\b(booking link|meeting link|appointment|schedule (a )?call|consultation|book (a )?(call|meeting|demo)|calendly)\b/i;
+    const wantsBooking = BOOKING_REGEX.test(mergedPreview);
+    if (wantsBooking) {
+      const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
+        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+      const bookingUrl = calEarly?.booking_url || BOOKING_FALLBACK_URL;
+      const replyText = `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`;
+      await log(ownerId, "info", "ai", `🔗 Booking intent detected — returning link directly`, { url: bookingUrl });
+      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
+      // refresh lock and continue loop in case more messages arrived
+      await supabaseAdmin.from("conversations")
+        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+      continue;
+    }
+
     // Intent-based routing: fetch all prompts, match by keywords against latest inbound,
     // otherwise fall back to the active general prompt.
     const { data: allPrompts } = await supabaseAdmin.from("ai_prompts")
@@ -341,6 +422,11 @@ async function drainConversation(ctx: {
       const fields = (cal.ask_for_fields || "name,email,phone,preferred_time").split(",").map((s) => s.trim()).filter(Boolean).join(", ");
       sys += `\n\n---\n\n# Booking / appointments\n- When the user wants a meeting, demo, call or appointment, offer this booking link: ${cal.booking_url} (provider: ${cal.provider}, slot ${cal.slot_minutes} min).\n- Politely collect: ${fields}.\n${cal.booking_instructions ? `- Extra instructions: ${cal.booking_instructions}\n` : ""}- Never invent times; always direct them to the link to pick a slot.`;
     }
+    // Inject already-collected lead fields so the AI does NOT re-ask
+    if (filledKeys.length) {
+      const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k]}`).join("\n");
+      sys += `\n\n---\n\n# Already collected (DO NOT re-ask these)\n${knownBlock}\n\nOnly ask for fields that are still missing.`;
+    }
     const modelOverride = activePrompt?.model || settings.ai_model;
 
     // RAG: fetch top-k knowledge-base chunks for the merged inbound question
@@ -365,6 +451,7 @@ async function drainConversation(ctx: {
 
     await log(ownerId, "info", "ai", `🤖 AI request → ${settings.ai_provider || "lovable"}/${modelOverride}`, {
       msg_count: aiMessages.length, merged_count: pending.length, preview: mergedPreview.slice(0, 200),
+      system_prompt_len: sys.length, history_len: convoMsgs.length,
     });
 
     // 4. Call AI with timeout + silent retries (up to 3 attempts before giving up)
@@ -377,6 +464,9 @@ async function drainConversation(ctx: {
         replyText = await withAITimeout(generateAIResponse(aiMessages, {
           ai_provider: settings.ai_provider, ai_api_key: settings.ai_api_key, ai_model: modelOverride,
         }), AI_TIMEOUT_MS);
+        await log(ownerId, "info", "ai", `📝 Raw AI response (attempt ${attempts})`, {
+          length: replyText?.length ?? 0, preview: (replyText ?? "").slice(0, 240),
+        });
       } catch (e) {
         const msg = (e as Error).message;
         await log(ownerId, attempts >= MAX_AI_ATTEMPTS ? "error" : "warn", "ai", `AI attempt ${attempts} failed: ${msg}`);
@@ -385,9 +475,15 @@ async function drainConversation(ctx: {
       }
     }
     if (!replyText.trim()) {
-      await log(ownerId, "error", "ai", "AI gave no reply after retry — drain aborting this turn");
-      return;
+      // Last-resort fallback: if the user looked like they wanted to book, send the link
+      // instead of dropping the turn. Otherwise send a soft holding message.
+      const { data: calFb } = await supabaseAdmin.from("calendar_settings")
+        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+      const bookingUrl = calFb?.booking_url || BOOKING_FALLBACK_URL;
+      replyText = `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`;
+      await log(ownerId, "warn", "ai", `⚠️ AI empty — sending safe fallback reply`, { used_booking_url: bookingUrl });
     }
+
     await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
 
     // 5. Typing delay (capped) — feels human
@@ -456,6 +552,22 @@ async function drainConversation(ctx: {
       if (q.extracted.name && !contact.name) updates.name = q.extracted.name;
       if (q.extracted.email && !contact.email) updates.email = q.extracted.email;
       if (q.service_interest && q.service_interest.trim()) updates.service_interest = q.service_interest.slice(0, 80);
+
+      // Persist extended lead fields into contacts.lead_data so subsequent turns
+      // don't re-ask them. Merge on top of whatever is already stored.
+      const prevLeadData: Record<string, any> = ((contact as any).lead_data as any) ?? {};
+      const ex = q.extracted as any;
+      const mergedLead = { ...prevLeadData };
+      const setIfNew = (k: string, v: any) => { if (v && String(v).trim() && !mergedLead[k]) mergedLead[k] = String(v).trim(); };
+      setIfNew("name", ex.name);
+      setIfNew("phone", ex.phone || contact.phone);
+      setIfNew("email", ex.email);
+      setIfNew("address", ex.address);
+      setIfNew("budget", ex.budget);
+      setIfNew("project_type", ex.project_type || q.service_interest);
+      setIfNew("start_date", ex.start_date || ex.timeline);
+      updates.lead_data = mergedLead;
+      await log(ownerId, "info", "ai", `🧾 Extracted entities`, { extracted: ex, merged_lead: mergedLead });
       const tags = new Set((contact.tags as string[] | null) ?? []);
       if (q.is_hot_lead) tags.add("hot");
       if (q.needs_human) tags.add("needs-human");
