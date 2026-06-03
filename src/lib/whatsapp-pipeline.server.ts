@@ -429,10 +429,14 @@ async function drainConversation(ctx: {
       const fields = (cal.ask_for_fields || "name,email,phone,preferred_time").split(",").map((s) => s.trim()).filter(Boolean).join(", ");
       sys += `\n\n---\n\n# Booking / appointments\n- When the user wants a meeting, demo, call or appointment, offer this booking link: ${cal.booking_url} (provider: ${cal.provider}, slot ${cal.slot_minutes} min).\n- Politely collect: ${fields}.\n${cal.booking_instructions ? `- Extra instructions: ${cal.booking_instructions}\n` : ""}- Never invent times; always direct them to the link to pick a slot.`;
     }
+    // Inject persisted conversation summary so memory survives long histories / days.
+    if (convoSummary) {
+      sys += `\n\n---\n\n# Conversation summary so far\n${convoSummary}`;
+    }
     // Inject already-collected lead fields so the AI does NOT re-ask
     if (filledKeys.length) {
       const knownBlock = filledKeys.map((k) => `- ${k}: ${knownFields[k]}`).join("\n");
-      sys += `\n\n---\n\n# Already collected (DO NOT re-ask these)\n${knownBlock}\n\nOnly ask for fields that are still missing.`;
+      sys += `\n\n---\n\n# Already collected (DO NOT re-ask these — they are confirmed)\n${knownBlock}\n\nOnly ask for fields that are still missing. Never repeat questions for fields above.`;
     }
     const modelOverride = activePrompt?.model || settings.ai_model;
 
