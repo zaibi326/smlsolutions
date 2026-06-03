@@ -44,6 +44,30 @@ const STAGES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as c
 const FOLLOWUPS = ["none", "scheduled", "in_progress", "completed", "stopped"] as const;
 type ScoreBucket = "all" | "hot" | "warm" | "cold";
 
+const CAPTURED_LEAD_FIELDS = [
+  ["full_name", "Full name"],
+  ["phone", "Phone"],
+  ["email", "Email"],
+  ["property_address", "Property address"],
+  ["project_type", "Project type"],
+  ["budget", "Budget"],
+  ["preferred_start_date", "Preferred start date"],
+] as const;
+
+function capturedLeadValue(contact: any, key: (typeof CAPTURED_LEAD_FIELDS)[number][0]) {
+  const lead = contact.lead_data ?? {};
+  const value = {
+    full_name: lead.full_name ?? lead.name ?? contact.name,
+    phone: contact.phone ?? lead.phone,
+    email: contact.email ?? lead.email,
+    property_address: lead.property_address ?? lead.address,
+    project_type: lead.project_type ?? contact.service_interest,
+    budget: lead.budget,
+    preferred_start_date: lead.preferred_start_date ?? lead.start_date,
+  }[key];
+  return value && String(value).trim() ? String(value).trim() : null;
+}
+
 function ContactsPage() {
   const { data } = useSuspenseQuery(opts);
   const qc = useQueryClient();
@@ -405,7 +429,7 @@ function ContactDetailBody({ contact, activities, conversations, reminders }: an
           <TabsTrigger value="convos">Chats ({conversations.length})</TabsTrigger>
           <TabsTrigger value="reminders">Reminders ({reminders.length})</TabsTrigger>
         </TabsList>
-        <TabsContent value="details"><EditContactForm contact={contact} /></TabsContent>
+        <TabsContent value="details"><CapturedLeadFields contact={contact} /><EditContactForm contact={contact} /></TabsContent>
         <TabsContent value="timeline"><Timeline activities={activities} /></TabsContent>
         <TabsContent value="convos"><Conversations convos={conversations} /></TabsContent>
         <TabsContent value="reminders"><Reminders reminders={reminders} /></TabsContent>
