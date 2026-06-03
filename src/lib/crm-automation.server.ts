@@ -45,8 +45,8 @@ export async function advanceStage(contactId: string, newStage: Stage): Promise<
   if (c.lead_stage === "lost" || c.lead_stage === "won") return false;
   if (rank(newStage) <= rank(c.lead_stage)) return false;
   await supabaseAdmin.from("contacts").update({ lead_stage: newStage }).eq("id", contactId);
+  console.log(`[crm-automation] advanceStage contact=${contactId} ${c.lead_stage} → ${newStage}`);
   await logActivity(c.owner_id, contactId, "stage_changed", `Stage → ${newStage}`, { from: c.lead_stage, to: newStage });
-  // Fire user-defined workflows for this transition (best-effort).
   try {
     await runWorkflowsForEvent(c.owner_id, "lead_stage_changed", {
       contactId,
@@ -66,6 +66,7 @@ export async function onContactedFirstReply(contactId: string) {
 
 /** After Calendly / inbound calendar event ties to a contact. */
 export async function onAppointmentBooked(contactId: string) {
+  console.log(`[crm-automation] onAppointmentBooked contact=${contactId}`);
   await advanceStage(contactId, "appointment_scheduled");
 }
 
