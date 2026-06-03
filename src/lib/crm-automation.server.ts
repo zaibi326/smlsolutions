@@ -2,6 +2,7 @@
 // All functions are idempotent and only ever advance pipeline stages forward.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { generateProposalDraft } from "./proposals.server";
+import { runWorkflowsForEvent } from "./workflows.server";
 
 export const STAGE_ORDER = [
   "new",
