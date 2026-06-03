@@ -555,7 +555,7 @@ async function drainConversation(ctx: {
 
       // Persist extended lead fields into contacts.lead_data so subsequent turns
       // don't re-ask them. Merge on top of whatever is already stored.
-      const prevLeadData: Record<string, any> = (contact.lead_data as any) ?? {};
+      const prevLeadData: Record<string, any> = ((contact as any).lead_data as any) ?? {};
       const ex = q.extracted as any;
       const mergedLead = { ...prevLeadData };
       const setIfNew = (k: string, v: any) => { if (v && String(v).trim() && !mergedLead[k]) mergedLead[k] = String(v).trim(); };
