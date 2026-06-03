@@ -102,6 +102,51 @@ async function withAITimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
+/** Persist an outbound AI reply + send it via the active provider. */
+async function sendAndPersistReply(opts: {
+  replyText: string; convoId: string; ownerId: string; contactId: string;
+  provider: Provider; phone: string; settings: any;
+}) {
+  const { replyText, convoId, ownerId, contactId, provider, phone, settings } = opts;
+  await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 1500)));
+  await supabaseAdmin.from("messages").insert({
+    conversation_id: convoId, owner_id: ownerId, direction: "outbound", sender: "ai",
+    type: "text", content: replyText, status: "sent",
+  });
+  await supabaseAdmin.from("conversations").update({
+    last_message_at: new Date().toISOString(),
+    last_message_preview: replyText.slice(0, 120),
+  }).eq("id", convoId);
+  await supabaseAdmin.from("contacts").update({
+    followup_stage: "1h",
+    next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    last_followup_at: null,
+  }).eq("id", contactId);
+
+  if (provider === "twilio") {
+    const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
+    const token = settings.twilio_wa_auth_token || settings.twilio_auth_token;
+    const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
+    if (sid && token && fromRaw) {
+      const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
+      const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
+      if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
+      else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+    } else {
+      await log(ownerId, "warn", "twilio", "Twilio WhatsApp credentials missing — reply only in inbox");
+    }
+  } else if (settings.meta_access_token && settings.meta_phone_number_id) {
+    const r = await sendMetaWhatsApp({
+      accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+      to: phone, body: replyText,
+    });
+    if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+    else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+  } else {
+    await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
+  }
+}
+
 export type EnqueueArgs = {
   provider: Provider;
   settings: any;
