@@ -166,6 +166,10 @@ export type Qualification = {
     modules_needed?: string[];
     budget?: string;
     timeline?: string;
+    phone?: string;
+    address?: string;
+    project_type?: string;
+    start_date?: string;
   };
   summary: string;
 };
