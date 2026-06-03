@@ -31,11 +31,30 @@ export async function signProposal(token: string, signerName: string, signerIp: 
 }
 
 export async function markProposalViewed(token: string) {
+  const { data: proposal } = await supabaseAdmin
+    .from("proposals")
+    .select("id, owner_id, contact_id, title, viewed_at")
+    .eq("public_token", token)
+    .maybeSingle();
+
   await supabaseAdmin
     .from("proposals")
     .update({ viewed_at: new Date().toISOString() })
     .eq("public_token", token)
     .is("viewed_at", null);
+
+  if (proposal?.contact_id && !proposal.viewed_at) {
+    console.log(`[crm-automation] Proposal Viewed proposal=${proposal.id} contact=${proposal.contact_id}`);
+    await supabaseAdmin.from("lead_activities").insert({
+      owner_id: proposal.owner_id,
+      contact_id: proposal.contact_id,
+      activity_type: "proposal_viewed",
+      description: `Proposal Viewed: ${proposal.title}`,
+      metadata: { proposalId: proposal.id, engagement: "link_opened" },
+    });
+  } else if (proposal?.contact_id) {
+    console.log(`[crm-automation] Proposal link engagement proposal=${proposal.id} contact=${proposal.contact_id}`);
+  }
 }
 
 // SCAFFOLD — external e-signature providers (DocuSign / HelloSign).
