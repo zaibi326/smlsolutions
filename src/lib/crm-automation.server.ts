@@ -188,6 +188,24 @@ export async function onProposalAccepted(proposalId: string) {
   return { ok: true, invoiceId: inv?.id, created: true };
 }
 
+/** When a proposal is rejected by the client (public link or CRM). */
+export async function onProposalRejected(proposalId: string, reason: string | null = null) {
+  console.log(`[crm-automation] onProposalRejected proposal=${proposalId}`);
+  const { data: prop } = await supabaseAdmin.from("proposals")
+    .select("id, owner_id, contact_id, title").eq("id", proposalId).maybeSingle();
+  if (!prop || !prop.contact_id) return { ok: false };
+  await logActivity(prop.owner_id, prop.contact_id, "proposal_rejected",
+    `Proposal Rejected: ${prop.title}`, { proposalId, reason });
+  await emitNotification({
+    ownerId: prop.owner_id,
+    type: "system",
+    title: "Proposal rejected",
+    body: `Proposal rejected: ${prop.title}${reason ? ` — ${reason}` : ""}`,
+    metadata: { proposalId, contactId: prop.contact_id, reason },
+  });
+  return { ok: true };
+}
+
 /**
  * When a deposit invoice is marked paid, auto-create a project,
  * link the related entities, and flip the stage to "project_active".
