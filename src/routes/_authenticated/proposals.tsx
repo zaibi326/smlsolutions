@@ -60,7 +60,7 @@ function ProposalsPage() {
     contacts?: { name?: string; email?: string } | null;
   }>;
 
-  const linkOf = (token: string) => `${window.location.origin}/api/public/v1/proposals/${token}`;
+  const linkOf = (token: string) => `${window.location.origin}/p/proposals/${token}`;
 
   return (
     <div className="h-full overflow-auto p-6">
