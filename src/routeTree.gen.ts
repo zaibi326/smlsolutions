@@ -31,6 +31,7 @@ import { Route as AuthenticatedContactsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
@@ -165,6 +166,11 @@ const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const PProposalsTokenRoute = PProposalsTokenRouteImport.update({
+  id: '/p/proposals/$token',
+  path: '/p/proposals/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
   id: '/api/public/webhooks/twilio',
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
   '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
@@ -373,6 +380,7 @@ export interface FileRoutesByTo {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
   '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
@@ -422,6 +430,7 @@ export interface FileRoutesById {
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
   '/api/public/hooks/linkedin-lead-forms': typeof ApiPublicHooksLinkedinLeadFormsRoute
@@ -471,6 +480,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/portal/$token'
+    | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
     | '/api/public/hooks/linkedin-lead-forms'
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/portal/$token'
+    | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
     | '/api/public/hooks/linkedin-lead-forms'
@@ -566,6 +577,7 @@ export interface FileRouteTypes {
     | '/_authenticated/team'
     | '/_authenticated/workflows'
     | '/portal/$token'
+    | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
     | '/api/public/hooks/linkedin-lead-forms'
@@ -598,6 +610,7 @@ export interface RootRouteChildren {
   AcceptInviteRoute: typeof AcceptInviteRoute
   LoginRoute: typeof LoginRoute
   PortalTokenRoute: typeof PortalTokenRoute
+  PProposalsTokenRoute: typeof PProposalsTokenRoute
   ApiPublicHooksDrainAiJobsRoute: typeof ApiPublicHooksDrainAiJobsRoute
   ApiPublicHooksEmailEventsRoute: typeof ApiPublicHooksEmailEventsRoute
   ApiPublicHooksLinkedinLeadFormsRoute: typeof ApiPublicHooksLinkedinLeadFormsRoute
@@ -779,6 +792,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/analytics'
       preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/p/proposals/$token': {
+      id: '/p/proposals/$token'
+      path: '/p/proposals/$token'
+      fullPath: '/p/proposals/$token'
+      preLoaderRoute: typeof PProposalsTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/webhooks/twilio': {
       id: '/api/public/webhooks/twilio'
@@ -1001,6 +1021,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteRoute: AcceptInviteRoute,
   LoginRoute: LoginRoute,
   PortalTokenRoute: PortalTokenRoute,
+  PProposalsTokenRoute: PProposalsTokenRoute,
   ApiPublicHooksDrainAiJobsRoute: ApiPublicHooksDrainAiJobsRoute,
   ApiPublicHooksEmailEventsRoute: ApiPublicHooksEmailEventsRoute,
   ApiPublicHooksLinkedinLeadFormsRoute: ApiPublicHooksLinkedinLeadFormsRoute,
@@ -1033,13 +1054,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
