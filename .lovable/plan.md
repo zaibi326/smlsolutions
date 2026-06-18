@@ -1,77 +1,99 @@
+# Production Upgrade Plan — Phase 1
 
-# Communications v2: Multi-Provider with Failover
+Scope: Calendly, Google Calendar, Workflow Engine + Job Queue + Follow-ups. Stripe ko alag turn me karenge.
 
-## Goal
+## 1. Calendly Integration
 
-Treat each provider as an independent channel with its own credentials, status, and test button. Add priority-ordered failover routing used by every outbound notification across Inboxly.
+**Credentials needed from you:**
+- Calendly Personal Access Token (Settings → Integrations → API & Webhooks)
+- Calendly webhook signing key (auto-generate karenge subscription create karte waqt)
 
-## Data model (new migration)
+**Build:**
+- `src/lib/calendly.functions.ts` — server fn: `createCalendlyWebhook`, `listCalendlyEvents`, `disconnectCalendly`
+- `src/routes/api/public/webhooks/calendly.ts` — signed webhook receiver
+  - Verify `Calendly-Webhook-Signature` (HMAC-SHA256)
+  - Events: `invitee.created`, `invitee.canceled`
+  - Match lead by email/phone → create `appointments` row → advance stage to `qualified` → log activity → enqueue 24h reminder
+- `src/routes/_authenticated/settings.calendly.tsx` — connect/disconnect UI
+- Store token in `integrations` table (encrypted via service role write)
 
-Extend `whatsapp_settings` (keep table name; it already holds Meta + Twilio creds) with:
+## 2. Google Calendar Sync (per-user OAuth)
 
-- `twilio_wa_account_sid`, `twilio_wa_auth_token`, `twilio_wa_phone_number`, `twilio_wa_status`, `twilio_wa_last_error`, `twilio_wa_last_tested_at`
-- `channel_priority text[]` default `'{meta_whatsapp,twilio_whatsapp,twilio_sms,email}'`
-- `auto_failover boolean` default `true`
-- `max_retry_attempts int` default `2`
+**Credentials needed from you:**
+- Google OAuth Client ID + Secret (Google Cloud Console → Calendar API enabled, redirect URI: `https://<project>.lovable.app/api/public/oauth/google/callback`)
 
-Repurpose existing Twilio fields (`twilio_account_sid` / `twilio_auth_token` / `twilio_phone_number`) strictly for **SMS**. WhatsApp via Twilio uses the new `twilio_wa_*` fields.
+**Build:**
+- `src/routes/api/public/oauth/google/start.ts` — initiate flow, store state in `google_oauth_states`
+- `src/routes/api/public/oauth/google/callback.ts` — exchange code, store tokens in `google_oauth_tokens` (already exists)
+- `src/lib/google-calendar.functions.ts` — `syncAppointmentToGoogle`, `listBusySlots`, `refreshGoogleToken`
+- Auto-sync hook: jab `appointments` insert ho with `owner` connected, push to Google Calendar; store `google_event_id`
+- Availability check before booking (used by Calendly flow)
+- `src/routes/_authenticated/settings.google.tsx` — connect UI + sync toggle
 
-New table `delivery_logs`:
-- `id`, `owner_id`, `contact_id?`, `to_address`, `channel` (meta_whatsapp|twilio_whatsapp|twilio_sms|email), `attempt int`, `status` (sent|failed|skipped), `provider_message_id?`, `error?`, `body_preview`, `created_at`
-- RLS: owner scoped + service_role; grants for authenticated SELECT, service_role ALL.
+## 3. Workflow Engine + Job Queue + Follow-ups
 
-## Server logic
+**Approach:** pg_cron + `delivery_logs`/new `job_queue` table for delayed jobs. No external dependency.
 
-New `src/lib/comms-router.server.ts` exporting `sendOwnerMessage({ ownerId, to: {phone?, email?}, subject?, body, channels? })`:
+**DB migration:**
+```sql
+-- job_queue: persistent delayed jobs
+CREATE TABLE public.job_queue (
+  id uuid PK, owner_id uuid, contact_id uuid,
+  job_type text,           -- followup_24h | followup_72h | followup_7d | workflow_action | reminder
+  payload jsonb,
+  run_at timestamptz,
+  status text DEFAULT 'pending',  -- pending|running|done|failed|canceled
+  attempts int DEFAULT 0,
+  last_error text,
+  created_at, updated_at
+);
+CREATE INDEX ON job_queue (status, run_at);
 
-1. Load settings + SMTP integration once.
-2. Iterate `channel_priority`; skip channels missing creds or disabled.
-3. For each channel, try send with up to `max_retry_attempts` retries.
-4. Log every attempt to `delivery_logs`.
-5. On success → return `{ ok, channel, attempts }`. On failure → next channel (only if `auto_failover`).
-6. Channel adapters:
-   - `meta_whatsapp` → existing Meta call
-   - `twilio_whatsapp` → new Twilio WA send using `twilio_wa_*`
-   - `twilio_sms` → existing `sms-sender.server`
-   - `email` → `sendOwnerEmail`
+-- workflow_events: canonical event log that drives workflow engine
+CREATE TABLE public.workflow_events (
+  id uuid PK, owner_id uuid, contact_id uuid,
+  event_type text,         -- lead_created|lead_qualified|appointment_booked|proposal_sent|proposal_accepted|invoice_created|invoice_paid|project_created|project_completed
+  payload jsonb, created_at
+);
+```
 
-Refactor `whatsapp-sender.server.ts` to split into `sendMetaWhatsApp` / `sendTwilioWhatsApp`. Update call sites (appointment reminders, follow-ups, project automation, completion notifications) to call `sendOwnerMessage` instead of provider-specific helpers.
+**Triggers (DB-side, already partly built — extend):**
+- `contacts AFTER INSERT` → emit `lead_created` + enqueue 24h/72h/7d follow-ups
+- `contacts AFTER UPDATE OF lead_stage` → emit `lead_qualified` when stage becomes qualified
+- `appointments AFTER INSERT` → emit `appointment_booked` + advance stage + cancel pending follow-ups (mark superseded)
+- `proposals/invoices/projects` triggers already exist → extend to also insert into `workflow_events`
+- `messages AFTER INSERT` (inbound) → cancel all pending follow-ups for that contact
 
-## Server functions (`settings.functions.ts`)
+**Workers (server route called by pg_cron every minute):**
+- `src/routes/api/public/hooks/job-runner.ts` — pick `pending` jobs where `run_at <= now()`, mark `running`, execute by `job_type`, mark `done`/`failed`
+- Job handlers in `src/lib/jobs/`:
+  - `followup.ts` — send templated email/WhatsApp via existing channels, log to `delivery_logs`
+  - `workflow-action.ts` — execute steps from `workflow_actions` table
+  - `reminder.ts` — push to `notifications`
+- `src/routes/api/public/hooks/workflow-dispatcher.ts` — drain unprocessed `workflow_events`, match `workflows` rules, enqueue actions
 
-- Extend `saveSchema` with new Twilio-WA fields, `channel_priority`, `auto_failover`, `max_retry_attempts`.
-- Add `testTwilioWhatsApp` (calls Twilio Accounts API with new creds, updates `twilio_wa_status`).
-- Add `getDeliveryLogs` (latest 100, optional channel filter).
-- Keep existing `testTwilio` but rename intent to SMS (uses `twilio_account_sid`).
+**pg_cron:** two jobs every minute calling job-runner and workflow-dispatcher with `apikey: <anon>`.
 
-## UI (`src/routes/_authenticated/settings.tsx` → Communications tab)
+## 4. Activity Logging
+All triggers already call `crm_log_activity`. Extending to cover proposal_viewed (already in client portal route) and project_completed (new trigger on `projects.status = completed`).
 
-Four independent cards with badges:
+## 5. CRM Memory
+Add `contacts.collected_data jsonb` (merged from every channel: form, AI qualification, Calendly, proposal). New `src/lib/crm-memory.ts` helper: `getContactMemory(contactId)` returns merged dict; AI prompts updated to pre-fill from memory.
 
-1. **Meta WhatsApp Cloud API** — Recommended (Primary)
-2. **Twilio WhatsApp** — Secondary
-3. **Twilio SMS** — Optional fallback
-4. **Email SMTP** — Required (kept; existing card)
+---
 
-Each card: credential inputs, status pill, "Test connection" button, disconnect.
+## Order of execution
+1. Run DB migration (job_queue, workflow_events, triggers, pg_cron)
+2. Build job-runner + workflow-dispatcher routes
+3. Build Calendly webhook + settings UI (waits for your token)
+4. Build Google OAuth flow + sync (waits for your client id/secret)
+5. Wire follow-up templates + cancellation on inbound reply
+6. Final audit + completeness score
 
-New **Routing & Failover** card:
-- Drag-to-reorder channel priority list
-- Auto-failover switch
-- Max retry attempts (1–5)
-- "Delivery logs" table (last 50: time, channel, to, attempt, status, error)
+**Credentials I'll request after you approve this plan:**
+- `CALENDLY_PERSONAL_ACCESS_TOKEN`
+- `CALENDLY_WEBHOOK_SIGNING_KEY` (we generate)
+- `GOOGLE_OAUTH_CLIENT_ID`
+- `GOOGLE_OAUTH_CLIENT_SECRET`
 
-## Out of scope
-
-- No change to inbound webhook routing.
-- No new auth/RBAC work.
-- No UI redesign outside the Communications tab.
-
-## Files
-
-- New: `supabase/migrations/<ts>_comms_v2.sql`
-- New: `src/lib/comms-router.server.ts`
-- Edit: `src/lib/whatsapp-sender.server.ts` (split Meta vs Twilio WA)
-- Edit: `src/lib/settings.functions.ts` (schema + new test fn + logs fn)
-- Edit: `src/lib/appointment-reminders.server.ts`, `followup.server.ts`, `project-automation.server.ts` (use router)
-- Edit: `src/routes/_authenticated/settings.tsx` (new cards + routing panel + logs)
+Approve karein toh start karta hun.
