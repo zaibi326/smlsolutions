@@ -44,7 +44,7 @@ export async function drainWorkflowEvents(limit = BATCH) {
         await runWorkflowsForEvent(ev.owner_id, trigger, {
           contactId: ev.contact_id ?? undefined,
           contact,
-          payload: ev.payload || {},
+          payload: (ev.payload as Record<string, any>) || {},
         });
         dispatched++;
       }
