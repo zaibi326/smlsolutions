@@ -85,7 +85,7 @@ export const Route = createFileRoute("/api/public/webhooks/calendly")({
             title: payload.scheduled_event?.name || "Calendly Booking",
             metadata: { calendly: payload, ends_at: endAt },
           } as any);
-        } else if (eventType === "invitee.canceled") {
+        } else if (eventType === "invitee.canceled" && calendlyUri) {
           await supabaseAdmin.from("appointments").update({ status: "canceled" } as any)
             .eq("owner_id", ownerId).eq("external_event_id", calendlyUri);
         }
