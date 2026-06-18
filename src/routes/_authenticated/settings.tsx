@@ -1079,7 +1079,7 @@ function IntegrationCard({
   const Icon = spec.icon;
   const status = row?.status ?? "pending";
   const webhookUrl = spec.webhookPath && typeof window !== "undefined"
-    ? `${window.location.origin}${spec.webhookPath}`
+    ? `${window.location.origin}${spec.webhookPath}${spec.id === "calendly" && row?.owner_id ? `?owner=${row.owner_id}` : ""}`
     : "";
 
   const copy = (t: string) => { navigator.clipboard.writeText(t); toast.success("Copied"); };
