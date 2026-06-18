@@ -34,6 +34,7 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
 import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
 import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
 import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
@@ -183,6 +184,12 @@ const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   path: '/api/public/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksCalendlyRoute =
+  ApiPublicWebhooksCalendlyRouteImport.update({
+    id: '/api/public/webhooks/calendly',
+    path: '/api/public/webhooks/calendly',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1LeadsRoute = ApiPublicV1LeadsRouteImport.update({
   id: '/api/public/v1/leads',
   path: '/api/public/v1/leads',
@@ -354,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
+  '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -403,6 +411,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
+  '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -454,6 +463,7 @@ export interface FileRoutesById {
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
+  '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -505,6 +515,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
+    | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -554,6 +565,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
+    | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -604,6 +616,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
     | '/api/public/v1/leads'
+    | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
     | '/api/public/integrations/google/callback'
@@ -638,6 +651,7 @@ export interface RootRouteChildren {
   ApiPublicHooksWeeklyDigestRoute: typeof ApiPublicHooksWeeklyDigestRoute
   ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
   ApiPublicV1LeadsRoute: typeof ApiPublicV1LeadsRoute
+  ApiPublicWebhooksCalendlyRoute: typeof ApiPublicWebhooksCalendlyRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
   ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
@@ -825,6 +839,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/webhooks/meta'
       fullPath: '/api/public/webhooks/meta'
       preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/calendly': {
+      id: '/api/public/webhooks/calendly'
+      path: '/api/public/webhooks/calendly'
+      fullPath: '/api/public/webhooks/calendly'
+      preLoaderRoute: typeof ApiPublicWebhooksCalendlyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/leads': {
@@ -1059,6 +1080,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksWeeklyDigestRoute: ApiPublicHooksWeeklyDigestRoute,
   ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
   ApiPublicV1LeadsRoute: ApiPublicV1LeadsRoute,
+  ApiPublicWebhooksCalendlyRoute: ApiPublicWebhooksCalendlyRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
   ApiPublicIntegrationsGoogleCallbackRoute:
