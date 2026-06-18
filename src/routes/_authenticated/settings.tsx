@@ -1162,7 +1162,7 @@ function IntegrationCard({
           <div className="rounded-md border border-dashed border-border bg-secondary/40 p-3">
             <div className="mb-1 flex items-center justify-between">
               <div className="text-xs font-medium">
-                {spec.id === "meta_messenger" ? "Webhook URL" : "OAuth Redirect URI"}
+                {spec.id === "meta_messenger" || spec.id === "calendly" ? "Webhook URL" : "OAuth Redirect URI"}
               </div>
               <Button variant="ghost" size="sm" onClick={() => copy(webhookUrl)}>
                 <Copy className="h-3 w-3" />Copy
@@ -1170,7 +1170,9 @@ function IntegrationCard({
             </div>
             <code className="block break-all text-xs text-muted-foreground">{webhookUrl}</code>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Paste this into your {spec.title} app configuration.
+              {spec.id === "calendly"
+                ? "After saving, create a webhook subscription in Calendly pointing here (we'll auto-append ?owner=… on subscribe). Or use the Webhook URL as-is if subscribing manually — but the per-user version requires the owner query param."
+                : `Paste this into your ${spec.title} app configuration.`}
             </p>
           </div>
         )}
