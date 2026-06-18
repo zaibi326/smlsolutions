@@ -31,11 +31,18 @@ export const Route = createFileRoute("/api/public/webhooks/calendly")({
       POST: async ({ request }) => {
         const rawBody = await request.text();
         const sig = request.headers.get("calendly-webhook-signature");
-        const secret = process.env.CALENDLY_WEBHOOK_SIGNING_KEY || "";
+        const url = new URL(request.url);
+        const ownerId = url.searchParams.get("owner");
+        if (!ownerId) return new Response("owner missing", { status: 400 });
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        // Per-user signing key from integrations table
+        const { data: integ } = await supabaseAdmin.from("integrations")
+          .select("config").eq("owner_id", ownerId).eq("provider", "calendly").maybeSingle();
+        const secret = (integ?.config as any)?.webhook_signing_key || "";
         if (!secret || !verify(rawBody, sig, secret)) {
           return new Response("invalid signature", { status: 401 });
         }
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const evt = JSON.parse(rawBody);
         const eventType: string = evt.event;
         const payload = evt.payload || {};
@@ -44,12 +51,6 @@ export const Route = createFileRoute("/api/public/webhooks/calendly")({
         const scheduledAt: string | undefined = payload.scheduled_event?.start_time || payload.event?.start_time;
         const endAt: string | undefined = payload.scheduled_event?.end_time || payload.event?.end_time;
         const calendlyUri: string | undefined = payload.uri || payload.scheduled_event?.uri;
-
-        // owner_id: must be passed via tracking field or routed by subscription per-owner
-        // Simplest: subscription is created per owner and includes owner_id in URL query.
-        const url = new URL(request.url);
-        const ownerId = url.searchParams.get("owner") || payload.tracking?.utm_source || null;
-        if (!ownerId) return new Response("owner_id missing", { status: 400 });
 
         // find/create contact by email
         let contactId: string | null = null;
