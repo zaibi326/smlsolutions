@@ -28,7 +28,7 @@ export const getContactMemory = createServerFn({ method: "GET" })
       supabase.from("proposals").select("amount_cents").eq("contact_id", data.contactId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("invoices").select("amount_cents").eq("contact_id", data.contactId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const c = contact || {};
+    const c: any = contact || {};
     const ld = (c.lead_data || {}) as Record<string, any>;
     const cd = (c.collected_data || {}) as Record<string, any>;
     const merged = { ...ld, ...cd };
