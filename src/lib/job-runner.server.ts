@@ -56,13 +56,15 @@ async function executeJob(job: Job): Promise<void> {
       let delivered = false;
       // try messaging channel first (WhatsApp/SMS), fallback email
       try {
-        if (contact.phone) {
-          await sendOwnerMessageRouted({
+        if (contact.phone || contact.email) {
+          const res = await sendOwnerMessageRouted({
             ownerId: job.owner_id,
             contactId: contact.id,
-            text: body,
+            to: { phone: contact.phone, email: contact.email },
+            subject: tpl.subject,
+            body,
           });
-          delivered = true;
+          delivered = !!res?.ok;
         }
       } catch (_) {/* fall through */}
       if (!delivered && contact.email) {
