@@ -460,6 +460,7 @@ export type Database = {
           avatar_url: string | null
           campaign_name: string | null
           channel: string | null
+          collected_data: Json
           created_at: string
           currency: string | null
           deal_value: number | null
@@ -493,6 +494,7 @@ export type Database = {
           avatar_url?: string | null
           campaign_name?: string | null
           channel?: string | null
+          collected_data?: Json
           created_at?: string
           currency?: string | null
           deal_value?: number | null
@@ -526,6 +528,7 @@ export type Database = {
           avatar_url?: string | null
           campaign_name?: string | null
           channel?: string | null
+          collected_data?: Json
           created_at?: string
           currency?: string | null
           deal_value?: number | null
@@ -925,6 +928,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      job_queue: {
+        Row: {
+          attempts: number
+          contact_id: string | null
+          created_at: string
+          dedupe_key: string | null
+          id: string
+          job_type: string
+          last_error: string | null
+          owner_id: string
+          payload: Json
+          run_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          contact_id?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          job_type: string
+          last_error?: string | null
+          owner_id: string
+          payload?: Json
+          run_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          contact_id?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          job_type?: string
+          last_error?: string | null
+          owner_id?: string
+          payload?: Json
+          run_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       kb_chunks: {
         Row: {
@@ -1991,6 +2039,36 @@ export type Database = {
           },
         ]
       }
+      workflow_events: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          owner_id: string
+          payload: Json
+          processed_at: string | null
+        }
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          owner_id: string
+          payload?: Json
+          processed_at?: string | null
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          owner_id?: string
+          payload?: Json
+          processed_at?: string | null
+        }
+        Relationships: []
+      }
       workflow_runs: {
         Row: {
           actions_run: number
@@ -2094,6 +2172,26 @@ export type Database = {
         Returns: undefined
       }
       crm_stage_rank: { Args: { _stage: string }; Returns: number }
+      emit_workflow_event: {
+        Args: {
+          _contact_id: string
+          _event_type: string
+          _owner_id: string
+          _payload?: Json
+        }
+        Returns: undefined
+      }
+      enqueue_job: {
+        Args: {
+          _contact_id: string
+          _dedupe_key?: string
+          _job_type: string
+          _owner_id: string
+          _payload: Json
+          _run_at: string
+        }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

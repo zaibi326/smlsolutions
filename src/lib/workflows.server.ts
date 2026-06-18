@@ -7,11 +7,21 @@ import { emitEvent } from "./webhooks-out.server";
 
 export type TriggerType =
   | "lead_created"
+  | "lead_qualified"
   | "lead_score_threshold"
   | "lead_qualification_changed"
   | "lead_stage_changed"
   | "tag_added"
-  | "no_reply_for_hours";
+  | "no_reply_for_hours"
+  | "appointment_booked"
+  | "proposal_sent"
+  | "proposal_viewed"
+  | "proposal_accepted"
+  | "proposal_rejected"
+  | "invoice_created"
+  | "invoice_paid"
+  | "project_created"
+  | "project_completed";
 
 export type ActionType =
   | "assign_agent"
