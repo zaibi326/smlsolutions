@@ -41,6 +41,7 @@ import { Route as ApiPublicHooksTwilioVoiceRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksTwilioStatusRouteImport } from './routes/api/public/hooks/twilio-status'
 import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
 import { Route as ApiPublicHooksStripeWebhookRouteImport } from './routes/api/public/hooks/stripe-webhook'
+import { Route as ApiPublicHooksRunQueueRouteImport } from './routes/api/public/hooks/run-queue'
 import { Route as ApiPublicHooksRunProjectAutomationRouteImport } from './routes/api/public/hooks/run-project-automation'
 import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
 import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
@@ -222,6 +223,11 @@ const ApiPublicHooksStripeWebhookRoute =
     path: '/api/public/hooks/stripe-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRunQueueRoute = ApiPublicHooksRunQueueRouteImport.update({
+  id: '/api/public/hooks/run-queue',
+  path: '/api/public/hooks/run-queue',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksRunProjectAutomationRoute =
   ApiPublicHooksRunProjectAutomationRouteImport.update({
     id: '/api/public/hooks/run-project-automation',
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/run-project-automation': typeof ApiPublicHooksRunProjectAutomationRoute
+  '/api/public/hooks/run-queue': typeof ApiPublicHooksRunQueueRoute
   '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/hooks/twilio-status': typeof ApiPublicHooksTwilioStatusRoute
@@ -388,6 +395,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/run-project-automation': typeof ApiPublicHooksRunProjectAutomationRoute
+  '/api/public/hooks/run-queue': typeof ApiPublicHooksRunQueueRoute
   '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/hooks/twilio-status': typeof ApiPublicHooksTwilioStatusRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/api/public/hooks/run-appointment-reminders': typeof ApiPublicHooksRunAppointmentRemindersRoute
   '/api/public/hooks/run-followups': typeof ApiPublicHooksRunFollowupsRoute
   '/api/public/hooks/run-project-automation': typeof ApiPublicHooksRunProjectAutomationRoute
+  '/api/public/hooks/run-queue': typeof ApiPublicHooksRunQueueRoute
   '/api/public/hooks/stripe-webhook': typeof ApiPublicHooksStripeWebhookRoute
   '/api/public/hooks/sync-integrations': typeof ApiPublicHooksSyncIntegrationsRoute
   '/api/public/hooks/twilio-status': typeof ApiPublicHooksTwilioStatusRoute
@@ -488,6 +497,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/run-project-automation'
+    | '/api/public/hooks/run-queue'
     | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
     | '/api/public/hooks/twilio-status'
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/run-project-automation'
+    | '/api/public/hooks/run-queue'
     | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
     | '/api/public/hooks/twilio-status'
@@ -585,6 +596,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-appointment-reminders'
     | '/api/public/hooks/run-followups'
     | '/api/public/hooks/run-project-automation'
+    | '/api/public/hooks/run-queue'
     | '/api/public/hooks/stripe-webhook'
     | '/api/public/hooks/sync-integrations'
     | '/api/public/hooks/twilio-status'
@@ -618,6 +630,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRunAppointmentRemindersRoute: typeof ApiPublicHooksRunAppointmentRemindersRoute
   ApiPublicHooksRunFollowupsRoute: typeof ApiPublicHooksRunFollowupsRoute
   ApiPublicHooksRunProjectAutomationRoute: typeof ApiPublicHooksRunProjectAutomationRoute
+  ApiPublicHooksRunQueueRoute: typeof ApiPublicHooksRunQueueRoute
   ApiPublicHooksStripeWebhookRoute: typeof ApiPublicHooksStripeWebhookRoute
   ApiPublicHooksSyncIntegrationsRoute: typeof ApiPublicHooksSyncIntegrationsRoute
   ApiPublicHooksTwilioStatusRoute: typeof ApiPublicHooksTwilioStatusRoute
@@ -863,6 +876,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/run-queue': {
+      id: '/api/public/hooks/run-queue'
+      path: '/api/public/hooks/run-queue'
+      fullPath: '/api/public/hooks/run-queue'
+      preLoaderRoute: typeof ApiPublicHooksRunQueueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/run-project-automation': {
       id: '/api/public/hooks/run-project-automation'
       path: '/api/public/hooks/run-project-automation'
@@ -1031,6 +1051,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRunFollowupsRoute: ApiPublicHooksRunFollowupsRoute,
   ApiPublicHooksRunProjectAutomationRoute:
     ApiPublicHooksRunProjectAutomationRoute,
+  ApiPublicHooksRunQueueRoute: ApiPublicHooksRunQueueRoute,
   ApiPublicHooksStripeWebhookRoute: ApiPublicHooksStripeWebhookRoute,
   ApiPublicHooksSyncIntegrationsRoute: ApiPublicHooksSyncIntegrationsRoute,
   ApiPublicHooksTwilioStatusRoute: ApiPublicHooksTwilioStatusRoute,
