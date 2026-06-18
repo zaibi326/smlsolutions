@@ -5,16 +5,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type ProviderId = "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
+export type ProviderId = "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp" | "calendly";
 
 const SECRET_FIELDS: Record<ProviderId, string[]> = {
   google_calendar: ["client_secret", "refresh_token", "access_token"],
   outlook_calendar: ["client_secret", "refresh_token", "access_token"],
   meta_messenger: ["page_access_token"],
   email_smtp: ["smtp_password"],
+  calendly: ["personal_access_token", "webhook_signing_key"],
 };
 
-const PROVIDER_ENUM = ["google_calendar", "outlook_calendar", "meta_messenger", "email_smtp"] as const;
+const PROVIDER_ENUM = ["google_calendar", "outlook_calendar", "meta_messenger", "email_smtp", "calendly"] as const;
 
 const mask = (v: any) => {
   if (typeof v !== "string" || !v) return v;
