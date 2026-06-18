@@ -786,7 +786,7 @@ function StatusMonitor({ s }: { s: any }) {
 // ============================================================
 
 type ProviderSpec = {
-  id: "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
+  id: "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp" | "calendly";
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
