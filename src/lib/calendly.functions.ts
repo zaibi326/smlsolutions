@@ -1,15 +1,20 @@
-// Calendly API helpers (BYO Personal Access Token).
-// Token stored in CALENDLY_PERSONAL_ACCESS_TOKEN env secret.
-// Webhook signing key stored in CALENDLY_WEBHOOK_SIGNING_KEY.
+// Calendly per-user helpers. Token & signing key stored in the `integrations`
+// table (provider: 'calendly') via the Settings UI — no project-level secret.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const CAL_BASE = "https://api.calendly.com";
 
-async function cf(path: string, init: RequestInit = {}) {
-  const token = process.env.CALENDLY_PERSONAL_ACCESS_TOKEN;
-  if (!token) throw new Error("CALENDLY_PERSONAL_ACCESS_TOKEN not configured");
+async function getCfg(supabase: any, userId: string) {
+  const { data } = await supabase.from("integrations").select("config")
+    .eq("owner_id", userId).eq("provider", "calendly").maybeSingle();
+  const cfg = (data?.config ?? {}) as Record<string, any>;
+  if (!cfg.personal_access_token) throw new Error("Calendly not connected — add token in Settings");
+  return cfg;
+}
+
+async function cf(token: string, path: string, init: RequestInit = {}) {
   const r = await fetch(`${CAL_BASE}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers || {}) },
@@ -20,8 +25,9 @@ async function cf(path: string, init: RequestInit = {}) {
 
 export const calendlyMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
-    const me = await cf("/users/me");
+  .handler(async ({ context }) => {
+    const cfg = await getCfg(context.supabase, context.userId);
+    const me = await cf(String(cfg.personal_access_token), "/users/me");
     return me.resource;
   });
 
@@ -29,12 +35,13 @@ export const createCalendlyWebhook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { callbackUrlBase: string }) => z.object({ callbackUrlBase: z.string().url() }).parse(d))
   .handler(async ({ data, context }) => {
-    const me = await cf("/users/me");
+    const cfg = await getCfg(context.supabase, context.userId);
+    if (!cfg.webhook_signing_key) throw new Error("Add Webhook Signing Key in Settings first");
+    const token = String(cfg.personal_access_token);
+    const me = await cf(token, "/users/me");
     const user = me.resource;
-    const signingKey = process.env.CALENDLY_WEBHOOK_SIGNING_KEY;
-    if (!signingKey) throw new Error("CALENDLY_WEBHOOK_SIGNING_KEY not configured");
     const callbackUrl = `${data.callbackUrlBase.replace(/\/$/, "")}/api/public/webhooks/calendly?owner=${context.userId}`;
-    const created = await cf("/webhook_subscriptions", {
+    const created = await cf(token, "/webhook_subscriptions", {
       method: "POST",
       body: JSON.stringify({
         url: callbackUrl,
@@ -42,7 +49,7 @@ export const createCalendlyWebhook = createServerFn({ method: "POST" })
         organization: user.current_organization,
         user: user.uri,
         scope: "user",
-        signing_key: signingKey,
+        signing_key: String(cfg.webhook_signing_key),
       }),
     });
     return created.resource;
@@ -50,20 +57,23 @@ export const createCalendlyWebhook = createServerFn({ method: "POST" })
 
 export const listCalendlyWebhooks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
-    const me = await cf("/users/me");
+  .handler(async ({ context }) => {
+    const cfg = await getCfg(context.supabase, context.userId);
+    const token = String(cfg.personal_access_token);
+    const me = await cf(token, "/users/me");
     const params = new URLSearchParams({
       organization: me.resource.current_organization, user: me.resource.uri, scope: "user",
     });
-    const list = await cf(`/webhook_subscriptions?${params}`);
+    const list = await cf(token, `/webhook_subscriptions?${params}`);
     return list.collection ?? [];
   });
 
 export const deleteCalendlyWebhook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { uri: string }) => z.object({ uri: z.string() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const cfg = await getCfg(context.supabase, context.userId);
     const id = data.uri.split("/").pop();
-    await cf(`/webhook_subscriptions/${id}`, { method: "DELETE" });
+    await cf(String(cfg.personal_access_token), `/webhook_subscriptions/${id}`, { method: "DELETE" });
     return { ok: true };
   });

@@ -786,7 +786,7 @@ function StatusMonitor({ s }: { s: any }) {
 // ============================================================
 
 type ProviderSpec = {
-  id: "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
+  id: "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp" | "calendly";
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -872,6 +872,27 @@ const PROVIDER_SPECS: ProviderSpec[] = [
       "Copy your Facebook Page ID and (optional) Instagram Business Account ID",
       "Set a Webhook Verify Token of your choice and paste the webhook URL above into Meta",
       "Paste all credentials back into Inboxly and press Test connection",
+    ],
+  },
+  {
+    id: "calendly",
+    title: "Calendly",
+    description: "Capture bookings as appointments and auto-qualify leads.",
+    icon: CalendarIcon,
+    brandClass: "from-indigo-500/15 to-sky-500/10 text-indigo-600",
+    fields: [
+      { key: "personal_access_token", label: "Personal Access Token", placeholder: "eyJ…", secret: true, hint: "Calendly → Integrations → API & Webhooks → Personal Access Tokens" },
+      { key: "webhook_signing_key", label: "Webhook Signing Key", placeholder: "Any random string (e.g. 32-char hex)", secret: true, hint: "We use this to verify webhook calls. Generate once and keep it secret." },
+    ],
+    webhookPath: "/api/public/webhooks/calendly",
+    helpUrl: "https://calendly.com/integrations/api_webhooks",
+    helpLabel: "Open Calendly API page",
+    helpSteps: [
+      "Open Calendly → Integrations → API & Webhooks (new tab)",
+      "Create a Personal Access Token and paste it above",
+      "Pick any random string as Webhook Signing Key and paste it above",
+      "Click 'Save', then 'Test connection'",
+      "After it shows Connected, click 'Create webhook' to subscribe Calendly to bookings",
     ],
   },
   // NOTE: email_smtp is intentionally NOT listed here. Email SMTP is the single
@@ -1058,7 +1079,7 @@ function IntegrationCard({
   const Icon = spec.icon;
   const status = row?.status ?? "pending";
   const webhookUrl = spec.webhookPath && typeof window !== "undefined"
-    ? `${window.location.origin}${spec.webhookPath}`
+    ? `${window.location.origin}${spec.webhookPath}${spec.id === "calendly" && row?.owner_id ? `?owner=${row.owner_id}` : ""}`
     : "";
 
   const copy = (t: string) => { navigator.clipboard.writeText(t); toast.success("Copied"); };
@@ -1141,7 +1162,7 @@ function IntegrationCard({
           <div className="rounded-md border border-dashed border-border bg-secondary/40 p-3">
             <div className="mb-1 flex items-center justify-between">
               <div className="text-xs font-medium">
-                {spec.id === "meta_messenger" ? "Webhook URL" : "OAuth Redirect URI"}
+                {spec.id === "meta_messenger" || spec.id === "calendly" ? "Webhook URL" : "OAuth Redirect URI"}
               </div>
               <Button variant="ghost" size="sm" onClick={() => copy(webhookUrl)}>
                 <Copy className="h-3 w-3" />Copy
@@ -1149,7 +1170,9 @@ function IntegrationCard({
             </div>
             <code className="block break-all text-xs text-muted-foreground">{webhookUrl}</code>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Paste this into your {spec.title} app configuration.
+              {spec.id === "calendly"
+                ? "After saving, create a webhook subscription in Calendly pointing here (we'll auto-append ?owner=… on subscribe). Or use the Webhook URL as-is if subscribing manually — but the per-user version requires the owner query param."
+                : `Paste this into your ${spec.title} app configuration.`}
             </p>
           </div>
         )}

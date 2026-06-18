@@ -5,16 +5,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type ProviderId = "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp";
+export type ProviderId = "google_calendar" | "outlook_calendar" | "meta_messenger" | "email_smtp" | "calendly";
 
 const SECRET_FIELDS: Record<ProviderId, string[]> = {
   google_calendar: ["client_secret", "refresh_token", "access_token"],
   outlook_calendar: ["client_secret", "refresh_token", "access_token"],
   meta_messenger: ["page_access_token"],
   email_smtp: ["smtp_password"],
+  calendly: ["personal_access_token", "webhook_signing_key"],
 };
 
-const PROVIDER_ENUM = ["google_calendar", "outlook_calendar", "meta_messenger", "email_smtp"] as const;
+const PROVIDER_ENUM = ["google_calendar", "outlook_calendar", "meta_messenger", "email_smtp", "calendly"] as const;
 
 const mask = (v: any) => {
   if (typeof v !== "string" || !v) return v;
@@ -136,6 +137,13 @@ export const testIntegration = createServerFn({ method: "POST" })
           subject: "Inboxly SMTP test ✓",
           text: "Your SMTP integration is configured correctly. You can now receive automated notifications from Inboxly.",
         });
+      } else if (data.provider === "calendly") {
+        if (!cfg.personal_access_token) throw new Error("Add your Calendly Personal Access Token");
+        if (!cfg.webhook_signing_key) throw new Error("Add a Webhook Signing Key (any random string)");
+        const r = await fetch("https://api.calendly.com/users/me", {
+          headers: { Authorization: `Bearer ${cfg.personal_access_token}` },
+        });
+        if (!r.ok) throw new Error(`Calendly API ${r.status}: ${(await r.text()).slice(0, 120)}`);
       }
 
       return await markStatus(supabase, userId, data.provider, "connected", null);
