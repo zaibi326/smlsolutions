@@ -874,6 +874,27 @@ const PROVIDER_SPECS: ProviderSpec[] = [
       "Paste all credentials back into Inboxly and press Test connection",
     ],
   },
+  {
+    id: "calendly",
+    title: "Calendly",
+    description: "Capture bookings as appointments and auto-qualify leads.",
+    icon: CalendarIcon,
+    brandClass: "from-indigo-500/15 to-sky-500/10 text-indigo-600",
+    fields: [
+      { key: "personal_access_token", label: "Personal Access Token", placeholder: "eyJ…", secret: true, hint: "Calendly → Integrations → API & Webhooks → Personal Access Tokens" },
+      { key: "webhook_signing_key", label: "Webhook Signing Key", placeholder: "Any random string (e.g. 32-char hex)", secret: true, hint: "We use this to verify webhook calls. Generate once and keep it secret." },
+    ],
+    webhookPath: "/api/public/webhooks/calendly",
+    helpUrl: "https://calendly.com/integrations/api_webhooks",
+    helpLabel: "Open Calendly API page",
+    helpSteps: [
+      "Open Calendly → Integrations → API & Webhooks (new tab)",
+      "Create a Personal Access Token and paste it above",
+      "Pick any random string as Webhook Signing Key and paste it above",
+      "Click 'Save', then 'Test connection'",
+      "After it shows Connected, click 'Create webhook' to subscribe Calendly to bookings",
+    ],
+  },
   // NOTE: email_smtp is intentionally NOT listed here. Email SMTP is the single
   // source of truth and lives only in the Communications tab (EmailSmtpSection).
 ];
