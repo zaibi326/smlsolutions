@@ -16,7 +16,10 @@ const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
 const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
 const AI_TIMEOUT_MS = 45_000;      // hard timeout for a single AI call
 const MAX_DRAIN_LOOPS = 6;         // safety cap to avoid runaway loops
-const DEFAULT_BOOKING_URL = "https://calendly.com/zasdq20/30min";
+// Per-tenant isolation: NO hardcoded booking URL. Each workspace must configure
+// its own calendar_settings.booking_url. When missing, AI asks for preferred times
+// instead of leaking another tenant's link.
+const DEFAULT_BOOKING_URL = "";
 
 type Provider = "twilio" | "meta";
 
@@ -525,8 +528,10 @@ async function drainConversation(ctx: {
       const { data: calReady } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`;
-      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified and sending booking link`, { lead_state: knownFields, url: bookingUrl });
+      const replyText = bookingUrl
+        ? `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`
+        : `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nWhat day and time works best for a quick consultation?`;
+      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified${bookingUrl ? " and sending booking link" : " (no booking_url configured)"}`, { lead_state: knownFields, url: bookingUrl || null });
       await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
       await supabaseAdmin.from("conversations")
         .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
@@ -540,8 +545,10 @@ async function drainConversation(ctx: {
       const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`;
-      await log(ownerId, "info", "ai", `🔗 Booking intent detected — returning link directly`, { url: bookingUrl });
+      const replyText = bookingUrl
+        ? `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`
+        : `Sure — what day and time works best for you? I’ll get it on the calendar.`;
+      await log(ownerId, "info", "ai", `🔗 Booking intent detected${bookingUrl ? " — returning link" : " — no booking_url configured, asking for time"}`, { url: bookingUrl || null });
       await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
       // refresh lock and continue loop in case more messages arrived
       await supabaseAdmin.from("conversations")
@@ -686,8 +693,10 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       const { data: calFb } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calFb?.booking_url || DEFAULT_BOOKING_URL;
-      replyText = `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`;
-      await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl });
+      replyText = bookingUrl
+        ? `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`
+        : `Thanks for your message 🙏 Our team will get back to you shortly.`;
+      await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl || null });
     }
 
     await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
