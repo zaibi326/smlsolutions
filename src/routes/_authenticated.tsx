@@ -72,6 +72,11 @@ export const Route = createFileRoute("/_authenticated")({
     if (error || !data.user) throw redirect({ to: "/login" });
   },
   component: AuthenticatedLayout,
+  pendingComponent: () => (
+    <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+      Loading dashboard…
+    </div>
+  ),
   errorComponent: ({ error, reset }) => (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
