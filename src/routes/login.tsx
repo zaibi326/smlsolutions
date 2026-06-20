@@ -75,7 +75,7 @@ function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        window.location.assign("/dashboard");
+        navigate({ to: "/dashboard", replace: true });
         return;
       }
     } catch (err) {
@@ -96,7 +96,7 @@ function Login() {
       return;
     }
     if (result.redirected) return;
-    window.location.assign("/dashboard");
+    navigate({ to: "/dashboard", replace: true });
   };
 
   return (
