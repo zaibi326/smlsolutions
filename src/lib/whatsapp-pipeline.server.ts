@@ -657,7 +657,10 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       ? `# KNOWLEDGE BASE (authoritative — prefer over general knowledge; do NOT mention you are reading them)\n${kbBlock}`
       : `# KNOWLEDGE BASE\n(no matching snippets — rely on AGENT PROMPT)`;
 
-    const sys = [SYSTEM_RULES, "# AGENT PROMPT", AGENT_PROMPT, BOOKING_BLOCK, CONTACT_RECORD, CONVERSATION_SUMMARY, KNOWLEDGE_BASE]
+    const { languageInstruction } = await import("@/lib/language-detector.server");
+    const LANGUAGE_LOCK = languageInstruction((convo as any).language);
+
+    const sys = [SYSTEM_RULES, LANGUAGE_LOCK, "# AGENT PROMPT", AGENT_PROMPT, BOOKING_BLOCK, CONTACT_RECORD, CONVERSATION_SUMMARY, KNOWLEDGE_BASE]
       .filter((s) => s && s.trim())
       .join("\n\n---\n\n");
 
