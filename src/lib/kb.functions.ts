@@ -3,8 +3,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { extractText, getDocumentProxy } from "unpdf";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 const EMBED_MODEL = "openai/text-embedding-3-small";
 const EMBED_DIMS = 1536;
@@ -74,6 +78,7 @@ export const uploadKbDocument = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const ownerId = context.userId;
+    const supabaseAdmin = await getSupabaseAdmin();
     const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
     if (bytes.byteLength > MAX_FILE_BYTES) throw new Error("File too large (15 MB max)");
 
@@ -144,6 +149,7 @@ export const deleteKbDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: doc } = await supabaseAdmin.from("kb_documents")
       .select("storage_path, owner_id").eq("id", data.id).maybeSingle();
     if (!doc || doc.owner_id !== context.userId) throw new Error("Not found");
