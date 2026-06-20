@@ -545,8 +545,10 @@ async function drainConversation(ctx: {
       const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`;
-      await log(ownerId, "info", "ai", `🔗 Booking intent detected — returning link directly`, { url: bookingUrl });
+      const replyText = bookingUrl
+        ? `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`
+        : `Sure — what day and time works best for you? I’ll get it on the calendar.`;
+      await log(ownerId, "info", "ai", `🔗 Booking intent detected${bookingUrl ? " — returning link" : " — no booking_url configured, asking for time"}`, { url: bookingUrl || null });
       await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
       // refresh lock and continue loop in case more messages arrived
       await supabaseAdmin.from("conversations")
