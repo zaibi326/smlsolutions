@@ -528,8 +528,10 @@ async function drainConversation(ctx: {
       const { data: calReady } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`;
-      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified and sending booking link`, { lead_state: knownFields, url: bookingUrl });
+      const replyText = bookingUrl
+        ? `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`
+        : `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nWhat day and time works best for a quick consultation?`;
+      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified${bookingUrl ? " and sending booking link" : " (no booking_url configured)"}`, { lead_state: knownFields, url: bookingUrl || null });
       await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
       await supabaseAdmin.from("conversations")
         .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
