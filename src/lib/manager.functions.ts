@@ -1,9 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 async function workspaceOwner(userId: string): Promise<string> {
+  const supabaseAdmin = await getSupabaseAdmin();
   const { data } = await supabaseAdmin
     .from("team_members")
     .select("workspace_owner_id")
@@ -13,6 +18,7 @@ async function workspaceOwner(userId: string): Promise<string> {
 }
 
 async function agentNameMap(ids: string[]): Promise<Record<string, string>> {
+  const supabaseAdmin = await getSupabaseAdmin();
   const out: Record<string, string> = {};
   const unique = Array.from(new Set(ids.filter(Boolean)));
   if (unique.length === 0) return out;

@@ -3,7 +3,11 @@
 // future server fns can read this via a request header to scope queries.
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 export type Workspace = {
   owner_id: string;
@@ -16,6 +20,7 @@ export const listMyWorkspaces = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
 
     // Own workspace
     const ownPromise = supabaseAdmin
