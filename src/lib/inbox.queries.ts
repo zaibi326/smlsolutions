@@ -59,6 +59,8 @@ export const listMessages = createServerFn({ method: "POST" })
         buying_intent: c.buying_intent ?? null,
         ai_priority: c.ai_priority ?? 0,
         ai_analyzed_at: c.ai_analyzed_at ?? null,
+        language: c.language ?? null,
+        language_confidence: c.language_confidence ?? null,
         contact_name: c.contacts?.name ?? null,
         contact_phone: c.contacts?.phone ?? null,
         lead_score: c.contacts?.lead_score ?? null,
