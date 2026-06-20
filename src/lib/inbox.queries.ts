@@ -33,6 +33,8 @@ export const listConversations = createServerFn({ method: "GET" })
       buying_intent: c.buying_intent ?? null,
       ai_priority: c.ai_priority ?? 0,
       ai_analyzed_at: c.ai_analyzed_at ?? null,
+      language: c.language ?? null,
+      language_confidence: c.language_confidence ?? null,
     }));
     return { conversations };
   });
