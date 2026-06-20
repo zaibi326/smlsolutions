@@ -155,6 +155,7 @@ export const recordProjectTestimonial = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("projects").update({
       testimonial_text: data.testimonial,
       testimonial_collected_at: new Date().toISOString(),
@@ -170,6 +171,7 @@ export const deleteProject = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("projects").delete().eq("id", data.id).eq("owner_id", owner);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -180,6 +182,7 @@ export const listProjectTasks = createServerFn({ method: "GET" })
   .inputValidator((i) => z.object({ project_id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: rows, error } = await supabaseAdmin
       .from("project_tasks")
       .select("*")
