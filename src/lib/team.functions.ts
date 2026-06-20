@@ -265,6 +265,7 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
 export const listActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data } = await supabaseAdmin
       .from("lead_activities")
       .select("id, activity_type, description, metadata, created_at, contact_id")
