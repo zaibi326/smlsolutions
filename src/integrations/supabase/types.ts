@@ -2216,6 +2216,10 @@ export type Database = {
           similarity: number
         }[]
       }
+      seed_workspace_defaults: {
+        Args: { _owner_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role:
