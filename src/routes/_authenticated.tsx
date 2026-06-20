@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyRole, type AppRole } from "@/lib/me.functions";
 import {
@@ -41,11 +42,11 @@ import { NotificationBell } from "@/components/notification-bell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { CommandPalette } from "@/components/command-palette";
 
-async function waitForRestoredSession() {
+async function waitForRestoredSession(): Promise<Session | null> {
   const { data } = await supabase.auth.getSession();
   if (data.session) return data.session;
 
-  return await new Promise<typeof data.session>((resolve) => {
+  return await new Promise<Session | null>((resolve) => {
     const timeout = window.setTimeout(() => {
       subscription.unsubscribe();
       resolve(null);
