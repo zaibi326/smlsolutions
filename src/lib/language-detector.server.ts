@@ -1,0 +1,145 @@
+// Lightweight, dependency-free language detector for inbound chat messages.
+// Returns ISO 639-1 code + confidence (0..1). Designed for short WhatsApp texts.
+//
+// Strategy:
+//   1. Script detection by Unicode ranges (Arabic, Devanagari, Hebrew, Cyrillic, CJK, Thai).
+//      Arabic script is shared by ar/fa/ur — disambiguate by distinctive letters.
+//   2. For Latin-script text: stopword frequency match against en/fr/de/es/it/pt/nl/tr/id/hi-romanized.
+
+export type LangCode =
+  | "en" | "ur" | "ar" | "fa" | "hi" | "fr" | "de" | "es" | "it" | "pt"
+  | "nl" | "tr" | "id" | "ru" | "uk" | "he" | "th" | "zh" | "ja" | "ko" | "und";
+
+export type LangResult = {
+  code: LangCode;
+  confidence: number; // 0..1
+  name: string;
+};
+
+const LANG_NAMES: Record<LangCode, string> = {
+  en: "English", ur: "Urdu", ar: "Arabic", fa: "Persian", hi: "Hindi",
+  fr: "French", de: "German", es: "Spanish", it: "Italian", pt: "Portuguese",
+  nl: "Dutch", tr: "Turkish", id: "Indonesian", ru: "Russian", uk: "Ukrainian",
+  he: "Hebrew", th: "Thai", zh: "Chinese", ja: "Japanese", ko: "Korean", und: "Unknown",
+};
+
+const STOPWORDS: Record<Exclude<LangCode, "und">, string[]> = {
+  en: ["the","is","you","are","and","to","of","in","for","this","that","please","hello","hi","thanks","can","would","i","we","my"],
+  fr: ["le","la","les","est","vous","et","pour","de","un","une","bonjour","merci","oui","non","je","nous","mais","avec"],
+  de: ["der","die","das","ist","und","sie","ich","nicht","ein","eine","hallo","danke","bitte","mit","für","auf","wir"],
+  es: ["el","la","los","las","es","de","y","para","un","una","hola","gracias","por","favor","si","no","yo","nosotros"],
+  it: ["il","la","è","di","e","un","una","ciao","grazie","per","sono","mi","ti","noi","voi","ma","con"],
+  pt: ["o","a","os","as","é","de","e","para","um","uma","olá","obrigado","por","favor","sim","não","eu","nós"],
+  nl: ["de","het","is","en","ik","je","een","niet","wat","hoi","hallo","bedankt","alstublieft","met","voor"],
+  tr: ["ve","bir","bu","ne","için","ile","merhaba","teşekkür","evet","hayır","ben","sen","biz","var","yok"],
+  id: ["yang","dan","di","ke","dari","untuk","ini","itu","saya","kamu","kami","halo","terima","kasih","tidak","ada"],
+  hi: ["hai","kya","aap","mein","main","hum","kar","raha","rahi","please","theek","achha","nahi","haan","kaise"],
+  // Below are also handled by script detection but kept for completeness:
+  ur: [], ar: [], fa: [], ru: [], uk: [], he: [], th: [], zh: [], ja: [], ko: [], en_dup: [] as any,
+} as any;
+
+function hasRange(s: string, lo: number, hi: number): number {
+  let n = 0;
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!;
+    if (c >= lo && c <= hi) n++;
+  }
+  return n;
+}
+
+function arabicScriptVariant(s: string): { code: LangCode; confidence: number } {
+  // Distinctive letters
+  const urduOnly = /[ٹڈڑںھہےۓڭپچژکگ]/g;     // includes Urdu-specific shapes
+  const persianOnly = /[پچژگ]/g;               // Persian-specific
+  const urduMatches = (s.match(urduOnly) || []).length;
+  const persianMatches = (s.match(persianOnly) || []).length;
+  // Urdu strongest: ے ۓ ٹ ڈ ڑ ں
+  if (/[ٹڈڑںےۓ]/.test(s)) return { code: "ur", confidence: 0.92 };
+  if (persianMatches > 0 && urduMatches === persianMatches) return { code: "fa", confidence: 0.85 };
+  // Fall through: assume Arabic
+  return { code: "ar", confidence: 0.88 };
+}
+
+function scoreLatinLanguage(text: string): { code: LangCode; confidence: number } {
+  const tokens = text.toLowerCase().replace(/[^\p{L}\s']/gu, " ").split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return { code: "und", confidence: 0 };
+  const candidates: Array<Exclude<LangCode, "und">> = ["en","fr","de","es","it","pt","nl","tr","id","hi"];
+  let bestCode: LangCode = "en";
+  let bestHits = 0;
+  for (const code of candidates) {
+    const sw = STOPWORDS[code] || [];
+    if (!sw.length) continue;
+    let hits = 0;
+    for (const t of tokens) if (sw.includes(t)) hits++;
+    if (hits > bestHits) { bestHits = hits; bestCode = code; }
+  }
+  // German umlauts / French accents / Spanish ñ as boosters
+  if (/[äöüß]/i.test(text)) { if (bestCode !== "de") bestHits = Math.max(bestHits, 2); bestCode = "de"; }
+  else if (/[ñ¿¡]/i.test(text)) { bestCode = "es"; bestHits = Math.max(bestHits, 2); }
+  else if (/[àâçéèêëîïôûùüÿœæ]/i.test(text)) { if (bestHits < 2) bestCode = "fr"; bestHits = Math.max(bestHits, 2); }
+  else if (/[ãõáâêíóôúç]/i.test(text)) { if (bestHits < 2) bestCode = "pt"; bestHits = Math.max(bestHits, 2); }
+  else if (/[şğıİçö]/i.test(text)) { bestCode = "tr"; bestHits = Math.max(bestHits, 2); }
+  const confidence = Math.min(1, bestHits / Math.max(3, Math.min(tokens.length, 8)));
+  // If zero stopword hits and short text, default English with low confidence
+  if (bestHits === 0) return { code: "en", confidence: tokens.length >= 3 ? 0.4 : 0.25 };
+  return { code: bestCode, confidence: Math.max(0.5, confidence) };
+}
+
+export function detectLanguage(rawText: string): LangResult {
+  const text = (rawText || "").trim();
+  if (!text || text.length < 2) return { code: "und", confidence: 0, name: LANG_NAMES.und };
+
+  const len = [...text].length;
+  // Script-based detections
+  const arab = hasRange(text, 0x0600, 0x06FF) + hasRange(text, 0x0750, 0x077F) + hasRange(text, 0xFB50, 0xFDFF) + hasRange(text, 0xFE70, 0xFEFF);
+  if (arab / len > 0.3) {
+    const v = arabicScriptVariant(text);
+    return { code: v.code, confidence: v.confidence, name: LANG_NAMES[v.code] };
+  }
+  const deva = hasRange(text, 0x0900, 0x097F);
+  if (deva / len > 0.3) return { code: "hi", confidence: 0.95, name: LANG_NAMES.hi };
+  const hebr = hasRange(text, 0x0590, 0x05FF);
+  if (hebr / len > 0.3) return { code: "he", confidence: 0.95, name: LANG_NAMES.he };
+  const cyr = hasRange(text, 0x0400, 0x04FF);
+  if (cyr / len > 0.3) {
+    // Ukrainian-specific letters
+    if (/[іїєґІЇЄҐ]/.test(text)) return { code: "uk", confidence: 0.9, name: LANG_NAMES.uk };
+    return { code: "ru", confidence: 0.9, name: LANG_NAMES.ru };
+  }
+  const thai = hasRange(text, 0x0E00, 0x0E7F);
+  if (thai / len > 0.3) return { code: "th", confidence: 0.95, name: LANG_NAMES.th };
+  const cjkHiragana = hasRange(text, 0x3040, 0x309F);
+  const cjkKatakana = hasRange(text, 0x30A0, 0x30FF);
+  if ((cjkHiragana + cjkKatakana) / len > 0.1) return { code: "ja", confidence: 0.9, name: LANG_NAMES.ja };
+  const hangul = hasRange(text, 0xAC00, 0xD7AF);
+  if (hangul / len > 0.3) return { code: "ko", confidence: 0.95, name: LANG_NAMES.ko };
+  const cjk = hasRange(text, 0x4E00, 0x9FFF);
+  if (cjk / len > 0.3) return { code: "zh", confidence: 0.9, name: LANG_NAMES.zh };
+
+  // Latin fallback
+  const r = scoreLatinLanguage(text);
+  return { code: r.code, confidence: r.confidence, name: LANG_NAMES[r.code] };
+}
+
+// Update sticky language on a conversation. Only switches when the new detection
+// is high-confidence AND differs from the stored language for at least 5 chars.
+export function shouldUpdateConversationLanguage(
+  current: { language?: string | null; language_confidence?: number | null },
+  next: LangResult,
+  textLen: number,
+): boolean {
+  if (next.code === "und") return false;
+  if (!current.language) return next.confidence >= 0.5;
+  if (current.language === next.code) {
+    // Refresh confidence if higher
+    return next.confidence > (Number(current.language_confidence) || 0) + 0.1;
+  }
+  // Language switch — require strong signal
+  return next.confidence >= 0.8 && textLen >= 5;
+}
+
+export function languageInstruction(code: string | null | undefined): string {
+  if (!code || code === "und") return "";
+  const name = (LANG_NAMES as any)[code] || code;
+  return `# LANGUAGE LOCK (highest priority — overrides any other language hint)\n- The customer is writing in ${name} (${code}). You MUST reply in ${name}.\n- If the customer switches to a different language in their latest message, switch and reply in that new language.\n- Never reply in a language the customer has not used in this conversation.`;
+}
