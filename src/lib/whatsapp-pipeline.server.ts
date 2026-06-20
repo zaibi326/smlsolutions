@@ -16,7 +16,10 @@ const DEBOUNCE_MS = 2500;          // merge messages within 2.5s
 const LOCK_TTL_MS = 60_000;        // auto-release stale lock after 60s
 const AI_TIMEOUT_MS = 45_000;      // hard timeout for a single AI call
 const MAX_DRAIN_LOOPS = 6;         // safety cap to avoid runaway loops
-const DEFAULT_BOOKING_URL = "https://calendly.com/zasdq20/30min";
+// Per-tenant isolation: NO hardcoded booking URL. Each workspace must configure
+// its own calendar_settings.booking_url. When missing, AI asks for preferred times
+// instead of leaking another tenant's link.
+const DEFAULT_BOOKING_URL = "";
 
 type Provider = "twilio" | "meta";
 
