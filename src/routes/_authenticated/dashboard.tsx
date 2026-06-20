@@ -234,7 +234,7 @@ function Dashboard() {
                 <tr><th className="py-2 pr-3">Contact</th><th className="pr-3">Agent</th><th className="pr-3">Last message</th><th className="pr-3">Preview</th><th className="pr-3">Priority</th><th></th></tr>
               </thead>
               <tbody>
-                {controls.data!.inbox.map((c) => (
+                {controls.data!.inbox.map((c: any) => (
                   <tr key={c.id} className="border-t border-border">
                     <td className="py-2 pr-3 font-medium">{c.contact_name}<div className="text-[10px] text-muted-foreground">{c.contact_phone}</div></td>
                     <td className="pr-3 text-muted-foreground">{c.agent}</td>

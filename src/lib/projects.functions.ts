@@ -1,9 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 async function workspaceOwner(userId: string): Promise<string> {
+  const supabaseAdmin = await getSupabaseAdmin();
   const { data } = await supabaseAdmin
     .from("team_members")
     .select("workspace_owner_id")
@@ -16,6 +21,7 @@ export const listProjects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data, error } = await supabaseAdmin
       .from("projects")
       .select("*")
@@ -43,6 +49,7 @@ export const upsertProject = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const payload: any = { ...data, owner_id: owner };
     if (data.status === "completed") {
       payload.completed_at = new Date().toISOString();
@@ -60,6 +67,7 @@ export const reopenProject = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid(), reason: z.string().max(500).optional() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: p } = await supabaseAdmin.from("projects")
       .select("id, owner_id, name, contact_id, reopen_count")
       .eq("id", data.id).eq("owner_id", owner).maybeSingle();
@@ -96,6 +104,7 @@ export const approveProjectCompletion = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const update: any = {
       final_approval_status: data.approve ? "approved" : "rejected",
       final_approval_at: new Date().toISOString(),
@@ -117,6 +126,7 @@ export const submitProjectSatisfaction = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: p } = await supabaseAdmin.from("projects")
       .select("id, name, contact_id").eq("id", data.id).eq("owner_id", owner).maybeSingle();
     if (!p) throw new Error("Project not found");
@@ -145,6 +155,7 @@ export const recordProjectTestimonial = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("projects").update({
       testimonial_text: data.testimonial,
       testimonial_collected_at: new Date().toISOString(),
@@ -160,6 +171,7 @@ export const deleteProject = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("projects").delete().eq("id", data.id).eq("owner_id", owner);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -170,6 +182,7 @@ export const listProjectTasks = createServerFn({ method: "GET" })
   .inputValidator((i) => z.object({ project_id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: rows, error } = await supabaseAdmin
       .from("project_tasks")
       .select("*")
@@ -194,6 +207,7 @@ export const upsertProjectTask = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const payload = { ...data, owner_id: owner };
     const { error } = data.id
       ? await supabaseAdmin.from("project_tasks").update(payload).eq("id", data.id).eq("owner_id", owner)
@@ -207,6 +221,7 @@ export const deleteProjectTask = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("project_tasks").delete().eq("id", data.id).eq("owner_id", owner);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -216,6 +231,7 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const [contactsRes, convosRes, projectsRes, tasksRes, notifRes] = await Promise.all([
       supabaseAdmin.from("contacts").select("lead_stage, deal_value, assigned_agent, created_at").eq("owner_id", owner),
       supabaseAdmin.from("conversations").select("id, last_message_at, ai_priority, urgency").eq("owner_id", owner),

@@ -1,8 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getRequestHeader } from "@tanstack/react-start/server";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 const ROLES = ["admin", "manager", "sales", "support", "member"] as const;
 
@@ -19,6 +23,7 @@ export const listTeam = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
     // Members where current user is the workspace owner
     const [{ data: members }, { data: invites }, { data: myMemberships }] = await Promise.all([
       supabaseAdmin.from("team_members").select("id, role, created_at, member_user_id")
@@ -63,6 +68,7 @@ export const inviteMember = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
 
     // Revoke any old pending invites for the same email + workspace
     await supabaseAdmin.from("team_invites").update({ status: "revoked" })
@@ -113,6 +119,7 @@ export const revokeInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("team_invites")
       .update({ status: "revoked" })
       .eq("id", data.id)
@@ -125,6 +132,7 @@ export const removeMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ member_user_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("team_members").delete()
       .eq("workspace_owner_id", context.userId)
       .eq("member_user_id", data.member_user_id);
@@ -141,6 +149,7 @@ export const updateMemberRole = createServerFn({ method: "POST" })
     role: z.enum(ROLES),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("team_members")
       .update({ role: data.role })
       .eq("workspace_owner_id", context.userId)
@@ -158,6 +167,7 @@ export const acceptInvite = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ token: z.string().min(20).max(100) }).parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
     // Look up the user's email
     const { data: userInfo } = await supabaseAdmin.auth.admin.getUserById(userId);
     const userEmail = userInfo.user?.email?.toLowerCase();
@@ -203,6 +213,7 @@ export const acceptInvite = createServerFn({ method: "POST" })
 export const getInviteInfo = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ token: z.string().min(20).max(100) }).parse(d))
   .handler(async ({ data }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: invite } = await supabaseAdmin.from("team_invites")
       .select("email, role, status, expires_at, workspace_owner_id")
       .eq("token", data.token).maybeSingle();
@@ -217,12 +228,13 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
 
     const { data: members } = await supabaseAdmin.from("team_members")
       .select("member_user_id, role").eq("workspace_owner_id", userId);
 
-    const agentIds = [userId, ...((members ?? []).map((m) => m.member_user_id))];
+    const agentIds = [userId, ...(((members ?? []) as any[]).map((m: any) => m.member_user_id))];
 
     // For each agent count: contacts they're assigned, messages they sent as 'user', deals won
     const stats = await Promise.all(agentIds.map(async (agentId) => {
@@ -239,7 +251,7 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
         agent_id: agentId,
         name: profile?.data.user?.email ?? agentId.slice(0, 6),
         is_owner: agentId === userId,
-        role: agentId === userId ? "admin" : (members ?? []).find((m) => m.member_user_id === agentId)?.role ?? "member",
+        role: agentId === userId ? "admin" : ((members ?? []) as any[]).find((m: any) => m.member_user_id === agentId)?.role ?? "member",
         assigned_leads: assigned ?? 0,
         replies_sent: agentId === userId ? (replies ?? 0) : 0, // replies are owner-scoped; per-agent tracking needs message.sender_user_id (future)
         deals_won: won ?? 0,
@@ -253,6 +265,7 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
 export const listActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data } = await supabaseAdmin
       .from("lead_activities")
       .select("id, activity_type, description, metadata, created_at, contact_id")

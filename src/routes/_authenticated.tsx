@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyRole, type AppRole } from "@/lib/me.functions";
 import {
@@ -41,17 +42,41 @@ import { NotificationBell } from "@/components/notification-bell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { CommandPalette } from "@/components/command-palette";
 
+async function waitForRestoredSession(): Promise<Session | null> {
+  const { data } = await supabase.auth.getSession();
+  if (data.session) return data.session;
+
+  return await new Promise<Session | null>((resolve) => {
+    const timeout = window.setTimeout(() => {
+      subscription.unsubscribe();
+      resolve(null);
+    }, 2500);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "INITIAL_SESSION" && event !== "SIGNED_IN") return;
+      window.clearTimeout(timeout);
+      subscription.unsubscribe();
+      resolve(session);
+    });
+  });
+}
+
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
-    // getUser() awaits the session restore from storage (and revalidates the
-    // token), so OAuth-redirected tabs don't race the loader and end up blank.
+    const session = await waitForRestoredSession();
+    if (!session) throw redirect({ to: "/login" });
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/login" });
   },
   component: AuthenticatedLayout,
+  pendingComponent: () => (
+    <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+      Loading dashboard…
+    </div>
+  ),
   errorComponent: ({ error, reset }) => (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">

@@ -1,5 +1,5 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,14 +18,7 @@ import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
-  ssr: false,
   head: () => ({ meta: [{ title: "Sign in — Inboxly" }] }),
-  beforeLoad: async () => {
-    if (typeof window !== "undefined") {
-      const { data } = await supabase.auth.getUser();
-      if (data.user) throw redirect({ to: "/inbox" });
-    }
-  },
   component: Login,
 });
 
@@ -53,6 +46,16 @@ function Login() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!cancelled && data.user) navigate({ to: "/dashboard", replace: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -62,7 +65,7 @@ function Login() {
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin + "/inbox",
+            emailRedirectTo: window.location.origin + "/dashboard",
             data: { display_name: name },
           },
         });
@@ -72,7 +75,7 @@ function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        window.location.assign("/inbox");
+        navigate({ to: "/dashboard", replace: true });
         return;
       }
     } catch (err) {
@@ -85,7 +88,7 @@ function Login() {
   const onGoogle = async () => {
     setLoading(true);
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/inbox",
+      redirect_uri: window.location.origin + "/dashboard",
     });
     if (result.error) {
       toast.error(result.error.message);
@@ -93,7 +96,7 @@ function Login() {
       return;
     }
     if (result.redirected) return;
-    window.location.assign("/inbox");
+    navigate({ to: "/dashboard", replace: true });
   };
 
   return (
