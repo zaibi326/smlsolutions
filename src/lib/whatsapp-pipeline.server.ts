@@ -295,7 +295,9 @@ export async function enqueueInbound(args: EnqueueArgs) {
   const phone = fromPhone.replace("whatsapp:", "");
 
   const contact = await getOrCreateContact(ownerId, phone);
+  if (!contact?.id) { await log(ownerId, "error", provider, "Pipeline error: contact missing/null", { phone }); return; }
   const convo = await getOrCreateConversation(ownerId, contact.id);
+  if (!convo?.id) { await log(ownerId, "error", provider, "Pipeline error: conversation missing/null", { contactId: contact.id }); return; }
 
   let content = body || "";
   let type = "text";
