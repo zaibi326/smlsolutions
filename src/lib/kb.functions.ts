@@ -170,6 +170,7 @@ export const createKbSnippet = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const ownerId = context.userId;
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: doc, error: docErr } = await supabaseAdmin.from("kb_documents").insert({
       owner_id: ownerId, name: data.name, mime_type: "text/plain",
       size_bytes: data.content.length, status: "processing",
@@ -217,6 +218,7 @@ export const searchKbPlayground = createServerFn({ method: "POST" })
 export async function searchKb(ownerId: string, query: string, k = 5): Promise<{ content: string; similarity: number }[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
+  const supabaseAdmin = await getSupabaseAdmin();
   const { count } = await supabaseAdmin.from("kb_chunks")
     .select("id", { count: "exact", head: true }).eq("owner_id", ownerId);
   if (!count) return [];
