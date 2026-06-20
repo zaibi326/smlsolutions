@@ -661,6 +661,11 @@ function ConversationInsights({ conv, show, onToggle, onSummarize, summarizing }
           {conv.lead_source && (
             <Badge variant="secondary" className="h-4 text-[10px] capitalize">src: {conv.lead_source}</Badge>
           )}
+          {conv.language && (
+            <Badge variant="outline" className="h-4 text-[10px] uppercase" title={`Detected language (confidence ${Math.round((Number(conv.language_confidence) || 0) * 100)}%)`}>
+              🌐 {conv.language}
+            </Badge>
+          )}
         </div>
         {show ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
       </button>
