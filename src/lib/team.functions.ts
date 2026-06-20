@@ -119,6 +119,7 @@ export const revokeInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("team_invites")
       .update({ status: "revoked" })
       .eq("id", data.id)
@@ -131,6 +132,7 @@ export const removeMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ member_user_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("team_members").delete()
       .eq("workspace_owner_id", context.userId)
       .eq("member_user_id", data.member_user_id);
@@ -147,6 +149,7 @@ export const updateMemberRole = createServerFn({ method: "POST" })
     role: z.enum(ROLES),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("team_members")
       .update({ role: data.role })
       .eq("workspace_owner_id", context.userId)
