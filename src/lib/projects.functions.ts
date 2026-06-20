@@ -207,6 +207,7 @@ export const upsertProjectTask = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const payload = { ...data, owner_id: owner };
     const { error } = data.id
       ? await supabaseAdmin.from("project_tasks").update(payload).eq("id", data.id).eq("owner_id", owner)
@@ -220,6 +221,7 @@ export const deleteProjectTask = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin.from("project_tasks").delete().eq("id", data.id).eq("owner_id", owner);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -229,6 +231,7 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const [contactsRes, convosRes, projectsRes, tasksRes, notifRes] = await Promise.all([
       supabaseAdmin.from("contacts").select("lead_stage, deal_value, assigned_agent, created_at").eq("owner_id", owner),
       supabaseAdmin.from("conversations").select("id, last_message_at, ai_priority, urgency").eq("owner_id", owner),
