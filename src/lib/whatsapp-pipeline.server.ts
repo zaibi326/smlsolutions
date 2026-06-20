@@ -693,8 +693,10 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       const { data: calFb } = await supabaseAdmin.from("calendar_settings")
         .select("booking_url").eq("owner_id", ownerId).maybeSingle();
       const bookingUrl = calFb?.booking_url || DEFAULT_BOOKING_URL;
-      replyText = `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`;
-      await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl });
+      replyText = bookingUrl
+        ? `Thanks for your message 🙏 Our team will get back to you shortly. If you'd like, you can also grab a quick slot here: ${bookingUrl}`
+        : `Thanks for your message 🙏 Our team will get back to you shortly.`;
+      await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl || null });
     }
 
     await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
