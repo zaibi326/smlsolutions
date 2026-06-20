@@ -481,6 +481,23 @@ async function drainConversation(ctx: {
       await log(ownerId, "info", "queue", `🧩 Merged ${pending.length} rapid messages`, { merged: mergedPreview.slice(0, 240) });
     }
 
+    // ---- Language detection (sticky per-conversation) ----
+    const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
+    const langResult = detectLanguage(mergedPreview);
+    if (shouldUpdateConversationLanguage(
+      { language: (convo as any).language, language_confidence: (convo as any).language_confidence },
+      langResult,
+      mergedPreview.length,
+    )) {
+      await supabaseAdmin.from("conversations").update({
+        language: langResult.code,
+        language_confidence: langResult.confidence,
+      } as any).eq("id", convoId);
+      (convo as any).language = langResult.code;
+      (convo as any).language_confidence = langResult.confidence;
+      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: mergedPreview.slice(0, 120) });
+    }
+
     // Mark as processed BEFORE calling AI so any new messages arriving during
     // the call will be picked up on the next loop iteration.
     const latestTs = pending[pending.length - 1].created_at;
