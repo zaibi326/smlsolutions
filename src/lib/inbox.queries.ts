@@ -8,7 +8,7 @@ export const listConversations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("conversations")
-      .select("id, mode, status, channel, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent, lead_priority, lead_stage)")
+      .select("id, mode, status, channel, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, language, language_confidence, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent, lead_priority, lead_stage)")
       .order("ai_priority", { ascending: false, nullsFirst: false })
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(200);
@@ -33,6 +33,8 @@ export const listConversations = createServerFn({ method: "GET" })
       buying_intent: c.buying_intent ?? null,
       ai_priority: c.ai_priority ?? 0,
       ai_analyzed_at: c.ai_analyzed_at ?? null,
+      language: c.language ?? null,
+      language_confidence: c.language_confidence ?? null,
     }));
     return { conversations };
   });
@@ -43,7 +45,7 @@ export const listMessages = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const [{ data: conv }, { data: msgs }] = await Promise.all([
       context.supabase.from("conversations")
-        .select("id, mode, status, channel, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
+        .select("id, mode, status, channel, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, language, language_confidence, contacts(name, phone, lead_score, qualification, lead_source, service_interest, assigned_agent, tags)")
         .eq("id", data.conversation_id).maybeSingle(),
       context.supabase.from("messages").select("*").eq("conversation_id", data.conversation_id).order("created_at", { ascending: true }).limit(500),
     ]);
@@ -57,6 +59,8 @@ export const listMessages = createServerFn({ method: "POST" })
         buying_intent: c.buying_intent ?? null,
         ai_priority: c.ai_priority ?? 0,
         ai_analyzed_at: c.ai_analyzed_at ?? null,
+        language: c.language ?? null,
+        language_confidence: c.language_confidence ?? null,
         contact_name: c.contacts?.name ?? null,
         contact_phone: c.contacts?.phone ?? null,
         lead_score: c.contacts?.lead_score ?? null,
