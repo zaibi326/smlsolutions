@@ -68,18 +68,27 @@ async function getOrCreateContact(ownerId: string, phone: string) {
   const { data: existing } = await supabaseAdmin.from("contacts").select("*")
     .eq("owner_id", ownerId).eq("phone", phone).maybeSingle();
   if (existing) return existing;
-  const { data: created } = await supabaseAdmin.from("contacts")
-    .insert({ owner_id: ownerId, phone }).select("*").single();
-  return created!;
+  const { data: created, error: insErr } = await supabaseAdmin.from("contacts")
+    .insert({ owner_id: ownerId, phone }).select("*").maybeSingle();
+  if (created) return created;
+  // Race / unique conflict / RLS — re-fetch.
+  const { data: retry } = await supabaseAdmin.from("contacts").select("*")
+    .eq("owner_id", ownerId).eq("phone", phone).maybeSingle();
+  if (retry) return retry;
+  throw new Error(`getOrCreateContact failed for ${phone}: ${insErr?.message ?? "no row returned"}`);
 }
 
 async function getOrCreateConversation(ownerId: string, contactId: string) {
   const { data: existing } = await supabaseAdmin.from("conversations").select("*")
     .eq("owner_id", ownerId).eq("contact_id", contactId).maybeSingle();
   if (existing) return existing;
-  const { data: created } = await supabaseAdmin.from("conversations")
-    .insert({ owner_id: ownerId, contact_id: contactId }).select("*").single();
-  return created!;
+  const { data: created, error: insErr } = await supabaseAdmin.from("conversations")
+    .insert({ owner_id: ownerId, contact_id: contactId }).select("*").maybeSingle();
+  if (created) return created;
+  const { data: retry } = await supabaseAdmin.from("conversations").select("*")
+    .eq("owner_id", ownerId).eq("contact_id", contactId).maybeSingle();
+  if (retry) return retry;
+  throw new Error(`getOrCreateConversation failed for contact ${contactId}: ${insErr?.message ?? "no row returned"}`);
 }
 
 /** Atomic lock acquire — only succeeds if lock is free or expired. */
