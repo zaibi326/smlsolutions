@@ -46,6 +46,7 @@ export const getManagerControls = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const now = new Date();
     const todayIso = now.toISOString().slice(0, 10);
     const since48h = new Date(Date.now() - 48 * 3600_000).toISOString();
@@ -141,6 +142,7 @@ export const completeReminder = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin
       .from("lead_reminders")
       .update({ status: "done", completed_at: new Date().toISOString() })
@@ -160,6 +162,7 @@ export const reassignContact = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { error } = await supabaseAdmin
       .from("contacts")
       .update({ assigned_agent: data.agent_id })
@@ -173,6 +176,7 @@ export const listWorkspaceAgents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: members } = await supabaseAdmin
       .from("team_members")
       .select("member_user_id, role")
