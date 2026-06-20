@@ -1,9 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 async function workspaceOwner(userId: string): Promise<string> {
+  const supabaseAdmin = await getSupabaseAdmin();
   const { data } = await supabaseAdmin
     .from("team_members")
     .select("workspace_owner_id")
@@ -16,6 +21,7 @@ export const listProjects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data, error } = await supabaseAdmin
       .from("projects")
       .select("*")
@@ -43,6 +49,7 @@ export const upsertProject = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const payload: any = { ...data, owner_id: owner };
     if (data.status === "completed") {
       payload.completed_at = new Date().toISOString();
