@@ -88,7 +88,12 @@ export async function runDueFollowups(limit = 20) {
 
       const stage = c.followup_stage ?? "1h";
       const stageLabel = STAGE_HUMAN[stage] ?? "a while";
-      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}. Language: ${biz?.ai_language ?? "match the previous conversation language"}. Keep it 1-3 lines max, no greetings repetition, gently re-engage with one soft question or CTA. Do NOT mention this is a follow-up reminder. Never reveal you are an AI.`;
+      const { languageInstruction } = await import("@/lib/language-detector.server");
+      const convoLangInstr = languageInstruction((convo as any).language);
+      const languageDirective = convoLangInstr
+        ? convoLangInstr
+        : `Language: ${biz?.ai_language ?? "match the previous conversation language"}.`;
+      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}. ${languageDirective} Keep it 1-3 lines max, no greetings repetition, gently re-engage with one soft question or CTA. Do NOT mention this is a follow-up reminder. Never reveal you are an AI.`;
       const convoMsgs: ChatMsg[] = (hist ?? []).map((m) => ({
         role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
         content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
