@@ -167,6 +167,7 @@ export const acceptInvite = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ token: z.string().min(20).max(100) }).parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
     // Look up the user's email
     const { data: userInfo } = await supabaseAdmin.auth.admin.getUserById(userId);
     const userEmail = userInfo.user?.email?.toLowerCase();
@@ -212,6 +213,7 @@ export const acceptInvite = createServerFn({ method: "POST" })
 export const getInviteInfo = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ token: z.string().min(20).max(100) }).parse(d))
   .handler(async ({ data }) => {
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: invite } = await supabaseAdmin.from("team_invites")
       .select("email, role, status, expires_at, workspace_owner_id")
       .eq("token", data.token).maybeSingle();
@@ -226,12 +228,13 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
 
     const { data: members } = await supabaseAdmin.from("team_members")
       .select("member_user_id, role").eq("workspace_owner_id", userId);
 
-    const agentIds = [userId, ...((members ?? []).map((m) => m.member_user_id))];
+    const agentIds = [userId, ...(((members ?? []) as any[]).map((m: any) => m.member_user_id))];
 
     // For each agent count: contacts they're assigned, messages they sent as 'user', deals won
     const stats = await Promise.all(agentIds.map(async (agentId) => {
@@ -248,7 +251,7 @@ export const getAgentPerformance = createServerFn({ method: "GET" })
         agent_id: agentId,
         name: profile?.data.user?.email ?? agentId.slice(0, 6),
         is_owner: agentId === userId,
-        role: agentId === userId ? "admin" : (members ?? []).find((m) => m.member_user_id === agentId)?.role ?? "member",
+        role: agentId === userId ? "admin" : ((members ?? []) as any[]).find((m: any) => m.member_user_id === agentId)?.role ?? "member",
         assigned_leads: assigned ?? 0,
         replies_sent: agentId === userId ? (replies ?? 0) : 0, // replies are owner-scoped; per-agent tracking needs message.sender_user_id (future)
         deals_won: won ?? 0,
