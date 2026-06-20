@@ -1,8 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getRequestHeader } from "@tanstack/react-start/server";
+
+async function getSupabaseAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 const ROLES = ["admin", "manager", "sales", "support", "member"] as const;
 
@@ -19,6 +23,7 @@ export const listTeam = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
     // Members where current user is the workspace owner
     const [{ data: members }, { data: invites }, { data: myMemberships }] = await Promise.all([
       supabaseAdmin.from("team_members").select("id, role, created_at, member_user_id")
@@ -63,6 +68,7 @@ export const inviteMember = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const supabaseAdmin = await getSupabaseAdmin();
 
     // Revoke any old pending invites for the same email + workspace
     await supabaseAdmin.from("team_invites").update({ status: "revoked" })
