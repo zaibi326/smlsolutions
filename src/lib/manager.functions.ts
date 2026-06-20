@@ -86,8 +86,8 @@ export const getManagerControls = createServerFn({ method: "GET" })
         .limit(20),
     ]);
 
-    const convos = convosRes.data ?? [];
-    const contactIds = convos.map((c) => c.contact_id).filter(Boolean) as string[];
+    const convos = (convosRes.data ?? []) as any[];
+    const contactIds = convos.map((c: any) => c.contact_id).filter(Boolean) as string[];
     const { data: contactRows } = contactIds.length
       ? await supabaseAdmin
           .from("contacts")
@@ -98,13 +98,13 @@ export const getManagerControls = createServerFn({ method: "GET" })
 
     const agentIds = [
       ...convos.map((c) => (contactMap.get(c.contact_id) as any)?.assigned_agent),
-      ...(urgentLeadsRes.data ?? []).map((c) => c.assigned_agent),
-      ...(overdueRemRes.data ?? []).map((r) => r.assigned_agent),
-      ...(staleRes.data ?? []).map((c) => c.assigned_agent),
+      ...((urgentLeadsRes.data ?? []) as any[]).map((c: any) => c.assigned_agent),
+      ...((overdueRemRes.data ?? []) as any[]).map((r: any) => r.assigned_agent),
+      ...((staleRes.data ?? []) as any[]).map((c: any) => c.assigned_agent),
     ].filter(Boolean) as string[];
     const names = await agentNameMap(agentIds);
 
-    const inbox = convos.map((c) => {
+    const inbox = convos.map((c: any) => {
       const ct = contactMap.get(c.contact_id) as any;
       return {
         id: c.id,
@@ -121,15 +121,15 @@ export const getManagerControls = createServerFn({ method: "GET" })
       };
     });
 
-    const urgentLeads = (urgentLeadsRes.data ?? []).map((c) => ({
+    const urgentLeads = ((urgentLeadsRes.data ?? []) as any[]).map((c: any) => ({
       ...c,
       agent_name: c.assigned_agent ? names[c.assigned_agent] : "Unassigned",
     }));
-    const overdueReminders = (overdueRemRes.data ?? []).map((r) => ({
+    const overdueReminders = ((overdueRemRes.data ?? []) as any[]).map((r: any) => ({
       ...r,
       agent_name: r.assigned_agent ? names[r.assigned_agent] : "Unassigned",
     }));
-    const staleLeads = (staleRes.data ?? []).map((c) => ({
+    const staleLeads = ((staleRes.data ?? []) as any[]).map((c: any) => ({
       ...c,
       agent_name: c.assigned_agent ? names[c.assigned_agent] : "Unassigned",
     }));
@@ -181,14 +181,14 @@ export const listWorkspaceAgents = createServerFn({ method: "GET" })
       .from("team_members")
       .select("member_user_id, role")
       .eq("workspace_owner_id", owner);
-    const ids = [owner, ...((members ?? []).map((m) => m.member_user_id))];
+    const ids = [owner, ...(((members ?? []) as any[]).map((m: any) => m.member_user_id))];
     const names = await agentNameMap(ids);
     return {
       agents: ids.map((id) => ({
         id,
         name: names[id] ?? id.slice(0, 6),
         is_owner: id === owner,
-        role: id === owner ? "admin" : (members ?? []).find((m) => m.member_user_id === id)?.role ?? "member",
+        role: id === owner ? "admin" : ((members ?? []) as any[]).find((m: any) => m.member_user_id === id)?.role ?? "member",
       })),
     };
   });
