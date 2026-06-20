@@ -571,6 +571,8 @@ export type Database = {
           contact_id: string
           created_at: string
           id: string
+          language: string | null
+          language_confidence: number | null
           last_ai_processed_at: string | null
           last_message_at: string | null
           last_message_preview: string | null
@@ -592,6 +594,8 @@ export type Database = {
           contact_id: string
           created_at?: string
           id?: string
+          language?: string | null
+          language_confidence?: number | null
           last_ai_processed_at?: string | null
           last_message_at?: string | null
           last_message_preview?: string | null
@@ -613,6 +617,8 @@ export type Database = {
           contact_id?: string
           created_at?: string
           id?: string
+          language?: string | null
+          language_confidence?: number | null
           last_ai_processed_at?: string | null
           last_message_at?: string | null
           last_message_preview?: string | null
