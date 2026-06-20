@@ -1042,16 +1042,16 @@ function CredentialsHelpDialog({
         </div>
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button asChild>
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setOpen(false)}
-            >
-              {label} ↗
-            </a>
+          <Button
+            type="button"
+            onClick={() => {
+              window.open(url, "_blank", "noopener,noreferrer");
+              setOpen(false);
+            }}
+          >
+            {label} ↗
           </Button>
+
         </DialogFooter>
       </DialogContent>
     </Dialog>
