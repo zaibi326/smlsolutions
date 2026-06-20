@@ -67,6 +67,7 @@ export const reopenProject = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().uuid(), reason: z.string().max(500).optional() }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: p } = await supabaseAdmin.from("projects")
       .select("id, owner_id, name, contact_id, reopen_count")
       .eq("id", data.id).eq("owner_id", owner).maybeSingle();
@@ -103,6 +104,7 @@ export const approveProjectCompletion = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const update: any = {
       final_approval_status: data.approve ? "approved" : "rejected",
       final_approval_at: new Date().toISOString(),
@@ -124,6 +126,7 @@ export const submitProjectSatisfaction = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ context, data }) => {
     const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
     const { data: p } = await supabaseAdmin.from("projects")
       .select("id, name, contact_id").eq("id", data.id).eq("owner_id", owner).maybeSingle();
     if (!p) throw new Error("Project not found");
