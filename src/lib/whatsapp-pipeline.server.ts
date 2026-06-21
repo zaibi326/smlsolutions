@@ -293,7 +293,7 @@ export type EnqueueArgs = {
 
 /** Public entrypoint — call once per incoming webhook message. */
 export async function enqueueInbound(args: EnqueueArgs) {
-  const { settings, fromPhone, body, mediaUrl, mediaType, provider, providerMessageId } = args;
+  const { settings, fromPhone, body, mediaUrl: incomingMediaUrl, mediaType, provider, providerMessageId } = args;
   const ownerId = settings.owner_id;
   const phone = fromPhone.replace("whatsapp:", "");
 
@@ -304,6 +304,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
 
   let content = body || "";
   let type = "text";
+  let mediaUrl: string | undefined = incomingMediaUrl;
   if (mediaUrl && mediaType?.startsWith("image")) {
     type = "image";
     try { content = await analyzeImage(mediaUrl, "Describe this WhatsApp image and any visible text."); }
@@ -312,14 +313,17 @@ export async function enqueueInbound(args: EnqueueArgs) {
     type = mediaType?.includes("audio") ? "audio" : "document";
     content = body || `[${type} received]`;
     if (type === "audio") {
+      await log(ownerId, "info", provider, "🎙️ Voice note received — starting STT", { mediaUrl: mediaUrl.slice(0, 120), mediaType });
+      let savedAudioUrl: string | null = null;
+      let sttError: string | null = null;
       try {
         const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
           .select("voice_enabled, stt_enabled, stt_model, voice_language")
           .eq("owner_id", ownerId).maybeSingle();
         const v: any = vs;
-        if (!v || (v.voice_enabled !== false && v.stt_enabled !== false)) {
-          // Use sticky conversation language as STT hint when voice_language is auto,
-          // so transcripts come back in the customer's actual language (Urdu/Arabic/etc.)
+        if (v && (v.voice_enabled === false || v.stt_enabled === false)) {
+          await log(ownerId, "info", provider, "STT skipped — voice/stt disabled for workspace");
+        } else {
           let sttLang: string | undefined =
             v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined;
           if (!sttLang) {
@@ -330,38 +334,104 @@ export async function enqueueInbound(args: EnqueueArgs) {
               sttLang = cl.language;
             }
           }
-          const { transcribeAudioUrl } = await import("./voice-ai.server");
+
+          // ---- Twilio media auth: prefer WA-prefixed creds (the account that owns the WA sender),
+          //      then fall back to plain creds. Empty creds → 401 from Twilio media URL.
           let authHeader: string | undefined;
-          if (provider === "twilio" && (settings as any).twilio_account_sid && (settings as any).twilio_auth_token) {
-            authHeader = "Basic " + btoa(`${(settings as any).twilio_account_sid}:${(settings as any).twilio_auth_token}`);
+          if (provider === "twilio") {
+            const sid = (settings as any).twilio_wa_account_sid || (settings as any).twilio_account_sid;
+            const tok = (settings as any).twilio_wa_auth_token  || (settings as any).twilio_auth_token;
+            if (sid && tok) {
+              authHeader = "Basic " + btoa(`${sid}:${tok}`);
+            } else {
+              await log(ownerId, "warn", "twilio", "Twilio media auth missing — STT will likely 401", {
+                hasSid: !!sid, hasToken: !!tok,
+              });
+            }
           }
-          const tr = await transcribeAudioUrl(mediaUrl, {
-            model: v?.stt_model, language: sttLang, authHeader,
+
+          // ---- Download audio (with auth) so we can: (a) save bytes for fallback, (b) log size/format, (c) STT
+          const dlHeaders: Record<string, string> = {};
+          if (authHeader) dlHeaders.Authorization = authHeader;
+          const dl = await fetch(mediaUrl, { headers: dlHeaders, redirect: "follow" });
+          if (!dl.ok) throw new Error(`media download failed ${dl.status} ${dl.statusText}`);
+          const dlMime = dl.headers.get("content-type") || mediaType || "audio/ogg";
+          const audioBytes = new Uint8Array(await dl.arrayBuffer());
+          await log(ownerId, "info", provider, "📥 Audio downloaded", {
+            size: audioBytes.byteLength, mime: dlMime, sttHintLanguage: sttLang || "auto",
           });
-          if (tr.text) {
-            content = tr.text;
-            // Detect language directly from the transcript and update conversation
-            // so the AI reply + future TTS use the customer's spoken language.
-            try {
-              const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
-              const lr = detectLanguage(tr.text);
-              const { data: c2 } = await supabaseAdmin.from("conversations")
-                .select("language, language_confidence").eq("id", convo.id).maybeSingle();
-              if (shouldUpdateConversationLanguage(
-                { language: (c2 as any)?.language, language_confidence: (c2 as any)?.language_confidence },
-                lr, tr.text.length,
-              )) {
-                await supabaseAdmin.from("conversations").update({
-                  language: lr.code, language_confidence: lr.confidence,
-                } as any).eq("id", convo.id);
-                await log(ownerId, "info", "ai", `🌐 Voice transcript language → ${lr.name} (${lr.code}, conf=${lr.confidence.toFixed(2)})`);
-              }
-            } catch {}
+
+          // ---- Always persist the original audio so we never lose it, even if STT fails.
+          try {
+            const ext = dlMime.includes("mp4") ? "mp4" : dlMime.includes("mpeg") ? "mp3" : dlMime.includes("wav") ? "wav" : dlMime.includes("webm") ? "webm" : "ogg";
+            const path = `${ownerId}/${convo.id}/in-${crypto.randomUUID()}.${ext}`;
+            const up = await supabaseAdmin.storage.from("voice-notes").upload(path, audioBytes, {
+              contentType: dlMime, upsert: false,
+            });
+            if (up.error) throw new Error(up.error.message);
+            const signed = await supabaseAdmin.storage.from("voice-notes")
+              .createSignedUrl(path, 60 * 60 * 24 * 30);
+            savedAudioUrl = signed.data?.signedUrl || null;
+          } catch (e) {
+            await log(ownerId, "warn", provider, `Audio archive failed: ${(e as Error).message}`);
+          }
+
+          // ---- Transcribe
+          const { transcribeAudio } = await import("./voice-ai.server");
+          try {
+            const tr = await transcribeAudio({
+              bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: sttLang,
+            });
+            await log(ownerId, "info", provider, "📝 Transcript generated", {
+              chars: (tr.text || "").length, preview: (tr.text || "").slice(0, 160),
+            });
+            if (tr.text) {
+              content = tr.text;
+              try {
+                const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
+                const lr = detectLanguage(tr.text);
+                const { data: c2 } = await supabaseAdmin.from("conversations")
+                  .select("language, language_confidence").eq("id", convo.id).maybeSingle();
+                if (shouldUpdateConversationLanguage(
+                  { language: (c2 as any)?.language, language_confidence: (c2 as any)?.language_confidence },
+                  lr, tr.text.length,
+                )) {
+                  await supabaseAdmin.from("conversations").update({
+                    language: lr.code, language_confidence: lr.confidence,
+                  } as any).eq("id", convo.id);
+                  await log(ownerId, "info", "ai", `🌐 Voice transcript language → ${lr.name} (${lr.code}, conf=${lr.confidence.toFixed(2)})`);
+                }
+              } catch {}
+            }
+          } catch (e) {
+            sttError = (e as Error).message;
+            throw e;
           }
         }
-      } catch (e) { await log(ownerId, "warn", provider, "STT failed", { err: (e as Error).message }); }
+      } catch (e) {
+        sttError = sttError ?? (e as Error).message;
+        await log(ownerId, "error", provider, `❌ STT failed: ${sttError}`, {
+          mediaUrl: mediaUrl.slice(0, 120), saved_audio: savedAudioUrl || null,
+        });
+        // Notify admin + keep conversation moving (graceful fallback)
+        try {
+          const { emitNotification } = await import("@/lib/notifications.server");
+          await emitNotification({
+            ownerId, type: "system",
+            title: "🎤 Voice note couldn't be transcribed",
+            body: `STT failure on inbound voice from ${phone}: ${sttError}`,
+            link: `/inbox?c=${convo.id}`,
+            metadata: { conversation_id: convo.id, mediaUrl, saved_audio: savedAudioUrl, error: sttError },
+          });
+        } catch {}
+        content = "[voice note received — transcription unavailable]";
+      }
+      // Always attach the archived audio URL so the inbox can play it
+      if (savedAudioUrl) mediaUrl = savedAudioUrl;
     }
   }
+
+
 
 
   // Persist inbound (idempotent via provider_message_id unique index)

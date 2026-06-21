@@ -283,7 +283,7 @@ export async function sendTwilioWhatsApp(opts: {
 
 export async function sendMetaWhatsApp(opts: {
   accessToken: string; phoneNumberId: string; to: string; body: string;
-}): Promise<{ ok: boolean; error?: string; id?: string }> {
+}): Promise<{ ok: boolean; error?: string; code?: number; subcode?: number; id?: string }> {
   const res = await fetch(`https://graph.facebook.com/v20.0/${opts.phoneNumberId}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${opts.accessToken}`, "Content-Type": "application/json" },
@@ -294,8 +294,18 @@ export async function sendMetaWhatsApp(opts: {
       text: { body: opts.body, preview_url: false },
     }),
   });
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, error: j?.error?.message || `HTTP ${res.status}` };
+  const j: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = j?.error?.code as number | undefined;
+    const subcode = j?.error?.error_subcode as number | undefined;
+    const fbtrace = j?.error?.fbtrace_id;
+    let msg = j?.error?.message || `HTTP ${res.status}`;
+    if (code === 190) msg = `Meta token invalid/expired (OAuthException 190). Regenerate the System User access token in Meta Business Suite and update meta_access_token. ${msg}`;
+    if (code === 100) msg = `Meta API parameter error (code 100). Check phone_number_id (${opts.phoneNumberId}) is correct. ${msg}`;
+    if (code === 131000 || code === 131005) msg = `Meta WhatsApp delivery error (${code}). ${msg}`;
+    if (fbtrace) msg += ` [fbtrace ${fbtrace}]`;
+    return { ok: false, error: msg, code, subcode };
+  }
   return { ok: true, id: j.messages?.[0]?.id };
 }
 
@@ -337,6 +347,29 @@ export async function sendMetaWhatsAppAudio(opts: {
   const j = await res.json().catch(() => ({}));
   if (!res.ok) return { ok: false, error: j?.error?.message || `HTTP ${res.status}` };
   return { ok: true, id: j.messages?.[0]?.id };
+}
+
+/** Validate a Meta WhatsApp access token + phone number id. Returns precise failure reason. */
+export async function verifyMetaCredentials(opts: {
+  accessToken: string; phoneNumberId: string;
+}): Promise<{ ok: boolean; reason?: string; code?: number; display_phone_number?: string; verified_name?: string }> {
+  try {
+    const r = await fetch(`https://graph.facebook.com/v20.0/${opts.phoneNumberId}?fields=display_phone_number,verified_name`, {
+      headers: { Authorization: `Bearer ${opts.accessToken}` },
+    });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const code = j?.error?.code as number | undefined;
+      let reason = j?.error?.message || `HTTP ${r.status}`;
+      if (code === 190) reason = `Invalid/expired access token (OAuthException 190). Generate a new System User token with whatsapp_business_messaging + whatsapp_business_management scopes and update meta_access_token.`;
+      else if (code === 100) reason = `Phone Number ID '${opts.phoneNumberId}' not found or not visible to this token. Check WABA → Phone Numbers in Meta Business Suite.`;
+      else if (code === 200) reason = `Token missing required permission. Reissue System User token with whatsapp_business_messaging scope.`;
+      return { ok: false, reason, code };
+    }
+    return { ok: true, display_phone_number: j.display_phone_number, verified_name: j.verified_name };
+  } catch (e) {
+    return { ok: false, reason: `Network error contacting Meta Graph: ${(e as Error).message}` };
+  }
 }
 
 // Simulate human typing delay (capped)
