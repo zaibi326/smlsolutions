@@ -427,7 +427,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
         content = "[voice note received — transcription unavailable]";
       }
       // Always attach the archived audio URL so the inbox can play it
-      if (savedAudioUrl) (mediaUrl as any) = savedAudioUrl;
+      if (savedAudioUrl) mediaUrl = savedAudioUrl;
     }
   }
 
