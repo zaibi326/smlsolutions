@@ -251,9 +251,10 @@ async function maybeSynthesizeVoiceReply(opts: {
     if (!enabled) return null;
     await log(ownerId, "info", "ai", `TTS_STARTED (${replyText.length} chars)`, { voice: v?.voice_name || "alloy" });
     const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
-    const tts = await synthesizeSpeech({ text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "mp3" });
+    // WhatsApp native voice-note codec is OGG/Opus — MP3 sometimes gets dropped silently by carriers.
+    const tts = await synthesizeSpeech({ text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "opus" });
     await log(ownerId, "info", "ai", `TTS_COMPLETED`, { mime: tts.mime, b64_size: tts.base64.length });
-    const up = await uploadVoiceNote({ ownerId, conversationId: convoId, base64: tts.base64, mime: tts.mime });
+    const up = await uploadVoiceNote({ ownerId, conversationId: convoId, base64: tts.base64, mime: "audio/ogg" });
     await log(ownerId, "info", "ai", `AUDIO_FILE_CREATED / AUDIO_UPLOADED`, { mime: up.mime, path: up.path });
     return { url: up.url, mime: up.mime };
   } catch (e) {
@@ -301,9 +302,10 @@ async function sendAndPersistReply(opts: {
       const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
       if (voiceReply) {
         const { sendTwilioWhatsAppMedia } = await import("./ai.server");
-        const r = await sendTwilioWhatsAppMedia({ accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url });
-        if (!r.ok) await log(ownerId, "error", "twilio", `WHATSAPP_AUDIO_FAILED: ${r.error}`, { From: fromNumber });
-        else await log(ownerId, "info", "twilio", `WHATSAPP_AUDIO_SENT (SID: ${r.sid})`, { to: phone, From: fromNumber });
+        const statusCallback = `${process.env.PUBLIC_APP_URL || "https://whatsapagent3.lovable.app"}/api/public/hooks/twilio-status`;
+        const r = await sendTwilioWhatsAppMedia({ accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url, statusCallback });
+        if (!r.ok) await log(ownerId, "error", "twilio", `WHATSAPP_AUDIO_FAILED: ${r.error}`, { From: fromNumber, mediaUrl: voiceReply.url });
+        else await log(ownerId, "info", "twilio", `WHATSAPP_AUDIO_SENT (SID: ${r.sid})`, { to: phone, From: fromNumber, mediaUrl: voiceReply.url });
       } else {
         const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
         if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
