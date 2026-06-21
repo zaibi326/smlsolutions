@@ -919,39 +919,15 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl || null });
     }
 
-    await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
+    await log(ownerId, "info", "ai", `AI_RESPONSE_CREATED — ✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240), lastInboundWasAudio });
 
     // 5. Typing delay (capped) — feels human
     await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 2000)));
 
-    // 6. Decide voice vs text reply.
-    // Voice reply when workspace voice settings have whatsapp_voice_reply=true AND
-    // (a) the last inbound message was an audio note, or (b) auto_play_responses=true.
-    let voiceReply: { url: string; mime: string } | null = null;
-    try {
-      const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
-        .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
-        .eq("owner_id", ownerId).maybeSingle();
-      const v: any = vs;
-      const enabled = v?.voice_enabled !== false
-        && v?.tts_enabled !== false
-        && v?.whatsapp_voice_reply === true
-        && (lastInboundWasAudio || v?.auto_play_responses === true);
-      if (enabled) {
-        const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
-        const tts = await synthesizeSpeech({
-          text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "mp3",
-        });
-        const up = await uploadVoiceNote({
-          ownerId, conversationId: convoId, base64: tts.base64, mime: tts.mime,
-        });
-        voiceReply = { url: up.url, mime: up.mime };
-        await log(ownerId, "info", "ai", `🔊 Generated voice reply (${replyText.length} chars)`, { mime: up.mime });
-      }
-    } catch (e) {
-      await log(ownerId, "warn", "ai", `Voice reply synthesis failed — falling back to text: ${(e as Error).message}`);
-      voiceReply = null;
-    }
+    // 6. Voice vs text reply via shared helper.
+    const voiceReply = await maybeSynthesizeVoiceReply({
+      ownerId, convoId, replyText, lastInboundWasAudio,
+    });
 
     // Persist outbound + update preview
     await supabaseAdmin.from("messages").insert({
