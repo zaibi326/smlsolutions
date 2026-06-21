@@ -19,8 +19,9 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
-  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell,
+  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell, Mic,
 } from "lucide-react";
+import { VoiceSettingsPanel } from "@/components/voice-settings-panel";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
@@ -262,6 +263,7 @@ function SettingsPage() {
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
+            <TabsTrigger value="voice"><Mic className="mr-2 h-4 w-4" />Voice AI</TabsTrigger>
             <TabsTrigger value="health"><HeartPulse className="mr-2 h-4 w-4" />Connection Health</TabsTrigger>
             <TabsTrigger value="notifications"><Bell className="mr-2 h-4 w-4" />Notifications</TabsTrigger>
             <TabsTrigger value="api"><KeyRound className="mr-2 h-4 w-4" />API Keys</TabsTrigger>
@@ -277,6 +279,7 @@ function SettingsPage() {
 
           <TabsContent value="health" className="space-y-4"><HealthPanel /></TabsContent>
           <TabsContent value="notifications" className="space-y-4"><NotificationsPanel /></TabsContent>
+          <TabsContent value="voice" className="space-y-4"><VoiceSettingsPanel /></TabsContent>
 
 
 
