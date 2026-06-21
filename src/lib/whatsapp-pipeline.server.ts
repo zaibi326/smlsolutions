@@ -876,12 +876,14 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
             accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
             to: phone, body: replyText,
           });
-        if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
-        else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+          if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+          else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+        }
       } else {
         await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
       }
     }
+
 
     // 8. Lead qualification + admin notifications (best-effort, async)
     Promise.resolve(leadQualification).then(async (q) => {
