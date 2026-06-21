@@ -293,7 +293,7 @@ export type EnqueueArgs = {
 
 /** Public entrypoint — call once per incoming webhook message. */
 export async function enqueueInbound(args: EnqueueArgs) {
-  const { settings, fromPhone, body, mediaUrl, mediaType, provider, providerMessageId } = args;
+  const { settings, fromPhone, body, mediaUrl: incomingMediaUrl, mediaType, provider, providerMessageId } = args;
   const ownerId = settings.owner_id;
   const phone = fromPhone.replace("whatsapp:", "");
 
@@ -304,6 +304,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
 
   let content = body || "";
   let type = "text";
+  let mediaUrl: string | undefined = incomingMediaUrl;
   if (mediaUrl && mediaType?.startsWith("image")) {
     type = "image";
     try { content = await analyzeImage(mediaUrl, "Describe this WhatsApp image and any visible text."); }
