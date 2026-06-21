@@ -517,7 +517,7 @@ async function drainConversation(ctx: {
     if (!convo) return;
     const sinceIso = convo.last_ai_processed_at ?? "1970-01-01T00:00:00Z";
     const { data: pending } = await supabaseAdmin.from("messages")
-      .select("id, content, transcription, created_at")
+      .select("id, content, transcription, type, created_at")
       .eq("conversation_id", convoId).eq("direction", "inbound")
       .gt("created_at", sinceIso).order("created_at", { ascending: true });
 
@@ -529,17 +529,23 @@ async function drainConversation(ctx: {
     const mergedPreview = pending
       .map((m) => m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""))
       .filter(Boolean).join(" | ");
+    // Clean text for language detection (drops the "[voice]" marker so it doesn't bias to English).
+    const cleanedForLang = pending
+      .map((m) => (m.transcription || m.content || "").toString())
+      .filter(Boolean).join(" | ");
+    const lastInboundType = pending[pending.length - 1]?.type || "text";
+    const lastInboundWasAudio = lastInboundType === "audio";
     if (pending.length > 1) {
       await log(ownerId, "info", "queue", `🧩 Merged ${pending.length} rapid messages`, { merged: mergedPreview.slice(0, 240) });
     }
 
     // ---- Language detection (sticky per-conversation) ----
     const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
-    const langResult = detectLanguage(mergedPreview);
+    const langResult = detectLanguage(cleanedForLang);
     if (shouldUpdateConversationLanguage(
       { language: (convo as any).language, language_confidence: (convo as any).language_confidence },
       langResult,
-      mergedPreview.length,
+      cleanedForLang.length,
     )) {
       await supabaseAdmin.from("conversations").update({
         language: langResult.code,
@@ -547,8 +553,9 @@ async function drainConversation(ctx: {
       } as any).eq("id", convoId);
       (convo as any).language = langResult.code;
       (convo as any).language_confidence = langResult.confidence;
-      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: mergedPreview.slice(0, 120) });
+      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: cleanedForLang.slice(0, 120) });
     }
+
 
     // Mark as processed BEFORE calling AI so any new messages arriving during
     // the call will be picked up on the next loop iteration.
