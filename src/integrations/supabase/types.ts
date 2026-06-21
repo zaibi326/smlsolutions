@@ -1193,6 +1193,7 @@ export type Database = {
       }
       messages: {
         Row: {
+          audio_duration_sec: number | null
           content: string | null
           conversation_id: string
           created_at: string
@@ -1210,6 +1211,7 @@ export type Database = {
           type: string
         }
         Insert: {
+          audio_duration_sec?: number | null
           content?: string | null
           conversation_id: string
           created_at?: string
@@ -1227,6 +1229,7 @@ export type Database = {
           type?: string
         }
         Update: {
+          audio_duration_sec?: number | null
           content?: string | null
           conversation_id?: string
           created_at?: string
@@ -2149,6 +2152,57 @@ export type Database = {
           trigger_config?: Json
           trigger_type?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      workspace_voice_settings: {
+        Row: {
+          auto_play_responses: boolean
+          created_at: string
+          owner_id: string
+          plan_tier: string
+          stt_enabled: boolean
+          stt_model: string
+          tts_enabled: boolean
+          tts_model: string
+          updated_at: string
+          voice_enabled: boolean
+          voice_language: string
+          voice_name: string
+          voice_provider: string
+          whatsapp_voice_reply: boolean
+        }
+        Insert: {
+          auto_play_responses?: boolean
+          created_at?: string
+          owner_id: string
+          plan_tier?: string
+          stt_enabled?: boolean
+          stt_model?: string
+          tts_enabled?: boolean
+          tts_model?: string
+          updated_at?: string
+          voice_enabled?: boolean
+          voice_language?: string
+          voice_name?: string
+          voice_provider?: string
+          whatsapp_voice_reply?: boolean
+        }
+        Update: {
+          auto_play_responses?: boolean
+          created_at?: string
+          owner_id?: string
+          plan_tier?: string
+          stt_enabled?: boolean
+          stt_model?: string
+          tts_enabled?: boolean
+          tts_model?: string
+          updated_at?: string
+          voice_enabled?: boolean
+          voice_language?: string
+          voice_name?: string
+          voice_provider?: string
+          whatsapp_voice_reply?: boolean
         }
         Relationships: []
       }
