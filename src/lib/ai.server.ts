@@ -299,6 +299,46 @@ export async function sendMetaWhatsApp(opts: {
   return { ok: true, id: j.messages?.[0]?.id };
 }
 
+/** Send a WhatsApp audio/voice-note via Twilio (uses MediaUrl). */
+export async function sendTwilioWhatsAppMedia(opts: {
+  accountSid: string; authToken: string; fromNumber: string; to: string; mediaUrl: string; body?: string;
+}): Promise<{ ok: boolean; error?: string; sid?: string }> {
+  const from = opts.fromNumber.startsWith("whatsapp:") ? opts.fromNumber : `whatsapp:${opts.fromNumber}`;
+  const toRaw = opts.to.replace(/^whatsapp:/, "");
+  const to = `whatsapp:${toRaw.startsWith("+") ? toRaw : `+${toRaw}`}`;
+  const auth = Buffer.from(`${opts.accountSid}:${opts.authToken}`).toString("base64");
+  const params: Record<string, string> = { From: from, To: to, MediaUrl: opts.mediaUrl };
+  if (opts.body) params.Body = opts.body;
+  const body = new URLSearchParams(params);
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${opts.accountSid}/Messages.json`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  const j = await res.json().catch(() => ({} as any));
+  if (!res.ok) return { ok: false, error: j?.message || `HTTP ${res.status}` };
+  return { ok: true, sid: j.sid };
+}
+
+/** Send a WhatsApp audio/voice-note via Meta Cloud API (audio link). */
+export async function sendMetaWhatsAppAudio(opts: {
+  accessToken: string; phoneNumberId: string; to: string; audioUrl: string;
+}): Promise<{ ok: boolean; error?: string; id?: string }> {
+  const res = await fetch(`https://graph.facebook.com/v20.0/${opts.phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${opts.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: opts.to.replace("whatsapp:", "").replace("+", ""),
+      type: "audio",
+      audio: { link: opts.audioUrl },
+    }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: j?.error?.message || `HTTP ${res.status}` };
+  return { ok: true, id: j.messages?.[0]?.id };
+}
+
 // Simulate human typing delay (capped)
 export function typingDelayMs(text: string): number {
   const base = 800;
