@@ -234,27 +234,63 @@ async function persistLeadMemoryFromQualification(opts: {
   return { knownFields, complete, changed: Object.keys(updates).length > 0, leadData: mergedLead };
 }
 
-/** Persist an outbound AI reply + send it via the active provider. */
+/** Synthesize a voice-note reply when workspace settings allow and the user spoke. */
+async function maybeSynthesizeVoiceReply(opts: {
+  ownerId: string; convoId: string; replyText: string; lastInboundWasAudio: boolean;
+}): Promise<{ url: string; mime: string } | null> {
+  const { ownerId, convoId, replyText, lastInboundWasAudio } = opts;
+  try {
+    const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
+      .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
+      .eq("owner_id", ownerId).maybeSingle();
+    const v: any = vs;
+    const enabled = v?.voice_enabled !== false
+      && v?.tts_enabled !== false
+      && v?.whatsapp_voice_reply === true
+      && (lastInboundWasAudio || v?.auto_play_responses === true);
+    if (!enabled) return null;
+    await log(ownerId, "info", "ai", `TTS_STARTED (${replyText.length} chars)`, { voice: v?.voice_name || "alloy" });
+    const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
+    const tts = await synthesizeSpeech({ text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "mp3" });
+    await log(ownerId, "info", "ai", `TTS_COMPLETED`, { mime: tts.mime, b64_size: tts.base64.length });
+    const up = await uploadVoiceNote({ ownerId, conversationId: convoId, base64: tts.base64, mime: tts.mime });
+    await log(ownerId, "info", "ai", `AUDIO_FILE_CREATED / AUDIO_UPLOADED`, { mime: up.mime, path: up.path });
+    return { url: up.url, mime: up.mime };
+  } catch (e) {
+    await log(ownerId, "warn", "ai", `Voice synthesis failed — falling back to text: ${(e as Error).message}`);
+    return null;
+  }
+}
+
+/** Persist an outbound AI reply + send it via the active provider (voice when applicable). */
 async function sendAndPersistReply(opts: {
   replyText: string; convoId: string; ownerId: string; contactId: string;
-  provider: Provider; phone: string; settings: any;
+  provider: Provider; phone: string; settings: any; lastInboundWasAudio?: boolean;
 }) {
-  const { replyText, convoId, ownerId, contactId, provider, phone, settings } = opts;
+  const { replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio } = opts;
   await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 1500)));
+
+  const voiceReply = await maybeSynthesizeVoiceReply({
+    ownerId, convoId, replyText, lastInboundWasAudio: !!lastInboundWasAudio,
+  });
+
   await supabaseAdmin.from("messages").insert({
     conversation_id: convoId, owner_id: ownerId, direction: "outbound", sender: "ai",
-    type: "text", content: replyText, status: "sent",
-  });
+    type: voiceReply ? "audio" : "text",
+    content: replyText,
+    transcription: voiceReply ? replyText : null,
+    media_url: voiceReply?.url ?? null,
+    status: "sent",
+  } as any);
   await supabaseAdmin.from("conversations").update({
     last_message_at: new Date().toISOString(),
-    last_message_preview: replyText.slice(0, 120),
+    last_message_preview: (voiceReply ? "🎤 " : "") + replyText.slice(0, 120),
   }).eq("id", convoId);
   await supabaseAdmin.from("contacts").update({
     followup_stage: "1h",
     next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     last_followup_at: null,
   }).eq("id", contactId);
-  // Move stage new → contacted after the first AI reply (idempotent, only advances forward).
   try { await onContactedFirstReply(contactId); } catch {}
 
   if (provider === "twilio") {
@@ -263,19 +299,36 @@ async function sendAndPersistReply(opts: {
     const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
     if (sid && token && fromRaw) {
       const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
-      const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
-      if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
-      else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+      if (voiceReply) {
+        const { sendTwilioWhatsAppMedia } = await import("./ai.server");
+        const r = await sendTwilioWhatsAppMedia({ accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url });
+        if (!r.ok) await log(ownerId, "error", "twilio", `WHATSAPP_AUDIO_FAILED: ${r.error}`, { From: fromNumber });
+        else await log(ownerId, "info", "twilio", `WHATSAPP_AUDIO_SENT (SID: ${r.sid})`, { to: phone, From: fromNumber });
+      } else {
+        const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
+        if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
+        else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+      }
     } else {
       await log(ownerId, "warn", "twilio", "Twilio WhatsApp credentials missing — reply only in inbox");
     }
   } else if (settings.meta_access_token && settings.meta_phone_number_id) {
-    const r = await sendMetaWhatsApp({
-      accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
-      to: phone, body: replyText,
-    });
-    if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
-    else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+    if (voiceReply) {
+      const { sendMetaWhatsAppAudio } = await import("./ai.server");
+      const r = await sendMetaWhatsAppAudio({
+        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+        to: phone, audioUrl: voiceReply.url,
+      });
+      if (!r.ok) await log(ownerId, "error", "meta", `WHATSAPP_AUDIO_FAILED: ${r.error}`);
+      else await log(ownerId, "info", "meta", `WHATSAPP_AUDIO_SENT (${r.id})`, { to: phone });
+    } else {
+      const r = await sendMetaWhatsApp({
+        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+        to: phone, body: replyText,
+      });
+      if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+      else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+    }
   } else {
     await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
   }
@@ -313,7 +366,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
     type = mediaType?.includes("audio") ? "audio" : "document";
     content = body || `[${type} received]`;
     if (type === "audio") {
-      await log(ownerId, "info", provider, "🎙️ Voice note received — starting STT", { mediaUrl: mediaUrl.slice(0, 120), mediaType });
+      await log(ownerId, "info", provider, "VOICE_RECEIVED — 🎙️ Voice note received, starting STT", { mediaUrl: mediaUrl.slice(0, 120), mediaType });
       let savedAudioUrl: string | null = null;
       let sttError: string | null = null;
       try {
@@ -382,7 +435,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
             const tr = await transcribeAudio({
               bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: sttLang,
             });
-            await log(ownerId, "info", provider, "📝 Transcript generated", {
+            await log(ownerId, "info", provider, "TRANSCRIPT_CREATED — 📝 Transcript generated", {
               chars: (tr.text || "").length, preview: (tr.text || "").slice(0, 160),
             });
             if (tr.text) {
@@ -671,36 +724,54 @@ async function drainConversation(ctx: {
     });
 
     if (allRequiredLeadFieldsPresent(knownFields)) {
-      const { data: calReady } = await supabaseAdmin.from("calendar_settings")
-        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = bookingUrl
-        ? `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`
-        : `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nWhat day and time works best for a quick consultation?`;
-      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified${bookingUrl ? " and sending booking link" : " (no booking_url configured)"}`, { lead_state: knownFields, url: bookingUrl || null });
-      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
-      await supabaseAdmin.from("conversations")
-        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
-      continue;
+      // Dedup: only send the canned qualification message ONCE per conversation.
+      // If we already sent it (preview starts with "Thanks — I have the details"), fall
+      // through to the AI path so the model produces a fresh contextual answer.
+      const { data: lastOut } = await supabaseAdmin.from("messages")
+        .select("content, created_at").eq("conversation_id", convoId).eq("direction", "outbound")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const alreadySentQualified = !!(lastOut?.content && /Thanks — I have the details we need/.test(lastOut.content));
+      if (!alreadySentQualified) {
+        const { data: calReady } = await supabaseAdmin.from("calendar_settings")
+          .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+        const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
+        const replyText = bookingUrl
+          ? `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`
+          : `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nWhat day and time works best for a quick consultation?`;
+        await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified${bookingUrl ? " and sending booking link" : " (no booking_url configured)"}`, { lead_state: knownFields, url: bookingUrl || null });
+        await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio });
+        await supabaseAdmin.from("conversations")
+          .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+        continue;
+      } else {
+        await log(ownerId, "info", "ai", "Lead already qualified — letting AI respond contextually instead of repeating template");
+      }
     }
 
     // ---- BOOKING INTENT SHORT-CIRCUIT ----
     const BOOKING_REGEX = /\b(booking link|meeting link|appointment|schedule (a )?call|consultation|book (a )?(call|meeting|demo)|calendly)\b/i;
     const wantsBooking = BOOKING_REGEX.test(mergedPreview);
     if (wantsBooking) {
-      const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
-        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = bookingUrl
-        ? `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`
-        : `Sure — what day and time works best for you? I’ll get it on the calendar.`;
-      await log(ownerId, "info", "ai", `🔗 Booking intent detected${bookingUrl ? " — returning link" : " — no booking_url configured, asking for time"}`, { url: bookingUrl || null });
-      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
-      // refresh lock and continue loop in case more messages arrived
-      await supabaseAdmin.from("conversations")
-        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
-      continue;
+      // Dedup: don't repeat the booking link if it was just sent.
+      const { data: lastOut2 } = await supabaseAdmin.from("messages")
+        .select("content").eq("conversation_id", convoId).eq("direction", "outbound")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const alreadyOfferedBooking = !!(lastOut2?.content && /(pick a time that works|book a consultation)/i.test(lastOut2.content));
+      if (!alreadyOfferedBooking) {
+        const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
+          .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+        const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
+        const replyText = bookingUrl
+          ? `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`
+          : `Sure — what day and time works best for you? I’ll get it on the calendar.`;
+        await log(ownerId, "info", "ai", `🔗 Booking intent detected${bookingUrl ? " — returning link" : " — no booking_url configured, asking for time"}`, { url: bookingUrl || null });
+        await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio });
+        await supabaseAdmin.from("conversations")
+          .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+        continue;
+      }
     }
+
 
     // Intent-based routing: fetch all prompts, match by keywords against latest inbound,
     // otherwise fall back to the active general prompt.
@@ -848,39 +919,15 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       await log(ownerId, "warn", "ai", `⚠️ AI empty/invalid after ${MAX_AI_ATTEMPTS} attempts — sending safe fallback reply`, { used_booking_url: bookingUrl || null });
     }
 
-    await log(ownerId, "info", "ai", `✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240) });
+    await log(ownerId, "info", "ai", `AI_RESPONSE_CREATED — ✅ AI reply ready (${replyText.length} chars)`, { preview: replyText.slice(0, 240), lastInboundWasAudio });
 
     // 5. Typing delay (capped) — feels human
     await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 2000)));
 
-    // 6. Decide voice vs text reply.
-    // Voice reply when workspace voice settings have whatsapp_voice_reply=true AND
-    // (a) the last inbound message was an audio note, or (b) auto_play_responses=true.
-    let voiceReply: { url: string; mime: string } | null = null;
-    try {
-      const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
-        .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
-        .eq("owner_id", ownerId).maybeSingle();
-      const v: any = vs;
-      const enabled = v?.voice_enabled !== false
-        && v?.tts_enabled !== false
-        && v?.whatsapp_voice_reply === true
-        && (lastInboundWasAudio || v?.auto_play_responses === true);
-      if (enabled) {
-        const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
-        const tts = await synthesizeSpeech({
-          text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "mp3",
-        });
-        const up = await uploadVoiceNote({
-          ownerId, conversationId: convoId, base64: tts.base64, mime: tts.mime,
-        });
-        voiceReply = { url: up.url, mime: up.mime };
-        await log(ownerId, "info", "ai", `🔊 Generated voice reply (${replyText.length} chars)`, { mime: up.mime });
-      }
-    } catch (e) {
-      await log(ownerId, "warn", "ai", `Voice reply synthesis failed — falling back to text: ${(e as Error).message}`);
-      voiceReply = null;
-    }
+    // 6. Voice vs text reply via shared helper.
+    const voiceReply = await maybeSynthesizeVoiceReply({
+      ownerId, convoId, replyText, lastInboundWasAudio,
+    });
 
     // Persist outbound + update preview
     await supabaseAdmin.from("messages").insert({
@@ -915,8 +962,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
           const r = await sendTwilioWhatsAppMedia({
             accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url,
           });
-          if (!r.ok) await log(ownerId, "error", "twilio", `Voice send failed: ${r.error}`, { From: fromNumber });
-          else await log(ownerId, "info", "twilio", `🎤 Sent voice reply (SID: ${r.sid})`, { to: phone });
+          if (!r.ok) await log(ownerId, "error", "twilio", `WHATSAPP_AUDIO_FAILED: ${r.error}`, { From: fromNumber });
+          else await log(ownerId, "info", "twilio", `WHATSAPP_AUDIO_SENT (SID: ${r.sid})`, { to: phone });
         } else {
           await log(ownerId, "info", "twilio", `📦 Twilio WA outbound payload`, {
             From: fromNumber, To: phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`,
@@ -939,8 +986,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
             accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
             to: phone, audioUrl: voiceReply.url,
           });
-          if (!r.ok) await log(ownerId, "error", "meta", `Voice send failed: ${r.error}`);
-          else await log(ownerId, "info", "meta", `🎤 Sent voice reply (${r.id})`, { to: phone });
+          if (!r.ok) await log(ownerId, "error", "meta", `WHATSAPP_AUDIO_FAILED: ${r.error}`);
+          else await log(ownerId, "info", "meta", `WHATSAPP_AUDIO_SENT (${r.id})`, { to: phone });
         } else {
           const r = await sendMetaWhatsApp({
             accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
