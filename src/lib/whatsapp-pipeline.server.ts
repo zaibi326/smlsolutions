@@ -724,36 +724,54 @@ async function drainConversation(ctx: {
     });
 
     if (allRequiredLeadFieldsPresent(knownFields)) {
-      const { data: calReady } = await supabaseAdmin.from("calendar_settings")
-        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = bookingUrl
-        ? `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`
-        : `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nWhat day and time works best for a quick consultation?`;
-      await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified${bookingUrl ? " and sending booking link" : " (no booking_url configured)"}`, { lead_state: knownFields, url: bookingUrl || null });
-      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
-      await supabaseAdmin.from("conversations")
-        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
-      continue;
+      // Dedup: only send the canned qualification message ONCE per conversation.
+      // If we already sent it (preview starts with "Thanks — I have the details"), fall
+      // through to the AI path so the model produces a fresh contextual answer.
+      const { data: lastOut } = await supabaseAdmin.from("messages")
+        .select("content, created_at").eq("conversation_id", convoId).eq("direction", "outbound")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const alreadySentQualified = !!(lastOut?.content && /Thanks — I have the details we need/.test(lastOut.content));
+      if (!alreadySentQualified) {
+        const { data: calReady } = await supabaseAdmin.from("calendar_settings")
+          .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+        const bookingUrl = calReady?.booking_url || DEFAULT_BOOKING_URL;
+        const replyText = bookingUrl
+          ? `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nPlease book a consultation here:\n${bookingUrl}`
+          : `Thanks — I have the details we need. You’re qualified for the next step ✅\n\nWhat day and time works best for a quick consultation?`;
+        await log(ownerId, "info", "ai", `✅ All lead fields captured — qualified${bookingUrl ? " and sending booking link" : " (no booking_url configured)"}`, { lead_state: knownFields, url: bookingUrl || null });
+        await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio });
+        await supabaseAdmin.from("conversations")
+          .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+        continue;
+      } else {
+        await log(ownerId, "info", "ai", "Lead already qualified — letting AI respond contextually instead of repeating template");
+      }
     }
 
     // ---- BOOKING INTENT SHORT-CIRCUIT ----
     const BOOKING_REGEX = /\b(booking link|meeting link|appointment|schedule (a )?call|consultation|book (a )?(call|meeting|demo)|calendly)\b/i;
     const wantsBooking = BOOKING_REGEX.test(mergedPreview);
     if (wantsBooking) {
-      const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
-        .select("booking_url").eq("owner_id", ownerId).maybeSingle();
-      const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
-      const replyText = bookingUrl
-        ? `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`
-        : `Sure — what day and time works best for you? I’ll get it on the calendar.`;
-      await log(ownerId, "info", "ai", `🔗 Booking intent detected${bookingUrl ? " — returning link" : " — no booking_url configured, asking for time"}`, { url: bookingUrl || null });
-      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings });
-      // refresh lock and continue loop in case more messages arrived
-      await supabaseAdmin.from("conversations")
-        .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
-      continue;
+      // Dedup: don't repeat the booking link if it was just sent.
+      const { data: lastOut2 } = await supabaseAdmin.from("messages")
+        .select("content").eq("conversation_id", convoId).eq("direction", "outbound")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const alreadyOfferedBooking = !!(lastOut2?.content && /(pick a time that works|book a consultation)/i.test(lastOut2.content));
+      if (!alreadyOfferedBooking) {
+        const { data: calEarly } = await supabaseAdmin.from("calendar_settings")
+          .select("booking_url").eq("owner_id", ownerId).maybeSingle();
+        const bookingUrl = calEarly?.booking_url || DEFAULT_BOOKING_URL;
+        const replyText = bookingUrl
+          ? `Sure — you can pick a time that works for you here:\n${bookingUrl}\n\nLooking forward to it! 🙌`
+          : `Sure — what day and time works best for you? I’ll get it on the calendar.`;
+        await log(ownerId, "info", "ai", `🔗 Booking intent detected${bookingUrl ? " — returning link" : " — no booking_url configured, asking for time"}`, { url: bookingUrl || null });
+        await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio });
+        await supabaseAdmin.from("conversations")
+          .update({ ai_lock_until: new Date(Date.now() + LOCK_TTL_MS).toISOString() }).eq("id", convoId);
+        continue;
+      }
     }
+
 
     // Intent-based routing: fetch all prompts, match by keywords against latest inbound,
     // otherwise fall back to the active general prompt.
