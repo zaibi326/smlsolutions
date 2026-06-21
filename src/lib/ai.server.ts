@@ -311,7 +311,7 @@ export async function sendMetaWhatsApp(opts: {
 
 /** Send a WhatsApp audio/voice-note via Twilio (uses MediaUrl). */
 export async function sendTwilioWhatsAppMedia(opts: {
-  accountSid: string; authToken: string; fromNumber: string; to: string; mediaUrl: string; body?: string;
+  accountSid: string; authToken: string; fromNumber: string; to: string; mediaUrl: string; body?: string; statusCallback?: string;
 }): Promise<{ ok: boolean; error?: string; sid?: string }> {
   const from = opts.fromNumber.startsWith("whatsapp:") ? opts.fromNumber : `whatsapp:${opts.fromNumber}`;
   const toRaw = opts.to.replace(/^whatsapp:/, "");
@@ -319,6 +319,7 @@ export async function sendTwilioWhatsAppMedia(opts: {
   const auth = Buffer.from(`${opts.accountSid}:${opts.authToken}`).toString("base64");
   const params: Record<string, string> = { From: from, To: to, MediaUrl: opts.mediaUrl };
   if (opts.body) params.Body = opts.body;
+  if (opts.statusCallback) params.StatusCallback = opts.statusCallback;
   const body = new URLSearchParams(params);
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${opts.accountSid}/Messages.json`, {
     method: "POST",
