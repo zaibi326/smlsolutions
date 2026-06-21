@@ -318,20 +318,51 @@ export async function enqueueInbound(args: EnqueueArgs) {
           .eq("owner_id", ownerId).maybeSingle();
         const v: any = vs;
         if (!v || (v.voice_enabled !== false && v.stt_enabled !== false)) {
+          // Use sticky conversation language as STT hint when voice_language is auto,
+          // so transcripts come back in the customer's actual language (Urdu/Arabic/etc.)
+          let sttLang: string | undefined =
+            v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined;
+          if (!sttLang) {
+            const { data: convoLang } = await supabaseAdmin.from("conversations")
+              .select("language, language_confidence").eq("id", convo.id).maybeSingle();
+            const cl: any = convoLang;
+            if (cl?.language && cl.language !== "und" && Number(cl.language_confidence ?? 0) >= 0.7) {
+              sttLang = cl.language;
+            }
+          }
           const { transcribeAudioUrl } = await import("./voice-ai.server");
-          // Twilio media needs basic auth; Meta media URLs are pre-signed.
           let authHeader: string | undefined;
           if (provider === "twilio" && (settings as any).twilio_account_sid && (settings as any).twilio_auth_token) {
             authHeader = "Basic " + btoa(`${(settings as any).twilio_account_sid}:${(settings as any).twilio_auth_token}`);
           }
           const tr = await transcribeAudioUrl(mediaUrl, {
-            model: v?.stt_model, language: v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined, authHeader,
+            model: v?.stt_model, language: sttLang, authHeader,
           });
-          if (tr.text) content = tr.text;
+          if (tr.text) {
+            content = tr.text;
+            // Detect language directly from the transcript and update conversation
+            // so the AI reply + future TTS use the customer's spoken language.
+            try {
+              const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
+              const lr = detectLanguage(tr.text);
+              const { data: c2 } = await supabaseAdmin.from("conversations")
+                .select("language, language_confidence").eq("id", convo.id).maybeSingle();
+              if (shouldUpdateConversationLanguage(
+                { language: (c2 as any)?.language, language_confidence: (c2 as any)?.language_confidence },
+                lr, tr.text.length,
+              )) {
+                await supabaseAdmin.from("conversations").update({
+                  language: lr.code, language_confidence: lr.confidence,
+                } as any).eq("id", convo.id);
+                await log(ownerId, "info", "ai", `🌐 Voice transcript language → ${lr.name} (${lr.code}, conf=${lr.confidence.toFixed(2)})`);
+              }
+            } catch {}
+          }
         }
       } catch (e) { await log(ownerId, "warn", provider, "STT failed", { err: (e as Error).message }); }
     }
   }
+
 
   // Persist inbound (idempotent via provider_message_id unique index)
   const { error: insertErr } = await supabaseAdmin.from("messages").insert({
