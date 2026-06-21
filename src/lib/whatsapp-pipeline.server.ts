@@ -366,7 +366,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
     type = mediaType?.includes("audio") ? "audio" : "document";
     content = body || `[${type} received]`;
     if (type === "audio") {
-      await log(ownerId, "info", provider, "🎙️ Voice note received — starting STT", { mediaUrl: mediaUrl.slice(0, 120), mediaType });
+      await log(ownerId, "info", provider, "VOICE_RECEIVED — 🎙️ Voice note received, starting STT", { mediaUrl: mediaUrl.slice(0, 120), mediaType });
       let savedAudioUrl: string | null = null;
       let sttError: string | null = null;
       try {
@@ -435,7 +435,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
             const tr = await transcribeAudio({
               bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: sttLang,
             });
-            await log(ownerId, "info", provider, "📝 Transcript generated", {
+            await log(ownerId, "info", provider, "TRANSCRIPT_CREATED — 📝 Transcript generated", {
               chars: (tr.text || "").length, preview: (tr.text || "").slice(0, 160),
             });
             if (tr.text) {
@@ -962,8 +962,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
           const r = await sendTwilioWhatsAppMedia({
             accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url,
           });
-          if (!r.ok) await log(ownerId, "error", "twilio", `Voice send failed: ${r.error}`, { From: fromNumber });
-          else await log(ownerId, "info", "twilio", `🎤 Sent voice reply (SID: ${r.sid})`, { to: phone });
+          if (!r.ok) await log(ownerId, "error", "twilio", `WHATSAPP_AUDIO_FAILED: ${r.error}`, { From: fromNumber });
+          else await log(ownerId, "info", "twilio", `WHATSAPP_AUDIO_SENT (SID: ${r.sid})`, { to: phone });
         } else {
           await log(ownerId, "info", "twilio", `📦 Twilio WA outbound payload`, {
             From: fromNumber, To: phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`,
@@ -986,8 +986,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
             accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
             to: phone, audioUrl: voiceReply.url,
           });
-          if (!r.ok) await log(ownerId, "error", "meta", `Voice send failed: ${r.error}`);
-          else await log(ownerId, "info", "meta", `🎤 Sent voice reply (${r.id})`, { to: phone });
+          if (!r.ok) await log(ownerId, "error", "meta", `WHATSAPP_AUDIO_FAILED: ${r.error}`);
+          else await log(ownerId, "info", "meta", `WHATSAPP_AUDIO_SENT (${r.id})`, { to: phone });
         } else {
           const r = await sendMetaWhatsApp({
             accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
