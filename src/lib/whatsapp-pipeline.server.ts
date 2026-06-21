@@ -311,6 +311,26 @@ export async function enqueueInbound(args: EnqueueArgs) {
   } else if (mediaUrl) {
     type = mediaType?.includes("audio") ? "audio" : "document";
     content = body || `[${type} received]`;
+    if (type === "audio") {
+      try {
+        const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
+          .select("voice_enabled, stt_enabled, stt_model, voice_language")
+          .eq("owner_id", ownerId).maybeSingle();
+        const v: any = vs;
+        if (!v || (v.voice_enabled !== false && v.stt_enabled !== false)) {
+          const { transcribeAudioUrl } = await import("./voice-ai.server");
+          // Twilio media needs basic auth; Meta media URLs are pre-signed.
+          let authHeader: string | undefined;
+          if (provider === "twilio" && (settings as any).twilio_account_sid && (settings as any).twilio_auth_token) {
+            authHeader = "Basic " + btoa(`${(settings as any).twilio_account_sid}:${(settings as any).twilio_auth_token}`);
+          }
+          const tr = await transcribeAudioUrl(mediaUrl, {
+            model: v?.stt_model, language: v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined, authHeader,
+          });
+          if (tr.text) content = tr.text;
+        }
+      } catch (e) { await log(ownerId, "warn", provider, "STT failed", { err: (e as Error).message }); }
+    }
   }
 
   // Persist inbound (idempotent via provider_message_id unique index)
