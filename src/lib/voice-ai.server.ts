@@ -78,6 +78,30 @@ export async function synthesizeSpeech(args: {
   return { base64: btoa(bin), mime: `audio/${format}` };
 }
 
+/** Upload generated voice-note bytes to the `voice-notes` private bucket and return a signed URL. */
+export async function uploadVoiceNote(args: {
+  ownerId: string;
+  conversationId: string;
+  base64: string;
+  mime?: string;
+}): Promise<{ url: string; path: string; mime: string }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const mime = args.mime || "audio/mpeg";
+  const ext = mime.includes("wav") ? "wav" : mime.includes("ogg") ? "ogg" : "mp3";
+  const bin = atob(args.base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const path = `${args.ownerId}/${args.conversationId}/${crypto.randomUUID()}.${ext}`;
+  const up = await supabaseAdmin.storage.from("voice-notes").upload(path, bytes, {
+    contentType: mime, upsert: false,
+  });
+  if (up.error) throw new Error(`voice-notes upload failed: ${up.error.message}`);
+  // 7-day signed URL — WhatsApp fetches the audio shortly after we send it.
+  const signed = await supabaseAdmin.storage.from("voice-notes").createSignedUrl(path, 60 * 60 * 24 * 7);
+  if (signed.error || !signed.data?.signedUrl) throw new Error(`signed url failed: ${signed.error?.message}`);
+  return { url: signed.data.signedUrl, path, mime };
+}
+
 export const VOICE_OPTIONS = [
   "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar",
 ];

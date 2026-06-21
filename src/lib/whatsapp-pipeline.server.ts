@@ -318,20 +318,51 @@ export async function enqueueInbound(args: EnqueueArgs) {
           .eq("owner_id", ownerId).maybeSingle();
         const v: any = vs;
         if (!v || (v.voice_enabled !== false && v.stt_enabled !== false)) {
+          // Use sticky conversation language as STT hint when voice_language is auto,
+          // so transcripts come back in the customer's actual language (Urdu/Arabic/etc.)
+          let sttLang: string | undefined =
+            v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined;
+          if (!sttLang) {
+            const { data: convoLang } = await supabaseAdmin.from("conversations")
+              .select("language, language_confidence").eq("id", convo.id).maybeSingle();
+            const cl: any = convoLang;
+            if (cl?.language && cl.language !== "und" && Number(cl.language_confidence ?? 0) >= 0.7) {
+              sttLang = cl.language;
+            }
+          }
           const { transcribeAudioUrl } = await import("./voice-ai.server");
-          // Twilio media needs basic auth; Meta media URLs are pre-signed.
           let authHeader: string | undefined;
           if (provider === "twilio" && (settings as any).twilio_account_sid && (settings as any).twilio_auth_token) {
             authHeader = "Basic " + btoa(`${(settings as any).twilio_account_sid}:${(settings as any).twilio_auth_token}`);
           }
           const tr = await transcribeAudioUrl(mediaUrl, {
-            model: v?.stt_model, language: v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined, authHeader,
+            model: v?.stt_model, language: sttLang, authHeader,
           });
-          if (tr.text) content = tr.text;
+          if (tr.text) {
+            content = tr.text;
+            // Detect language directly from the transcript and update conversation
+            // so the AI reply + future TTS use the customer's spoken language.
+            try {
+              const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
+              const lr = detectLanguage(tr.text);
+              const { data: c2 } = await supabaseAdmin.from("conversations")
+                .select("language, language_confidence").eq("id", convo.id).maybeSingle();
+              if (shouldUpdateConversationLanguage(
+                { language: (c2 as any)?.language, language_confidence: (c2 as any)?.language_confidence },
+                lr, tr.text.length,
+              )) {
+                await supabaseAdmin.from("conversations").update({
+                  language: lr.code, language_confidence: lr.confidence,
+                } as any).eq("id", convo.id);
+                await log(ownerId, "info", "ai", `🌐 Voice transcript language → ${lr.name} (${lr.code}, conf=${lr.confidence.toFixed(2)})`);
+              }
+            } catch {}
+          }
         }
       } catch (e) { await log(ownerId, "warn", provider, "STT failed", { err: (e as Error).message }); }
     }
   }
+
 
   // Persist inbound (idempotent via provider_message_id unique index)
   const { error: insertErr } = await supabaseAdmin.from("messages").insert({
@@ -486,7 +517,7 @@ async function drainConversation(ctx: {
     if (!convo) return;
     const sinceIso = convo.last_ai_processed_at ?? "1970-01-01T00:00:00Z";
     const { data: pending } = await supabaseAdmin.from("messages")
-      .select("id, content, transcription, created_at")
+      .select("id, content, transcription, type, created_at")
       .eq("conversation_id", convoId).eq("direction", "inbound")
       .gt("created_at", sinceIso).order("created_at", { ascending: true });
 
@@ -498,17 +529,23 @@ async function drainConversation(ctx: {
     const mergedPreview = pending
       .map((m) => m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""))
       .filter(Boolean).join(" | ");
+    // Clean text for language detection (drops the "[voice]" marker so it doesn't bias to English).
+    const cleanedForLang = pending
+      .map((m) => (m.transcription || m.content || "").toString())
+      .filter(Boolean).join(" | ");
+    const lastInboundType = pending[pending.length - 1]?.type || "text";
+    const lastInboundWasAudio = lastInboundType === "audio";
     if (pending.length > 1) {
       await log(ownerId, "info", "queue", `🧩 Merged ${pending.length} rapid messages`, { merged: mergedPreview.slice(0, 240) });
     }
 
     // ---- Language detection (sticky per-conversation) ----
     const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
-    const langResult = detectLanguage(mergedPreview);
+    const langResult = detectLanguage(cleanedForLang);
     if (shouldUpdateConversationLanguage(
       { language: (convo as any).language, language_confidence: (convo as any).language_confidence },
       langResult,
-      mergedPreview.length,
+      cleanedForLang.length,
     )) {
       await supabaseAdmin.from("conversations").update({
         language: langResult.code,
@@ -516,8 +553,9 @@ async function drainConversation(ctx: {
       } as any).eq("id", convoId);
       (convo as any).language = langResult.code;
       (convo as any).language_confidence = langResult.confidence;
-      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: mergedPreview.slice(0, 120) });
+      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: cleanedForLang.slice(0, 120) });
     }
+
 
     // Mark as processed BEFORE calling AI so any new messages arriving during
     // the call will be picked up on the next loop iteration.
@@ -745,14 +783,47 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
     // 5. Typing delay (capped) — feels human
     await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 2000)));
 
-    // 6. Persist outbound + update preview
+    // 6. Decide voice vs text reply.
+    // Voice reply when workspace voice settings have whatsapp_voice_reply=true AND
+    // (a) the last inbound message was an audio note, or (b) auto_play_responses=true.
+    let voiceReply: { url: string; mime: string } | null = null;
+    try {
+      const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
+        .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
+        .eq("owner_id", ownerId).maybeSingle();
+      const v: any = vs;
+      const enabled = v?.voice_enabled !== false
+        && v?.tts_enabled !== false
+        && v?.whatsapp_voice_reply === true
+        && (lastInboundWasAudio || v?.auto_play_responses === true);
+      if (enabled) {
+        const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
+        const tts = await synthesizeSpeech({
+          text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "mp3",
+        });
+        const up = await uploadVoiceNote({
+          ownerId, conversationId: convoId, base64: tts.base64, mime: tts.mime,
+        });
+        voiceReply = { url: up.url, mime: up.mime };
+        await log(ownerId, "info", "ai", `🔊 Generated voice reply (${replyText.length} chars)`, { mime: up.mime });
+      }
+    } catch (e) {
+      await log(ownerId, "warn", "ai", `Voice reply synthesis failed — falling back to text: ${(e as Error).message}`);
+      voiceReply = null;
+    }
+
+    // Persist outbound + update preview
     await supabaseAdmin.from("messages").insert({
       conversation_id: convoId, owner_id: ownerId, direction: "outbound", sender: "ai",
-      type: "text", content: replyText, status: "sent",
-    });
+      type: voiceReply ? "audio" : "text",
+      content: replyText,
+      transcription: voiceReply ? replyText : null,
+      media_url: voiceReply?.url ?? null,
+      status: "sent",
+    } as any);
     await supabaseAdmin.from("conversations").update({
       last_message_at: new Date().toISOString(),
-      last_message_preview: replyText.slice(0, 120),
+      last_message_preview: (voiceReply ? "🎤 " : "") + replyText.slice(0, 120),
     }).eq("id", convoId);
     // Schedule first follow-up (1h) after AI reply — paused as soon as user replies
     await supabaseAdmin.from("contacts").update({
@@ -760,42 +831,59 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       last_followup_at: null,
     }).eq("id", contactId);
-    // Move stage new → contacted after the first AI reply.
     try { await onContactedFirstReply(contactId); } catch {}
 
-    // 7. Send via provider
+    // 7. Send via provider (audio when voiceReply is set, otherwise text)
     if (provider === "twilio") {
       const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
       const token = settings.twilio_wa_auth_token || settings.twilio_auth_token;
       const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
       if (sid && token && fromRaw) {
         const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
-        await log(ownerId, "info", "twilio", `📦 Twilio WA outbound payload`, {
-          From: fromNumber, To: phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`,
-          bodyPreview: replyText.slice(0, 80),
-        });
-        const r = await sendTwilioWhatsApp({
-          accountSid: sid, authToken: token,
-          fromNumber, to: phone, body: replyText,
-        });
-        if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
-        else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+        if (voiceReply) {
+          const { sendTwilioWhatsAppMedia } = await import("./ai.server");
+          const r = await sendTwilioWhatsAppMedia({
+            accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url,
+          });
+          if (!r.ok) await log(ownerId, "error", "twilio", `Voice send failed: ${r.error}`, { From: fromNumber });
+          else await log(ownerId, "info", "twilio", `🎤 Sent voice reply (SID: ${r.sid})`, { to: phone });
+        } else {
+          await log(ownerId, "info", "twilio", `📦 Twilio WA outbound payload`, {
+            From: fromNumber, To: phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`,
+            bodyPreview: replyText.slice(0, 80),
+          });
+          const r = await sendTwilioWhatsApp({
+            accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText,
+          });
+          if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
+          else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+        }
       } else {
         await log(ownerId, "warn", "twilio", "Twilio WhatsApp credentials missing — reply only in inbox");
       }
     } else {
-
       if (settings.meta_access_token && settings.meta_phone_number_id) {
-        const r = await sendMetaWhatsApp({
-          accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
-          to: phone, body: replyText,
-        });
-        if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
-        else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+        if (voiceReply) {
+          const { sendMetaWhatsAppAudio } = await import("./ai.server");
+          const r = await sendMetaWhatsAppAudio({
+            accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+            to: phone, audioUrl: voiceReply.url,
+          });
+          if (!r.ok) await log(ownerId, "error", "meta", `Voice send failed: ${r.error}`);
+          else await log(ownerId, "info", "meta", `🎤 Sent voice reply (${r.id})`, { to: phone });
+        } else {
+          const r = await sendMetaWhatsApp({
+            accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+            to: phone, body: replyText,
+          });
+          if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+          else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+        }
       } else {
         await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
       }
     }
+
 
     // 8. Lead qualification + admin notifications (best-effort, async)
     Promise.resolve(leadQualification).then(async (q) => {
