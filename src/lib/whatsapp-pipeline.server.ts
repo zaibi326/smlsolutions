@@ -234,27 +234,63 @@ async function persistLeadMemoryFromQualification(opts: {
   return { knownFields, complete, changed: Object.keys(updates).length > 0, leadData: mergedLead };
 }
 
-/** Persist an outbound AI reply + send it via the active provider. */
+/** Synthesize a voice-note reply when workspace settings allow and the user spoke. */
+async function maybeSynthesizeVoiceReply(opts: {
+  ownerId: string; convoId: string; replyText: string; lastInboundWasAudio: boolean;
+}): Promise<{ url: string; mime: string } | null> {
+  const { ownerId, convoId, replyText, lastInboundWasAudio } = opts;
+  try {
+    const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
+      .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
+      .eq("owner_id", ownerId).maybeSingle();
+    const v: any = vs;
+    const enabled = v?.voice_enabled !== false
+      && v?.tts_enabled !== false
+      && v?.whatsapp_voice_reply === true
+      && (lastInboundWasAudio || v?.auto_play_responses === true);
+    if (!enabled) return null;
+    await log(ownerId, "info", "ai", `TTS_STARTED (${replyText.length} chars)`, { voice: v?.voice_name || "alloy" });
+    const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
+    const tts = await synthesizeSpeech({ text: replyText, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "mp3" });
+    await log(ownerId, "info", "ai", `TTS_COMPLETED`, { mime: tts.mime, b64_size: tts.base64.length });
+    const up = await uploadVoiceNote({ ownerId, conversationId: convoId, base64: tts.base64, mime: tts.mime });
+    await log(ownerId, "info", "ai", `AUDIO_FILE_CREATED / AUDIO_UPLOADED`, { mime: up.mime, path: up.path });
+    return { url: up.url, mime: up.mime };
+  } catch (e) {
+    await log(ownerId, "warn", "ai", `Voice synthesis failed — falling back to text: ${(e as Error).message}`);
+    return null;
+  }
+}
+
+/** Persist an outbound AI reply + send it via the active provider (voice when applicable). */
 async function sendAndPersistReply(opts: {
   replyText: string; convoId: string; ownerId: string; contactId: string;
-  provider: Provider; phone: string; settings: any;
+  provider: Provider; phone: string; settings: any; lastInboundWasAudio?: boolean;
 }) {
-  const { replyText, convoId, ownerId, contactId, provider, phone, settings } = opts;
+  const { replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio } = opts;
   await new Promise((r) => setTimeout(r, Math.min(typingDelayMs(replyText), 1500)));
+
+  const voiceReply = await maybeSynthesizeVoiceReply({
+    ownerId, convoId, replyText, lastInboundWasAudio: !!lastInboundWasAudio,
+  });
+
   await supabaseAdmin.from("messages").insert({
     conversation_id: convoId, owner_id: ownerId, direction: "outbound", sender: "ai",
-    type: "text", content: replyText, status: "sent",
-  });
+    type: voiceReply ? "audio" : "text",
+    content: replyText,
+    transcription: voiceReply ? replyText : null,
+    media_url: voiceReply?.url ?? null,
+    status: "sent",
+  } as any);
   await supabaseAdmin.from("conversations").update({
     last_message_at: new Date().toISOString(),
-    last_message_preview: replyText.slice(0, 120),
+    last_message_preview: (voiceReply ? "🎤 " : "") + replyText.slice(0, 120),
   }).eq("id", convoId);
   await supabaseAdmin.from("contacts").update({
     followup_stage: "1h",
     next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     last_followup_at: null,
   }).eq("id", contactId);
-  // Move stage new → contacted after the first AI reply (idempotent, only advances forward).
   try { await onContactedFirstReply(contactId); } catch {}
 
   if (provider === "twilio") {
@@ -263,19 +299,36 @@ async function sendAndPersistReply(opts: {
     const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
     if (sid && token && fromRaw) {
       const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
-      const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
-      if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
-      else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+      if (voiceReply) {
+        const { sendTwilioWhatsAppMedia } = await import("./ai.server");
+        const r = await sendTwilioWhatsAppMedia({ accountSid: sid, authToken: token, fromNumber, to: phone, mediaUrl: voiceReply.url });
+        if (!r.ok) await log(ownerId, "error", "twilio", `WHATSAPP_AUDIO_FAILED: ${r.error}`, { From: fromNumber });
+        else await log(ownerId, "info", "twilio", `WHATSAPP_AUDIO_SENT (SID: ${r.sid})`, { to: phone, From: fromNumber });
+      } else {
+        const r = await sendTwilioWhatsApp({ accountSid: sid, authToken: token, fromNumber, to: phone, body: replyText });
+        if (!r.ok) await log(ownerId, "error", "twilio", `Send failed: ${r.error}`, { From: fromNumber });
+        else await log(ownerId, "info", "twilio", `📤 Sent reply (SID: ${r.sid})`, { to: phone, From: fromNumber });
+      }
     } else {
       await log(ownerId, "warn", "twilio", "Twilio WhatsApp credentials missing — reply only in inbox");
     }
   } else if (settings.meta_access_token && settings.meta_phone_number_id) {
-    const r = await sendMetaWhatsApp({
-      accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
-      to: phone, body: replyText,
-    });
-    if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
-    else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+    if (voiceReply) {
+      const { sendMetaWhatsAppAudio } = await import("./ai.server");
+      const r = await sendMetaWhatsAppAudio({
+        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+        to: phone, audioUrl: voiceReply.url,
+      });
+      if (!r.ok) await log(ownerId, "error", "meta", `WHATSAPP_AUDIO_FAILED: ${r.error}`);
+      else await log(ownerId, "info", "meta", `WHATSAPP_AUDIO_SENT (${r.id})`, { to: phone });
+    } else {
+      const r = await sendMetaWhatsApp({
+        accessToken: settings.meta_access_token, phoneNumberId: settings.meta_phone_number_id,
+        to: phone, body: replyText,
+      });
+      if (!r.ok) await log(ownerId, "error", "meta", `Send failed: ${r.error}`);
+      else await log(ownerId, "info", "meta", `📤 Sent reply (${r.id})`, { to: phone });
+    }
   } else {
     await log(ownerId, "warn", "meta", "Meta credentials missing — reply only in inbox");
   }
