@@ -349,6 +349,29 @@ export async function sendMetaWhatsAppAudio(opts: {
   return { ok: true, id: j.messages?.[0]?.id };
 }
 
+/** Validate a Meta WhatsApp access token + phone number id. Returns precise failure reason. */
+export async function verifyMetaCredentials(opts: {
+  accessToken: string; phoneNumberId: string;
+}): Promise<{ ok: boolean; reason?: string; code?: number; display_phone_number?: string; verified_name?: string }> {
+  try {
+    const r = await fetch(`https://graph.facebook.com/v20.0/${opts.phoneNumberId}?fields=display_phone_number,verified_name`, {
+      headers: { Authorization: `Bearer ${opts.accessToken}` },
+    });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const code = j?.error?.code as number | undefined;
+      let reason = j?.error?.message || `HTTP ${r.status}`;
+      if (code === 190) reason = `Invalid/expired access token (OAuthException 190). Generate a new System User token with whatsapp_business_messaging + whatsapp_business_management scopes and update meta_access_token.`;
+      else if (code === 100) reason = `Phone Number ID '${opts.phoneNumberId}' not found or not visible to this token. Check WABA → Phone Numbers in Meta Business Suite.`;
+      else if (code === 200) reason = `Token missing required permission. Reissue System User token with whatsapp_business_messaging scope.`;
+      return { ok: false, reason, code };
+    }
+    return { ok: true, display_phone_number: j.display_phone_number, verified_name: j.verified_name };
+  } catch (e) {
+    return { ok: false, reason: `Network error contacting Meta Graph: ${(e as Error).message}` };
+  }
+}
+
 // Simulate human typing delay (capped)
 export function typingDelayMs(text: string): number {
   const base = 800;
