@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { listConversations, listMessages } from "@/lib/inbox.queries";
 import { sendOutboundMessage, setConversationMode, markConversationRead, regenerateAIReply, sendInboundDemo, summarizeConversation } from "@/lib/inbox.functions";
+import { sendVoiceMessage } from "@/lib/voice.functions";
+import { VoiceRecorderButton } from "@/components/voice-recorder-button";
 import { suggestFollowup } from "@/lib/ai-suggestions.functions";
 
 import { Button } from "@/components/ui/button";
@@ -269,6 +271,7 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
   const markRead = useServerFn(markConversationRead);
   const regen = useServerFn(regenerateAIReply);
   const suggest = useServerFn(suggestFollowup);
+  const sendVoice = useServerFn(sendVoiceMessage);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -537,6 +540,13 @@ function ChatPane({ conversationId, onBack }: { conversationId: string; onBack?:
             >
               <Sparkles className={cn("h-4 w-4", suggesting && "animate-pulse")} />
             </Button>
+            <VoiceRecorderButton
+              onAudio={async ({ base64, mime, duration_sec }) => {
+                const r = await sendVoice({ data: { conversation_id: conversationId, audio_base64: base64, mime, duration_sec } });
+                if (r?.transcript) toast.success(`Voice sent: ${r.transcript.slice(0, 60)}`);
+                qc.invalidateQueries({ queryKey: ["messages", conversationId] });
+              }}
+            />
             <Button onClick={handleSend} disabled={sending || !text.trim()} className="gradient-brand border-0 text-white" size="sm"><Send className="h-4 w-4" /></Button>
           </div>
         </div>
