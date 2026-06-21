@@ -338,7 +338,8 @@ export async function enqueueInbound(args: EnqueueArgs) {
     conversation_id: convo.id, owner_id: ownerId, direction: "inbound", sender: "contact",
     type, content, media_url: mediaUrl ?? null, status: "delivered",
     provider_message_id: providerMessageId ?? null,
-  });
+    transcription: type === "audio" ? content : null,
+  } as any);
   if (insertErr) {
     if ((insertErr as any).code === "23505") {
       await log(ownerId, "info", provider, `↩️ Duplicate webhook ignored`, { providerMessageId });
