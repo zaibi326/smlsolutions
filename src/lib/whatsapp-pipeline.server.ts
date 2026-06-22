@@ -697,8 +697,10 @@ async function drainConversation(ctx: {
           conversation_language: langResult.code,
           conversation_language_script: langResult.script,
           conversation_language_confidence: langResult.confidence,
+          preferred_language: langResult.code,
+          last_detected_language: langResult.code,
         } as any).eq("id", convo.contact_id);
-        await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${langResult.code}/${langResult.script}`, { contact_id: convo.contact_id });
+        await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact preferred_language → ${langResult.code}/${langResult.script}`, { contact_id: convo.contact_id, preferred_language: langResult.code });
       }
     }
 
