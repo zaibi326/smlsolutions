@@ -452,9 +452,17 @@ export async function enqueueInbound(args: EnqueueArgs) {
                   lr, tr.text.length,
                 )) {
                   await supabaseAdmin.from("conversations").update({
-                    language: lr.code, language_confidence: lr.confidence,
+                    language: lr.code, language_confidence: lr.confidence, language_script: lr.script,
                   } as any).eq("id", convo.id);
-                  await log(ownerId, "info", "ai", `🌐 Voice transcript language → ${lr.name} (${lr.code}, conf=${lr.confidence.toFixed(2)})`);
+                  await log(ownerId, "info", "ai", `LANGUAGE_DETECTED — 🌐 Voice transcript → ${lr.name} (${lr.code}/${lr.script}, conf=${lr.confidence.toFixed(2)})`);
+                  if (convo.contact_id) {
+                    await supabaseAdmin.from("contacts").update({
+                      conversation_language: lr.code,
+                      conversation_language_script: lr.script,
+                      conversation_language_confidence: lr.confidence,
+                    } as any).eq("id", convo.contact_id);
+                    await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${lr.code}/${lr.script}`, { contact_id: convo.contact_id });
+                  }
                 }
               } catch {}
             }
