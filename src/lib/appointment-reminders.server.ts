@@ -20,6 +20,34 @@ async function getAgentContact(agentUserId: string | null | undefined): Promise<
   } catch { return null; }
 }
 
+// Translate a canned English reminder body into the contact's stored language.
+// Returns the original text if the contact has no language signal.
+async function localizeForContact(
+  ownerId: string,
+  contactId: string | null | undefined,
+  englishBody: string,
+): Promise<{ body: string; language: string | null; script: string | null }> {
+  if (!contactId) return { body: englishBody, language: null, script: null };
+  const { data: c } = await supabaseAdmin.from("contacts")
+    .select("conversation_language, conversation_language_script")
+    .eq("id", contactId).maybeSingle();
+  const lang = (c as any)?.conversation_language as string | null;
+  const script = (c as any)?.conversation_language_script as string | null;
+  if (!lang || lang === "und" || lang === "en") return { body: englishBody, language: lang, script };
+  try {
+    const { languageInstruction } = await import("@/lib/language-detector.server");
+    const directive = languageInstruction(lang, script);
+    const translated = await callAI([
+      { role: "system", content: `You translate short WhatsApp reminders. Preserve names, dates, times, links, emojis EXACTLY. Output ONLY the translated message — no quotes, no preface.\n\n${directive}` },
+      { role: "user", content: englishBody },
+    ]);
+    const out = (translated || "").trim();
+    return { body: out || englishBody, language: lang, script };
+  } catch {
+    return { body: englishBody, language: lang, script };
+  }
+}
+
 export async function runAppointmentReminders() {
   const now = Date.now();
   const in24h = new Date(now + 24 * 60 * 60 * 1000).toISOString();
