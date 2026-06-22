@@ -216,6 +216,20 @@ export function VoiceSettingsPanel() {
         </div>
       </div>
 
+      {debug && (
+        <div className="rounded-lg border bg-muted/40 p-3 text-xs font-mono space-y-1">
+          <div className="font-sans font-medium text-[11px] uppercase tracking-wide text-muted-foreground">Playback debug</div>
+          <div>voice: <span className="text-foreground">{debug.voice}</span></div>
+          <div>status: <span className="text-foreground">{debug.status}</span></div>
+          {debug.mime && <div>mime: {debug.mime} · format: {debug.format}</div>}
+          {typeof debug.bytes === "number" && <div>bytes: {debug.bytes.toLocaleString()} · blob url len: {debug.urlLen}</div>}
+          {debug.canPlayMpeg !== undefined && <div>canPlay mpeg: "{debug.canPlayMpeg}" · wav: "{debug.canPlayWav}"</div>}
+          {debug.error && <div className="text-destructive">error: {debug.error}</div>}
+        </div>
+      )}
+
+
+
       <Button onClick={submit} disabled={busy} size="sm">
         {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Save voice settings
