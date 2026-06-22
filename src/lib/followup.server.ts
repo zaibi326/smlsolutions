@@ -84,7 +84,7 @@ export async function runDueFollowups(limit = 20) {
         supabaseAdmin.from("messages").select("direction, content, transcription")
           .eq("conversation_id", convo.id).order("created_at", { ascending: true }).limit(20),
         supabaseAdmin.from("business_profiles").select("business_name, ai_tone").eq("owner_id", c.owner_id).maybeSingle(),
-        supabaseAdmin.from("contacts").select("conversation_language, conversation_language_script, conversation_language_confidence").eq("id", c.id).maybeSingle(),
+        supabaseAdmin.from("contacts").select("conversation_language, conversation_language_script, conversation_language_confidence, preferred_language, last_detected_language").eq("id", c.id).maybeSingle(),
       ]);
       if (!settings) continue;
 
@@ -94,7 +94,8 @@ export async function runDueFollowups(limit = 20) {
 
       // Pick language: stored on conversation > stored on contact > detect from
       // last 5 inbound messages. NEVER fall back to a global default.
-      let langCode: string | null = (convo as any).language || (contactRow as any)?.conversation_language || null;
+      // Priority: contact.preferred_language > conversation.language > contact.conversation_language > re-detect from latest inbound.
+      let langCode: string | null = (contactRow as any)?.preferred_language || (convo as any).language || (contactRow as any)?.conversation_language || null;
       let langScript: string | null = (convo as any).language_script || (contactRow as any)?.conversation_language_script || null;
       let langConfidence: number = Number((convo as any).language_confidence || (contactRow as any)?.conversation_language_confidence || 0);
       // Always re-detect from the latest inbound message(s) so follow-ups
@@ -114,17 +115,19 @@ export async function runDueFollowups(limit = 20) {
         }
       }
       // Persist the refreshed language back to the contact so reminders/workflows agree.
-      if (langCode && langCode !== "und" && langCode !== (contactRow as any)?.conversation_language) {
+      if (langCode && langCode !== "und") {
         await supabaseAdmin.from("contacts").update({
           conversation_language: langCode,
           conversation_language_script: langScript,
           conversation_language_confidence: langConfidence,
+          preferred_language: langCode,
+          last_detected_language: langCode,
         } as any).eq("id", c.id);
       }
       await supabaseAdmin.from("provider_logs").insert({
         owner_id: c.owner_id, level: "info", source: "followup",
-        message: `FOLLOWUP_LANGUAGE_SELECTED — stage=${stage} lang=${langCode || "unknown"}/${langScript || "?"} conf=${langConfidence.toFixed(2)}`,
-        metadata: { contact_id: c.id, stage, language: langCode, script: langScript, confidence: langConfidence },
+        message: `Language detected: ${langCode} | Language used for follow-up: ${langCode} (stage=${stage}, conf=${langConfidence.toFixed(2)})`,
+        metadata: { contact_id: c.id, stage, language: langCode, preferred_language: langCode, script: langScript, confidence: langConfidence },
       });
       if (!langCode || langCode === "und") {
         // No language signal at all — skip rather than guessing.

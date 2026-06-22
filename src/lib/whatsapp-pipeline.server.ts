@@ -463,8 +463,10 @@ export async function enqueueInbound(args: EnqueueArgs) {
                       conversation_language: lr.code,
                       conversation_language_script: lr.script,
                       conversation_language_confidence: lr.confidence,
+                      preferred_language: lr.code,
+                      last_detected_language: lr.code,
                     } as any).eq("id", convo.contact_id);
-                    await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${lr.code}/${lr.script}`, { contact_id: convo.contact_id });
+                    await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact preferred_language → ${lr.code}/${lr.script} (voice)`, { contact_id: convo.contact_id, preferred_language: lr.code });
                   }
                 }
               } catch {}
@@ -697,8 +699,10 @@ async function drainConversation(ctx: {
           conversation_language: langResult.code,
           conversation_language_script: langResult.script,
           conversation_language_confidence: langResult.confidence,
+          preferred_language: langResult.code,
+          last_detected_language: langResult.code,
         } as any).eq("id", convo.contact_id);
-        await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${langResult.code}/${langResult.script}`, { contact_id: convo.contact_id });
+        await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact preferred_language → ${langResult.code}/${langResult.script}`, { contact_id: convo.contact_id, preferred_language: langResult.code });
       }
     }
 

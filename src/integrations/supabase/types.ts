@@ -473,6 +473,7 @@ export type Database = {
           id: string
           inactive_flagged_at: string | null
           last_contacted_at: string | null
+          last_detected_language: string | null
           last_followup_at: string | null
           last_seen_at: string | null
           lead_data: Json
@@ -486,6 +487,7 @@ export type Database = {
           notes: string | null
           owner_id: string
           phone: string
+          preferred_language: string | null
           qualification: string | null
           service_interest: string | null
           tags: string[] | null
@@ -510,6 +512,7 @@ export type Database = {
           id?: string
           inactive_flagged_at?: string | null
           last_contacted_at?: string | null
+          last_detected_language?: string | null
           last_followup_at?: string | null
           last_seen_at?: string | null
           lead_data?: Json
@@ -523,6 +526,7 @@ export type Database = {
           notes?: string | null
           owner_id: string
           phone: string
+          preferred_language?: string | null
           qualification?: string | null
           service_interest?: string | null
           tags?: string[] | null
@@ -547,6 +551,7 @@ export type Database = {
           id?: string
           inactive_flagged_at?: string | null
           last_contacted_at?: string | null
+          last_detected_language?: string | null
           last_followup_at?: string | null
           last_seen_at?: string | null
           lead_data?: Json
@@ -560,6 +565,7 @@ export type Database = {
           notes?: string | null
           owner_id?: string
           phone?: string
+          preferred_language?: string | null
           qualification?: string | null
           service_interest?: string | null
           tags?: string[] | null
