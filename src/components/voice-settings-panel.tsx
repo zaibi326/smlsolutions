@@ -63,17 +63,35 @@ export function VoiceSettingsPanel() {
   const playSample = async (voiceId: string, text: string) => {
     try {
       setPreviewing(voiceId);
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
       const res: any = await tts({ data: { text, voice: voiceId } });
-      const src = `data:${res.mime};base64,${res.base64}`;
-      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; }
-      const audio = new Audio(src);
+      if (!res?.base64) throw new Error("Empty audio response from provider");
+      // Build a Blob URL (more reliable than huge data: URLs across browsers)
+      const bin = atob(res.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: res.mime || "audio/mpeg" });
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio();
+      audio.src = url;
+      audio.preload = "auto";
       audioRef.current = audio;
-      audio.onended = () => setPreviewing(null);
-      audio.onerror = () => { setPreviewing(null); toast.error("Playback failed"); };
+      audio.onended = () => { setPreviewing(null); URL.revokeObjectURL(url); };
+      audio.onerror = () => {
+        setPreviewing(null);
+        URL.revokeObjectURL(url);
+        const code = audio.error?.code;
+        const map: Record<number, string> = { 1: "aborted", 2: "network error", 3: "decode error", 4: "format not supported" };
+        const reason = code ? map[code] || `code ${code}` : "unknown";
+        console.error("[VoiceSettings] HTMLAudio error", { voiceId, reason, mime: res.mime });
+        toast.error(`Playback failed: ${reason}`);
+      };
       await audio.play();
     } catch (e) {
       setPreviewing(null);
-      toast.error(e instanceof Error ? e.message : "Preview failed");
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[VoiceSettings] preview failed", { voiceId, error: msg });
+      toast.error(msg || "Preview failed");
     }
   };
 
