@@ -57,8 +57,9 @@ export async function runDueFollowups(limit = 20) {
 
       // If the user replied since the last follow-up was scheduled, skip + reset
       const { data: lastInbound } = await supabaseAdmin.from("messages")
-        .select("created_at").eq("conversation_id", convo.id).eq("direction", "inbound")
+        .select("created_at, type").eq("conversation_id", convo.id).eq("direction", "inbound")
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const lastInboundWasAudio = (lastInbound as any)?.type === "audio";
       const lastTouch = c.last_followup_at ?? convo.last_message_at;
       if (lastInbound && lastTouch && new Date(lastInbound.created_at) > new Date(lastTouch)) {
         await supabaseAdmin.from("contacts").update(resetFollowupPatch()).eq("id", c.id);
@@ -147,32 +148,102 @@ export async function runDueFollowups(limit = 20) {
       );
       if (!reply.trim()) continue;
 
+      // Modality mirror: voice-in → voice-out, text-in → text-out.
+      let voiceReply: { url: string; mime: string } | null = null;
+      if (lastInboundWasAudio) {
+        try {
+          const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
+            .select("voice_enabled, tts_enabled, tts_model, voice_name").eq("owner_id", c.owner_id).maybeSingle();
+          const v: any = vs;
+          if (v?.voice_enabled !== false && v?.tts_enabled !== false) {
+            const { synthesizeSpeech, uploadVoiceNote } = await import("@/lib/voice-ai.server");
+            const tts = await synthesizeSpeech({ text: reply, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "opus" });
+            const up = await uploadVoiceNote({ ownerId: c.owner_id, conversationId: convo.id, base64: tts.base64, mime: "audio/ogg" });
+            voiceReply = { url: up.url, mime: up.mime };
+            await supabaseAdmin.from("provider_logs").insert({
+              owner_id: c.owner_id, level: "info", source: "followup",
+              message: `FOLLOWUP_TTS_OK — voice-in→voice-out (${up.mime})`,
+              metadata: { contact_id: c.id, stage, mime: up.mime },
+            });
+          }
+        } catch (e) {
+          await supabaseAdmin.from("provider_logs").insert({
+            owner_id: c.owner_id, level: "warning", source: "followup",
+            message: `FOLLOWUP_TTS_FAILED — falling back to text: ${(e as Error).message}`,
+            metadata: { contact_id: c.id, stage },
+          });
+        }
+      }
+
       // Persist + send
       await supabaseAdmin.from("messages").insert({
         conversation_id: convo.id, owner_id: c.owner_id, direction: "outbound", sender: "ai",
-        type: "text", content: reply, status: "sent", metadata: { followup_stage: c.followup_stage, language: langCode, script: langScript },
-      });
+        type: voiceReply ? "audio" : "text",
+        content: reply,
+        transcription: voiceReply ? reply : null,
+        media_url: voiceReply?.url ?? null,
+        status: "sent",
+        metadata: { followup_stage: c.followup_stage, language: langCode, script: langScript, modality: voiceReply ? "voice" : "text" },
+      } as any);
       await supabaseAdmin.from("conversations").update({
         last_message_at: new Date().toISOString(),
-        last_message_preview: reply.slice(0, 120),
+        last_message_preview: (voiceReply ? "🎤 " : "") + reply.slice(0, 120),
       }).eq("id", convo.id);
 
-      await sendOwnerMessageRouted({
-        ownerId: c.owner_id,
-        contactId: c.id,
-        to: { phone: c.phone },
-        subject: `Following up`,
-        body: reply,
-      });
+      if (voiceReply) {
+        // Send audio directly via Meta or Twilio (text router can't carry media).
+        const { data: settings2 } = await supabaseAdmin.from("whatsapp_settings").select("*").eq("owner_id", c.owner_id).maybeSingle();
+        const s2: any = settings2 || {};
+        let audioSent = false;
+        try {
+          if (s2.meta_access_token && s2.meta_phone_number_id && s2.meta_wa_enabled !== false) {
+            const { sendMetaWhatsAppAudio } = await import("@/lib/ai.server");
+            const r = await sendMetaWhatsAppAudio({
+              accessToken: s2.meta_access_token, phoneNumberId: s2.meta_phone_number_id,
+              to: c.phone, audioUrl: voiceReply.url,
+            });
+            audioSent = !!r.ok;
+            if (!r.ok) throw new Error(r.error || "meta audio failed");
+          } else if (s2.twilio_wa_account_sid && s2.twilio_wa_auth_token && s2.twilio_wa_phone_number && s2.twilio_wa_enabled !== false) {
+            const { sendTwilioWhatsAppMedia } = await import("@/lib/ai.server");
+            const fromRaw = s2.twilio_wa_phone_number;
+            const fromNumber = fromRaw.startsWith("whatsapp:") ? fromRaw : `whatsapp:${fromRaw}`;
+            const r = await sendTwilioWhatsAppMedia({
+              accountSid: s2.twilio_wa_account_sid, authToken: s2.twilio_wa_auth_token,
+              fromNumber, to: c.phone, mediaUrl: voiceReply.url,
+            });
+            audioSent = !!r.ok;
+            if (!r.ok) throw new Error(r.error || "twilio audio failed");
+          }
+        } catch (e) {
+          await supabaseAdmin.from("provider_logs").insert({
+            owner_id: c.owner_id, level: "warning", source: "followup",
+            message: `FOLLOWUP_AUDIO_SEND_FAILED — falling back to text: ${(e as Error).message}`,
+            metadata: { contact_id: c.id, stage },
+          });
+        }
+        if (!audioSent) {
+          await sendOwnerMessageRouted({
+            ownerId: c.owner_id, contactId: c.id,
+            to: { phone: c.phone }, subject: `Following up`, body: reply,
+          });
+        }
+      } else {
+        await sendOwnerMessageRouted({
+          ownerId: c.owner_id, contactId: c.id,
+          to: { phone: c.phone }, subject: `Following up`, body: reply,
+        });
+      }
 
       await supabaseAdmin.from("lead_activities").insert({
         owner_id: c.owner_id, contact_id: c.id, activity_type: "followup_sent",
-        description: `Auto follow-up (${stage}) sent in ${langCode}`, metadata: { stage, language: langCode, script: langScript, preview: reply.slice(0, 200) },
+        description: `Auto follow-up (${stage}) sent in ${langCode} as ${voiceReply ? "voice" : "text"}`,
+        metadata: { stage, language: langCode, script: langScript, modality: voiceReply ? "voice" : "text", preview: reply.slice(0, 200) },
       });
       await supabaseAdmin.from("provider_logs").insert({
         owner_id: c.owner_id, level: "info", source: "followup",
-        message: `FOLLOWUP_SENT — 🔁 stage=${stage} lang=${langCode}/${langScript} → ${c.phone}`,
-        metadata: { contact_id: c.id, stage, language: langCode, script: langScript, preview: reply.slice(0, 160) },
+        message: `FOLLOWUP_SENT — 🔁 stage=${stage} lang=${langCode}/${langScript} modality=${voiceReply ? "voice" : "text"} → ${c.phone}`,
+        metadata: { contact_id: c.id, stage, language: langCode, script: langScript, modality: voiceReply ? "voice" : "text", preview: reply.slice(0, 160) },
       });
 
       // 🚨 Language drift alert — flag mismatch vs contact's stored language/script.
