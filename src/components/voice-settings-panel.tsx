@@ -66,13 +66,25 @@ export function VoiceSettingsPanel() {
       if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
       const res: any = await tts({ data: { text, voice: voiceId } });
       if (!res?.base64) throw new Error("Empty audio response from provider");
-      // Build a Blob URL (more reliable than huge data: URLs across browsers)
       const bin = atob(res.base64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const blob = new Blob([bytes], { type: res.mime || "audio/mpeg" });
+      const mime = res.mime || "audio/mpeg";
+      const blob = new Blob([bytes], { type: mime });
       const url = URL.createObjectURL(blob);
+      console.log("[VoiceSettings] preview ready", {
+        voiceId, format: res.format, mime, bytes: bytes.length, urlLen: url.length,
+        canPlayMpeg: new Audio().canPlayType("audio/mpeg"),
+        canPlayWav: new Audio().canPlayType("audio/wav"),
+        canPlayOgg: new Audio().canPlayType("audio/ogg"),
+      });
       const audio = new Audio();
+      // Check format support before attempting playback
+      const canPlay = audio.canPlayType(mime);
+      if (canPlay === "") {
+        URL.revokeObjectURL(url);
+        throw new Error(`Browser cannot play ${mime} (format: ${res.format})`);
+      }
       audio.src = url;
       audio.preload = "auto";
       audioRef.current = audio;
@@ -83,8 +95,8 @@ export function VoiceSettingsPanel() {
         const code = audio.error?.code;
         const map: Record<number, string> = { 1: "aborted", 2: "network error", 3: "decode error", 4: "format not supported" };
         const reason = code ? map[code] || `code ${code}` : "unknown";
-        console.error("[VoiceSettings] HTMLAudio error", { voiceId, reason, mime: res.mime });
-        toast.error(`Playback failed: ${reason}`);
+        console.error("[VoiceSettings] HTMLAudio error", { voiceId, reason, mime, format: res.format, bytes: bytes.length });
+        toast.error(`Playback failed: ${reason} (${mime})`);
       };
       await audio.play();
     } catch (e) {
