@@ -1,0 +1,1 @@
+ALTER TABLE public.workspace_voice_settings ADD COLUMN IF NOT EXISTS voice_reply_for_text BOOLEAN NOT NULL DEFAULT false;

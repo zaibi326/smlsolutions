@@ -2182,6 +2182,7 @@ export type Database = {
           voice_language: string
           voice_name: string
           voice_provider: string
+          voice_reply_for_text: boolean
           whatsapp_voice_reply: boolean
         }
         Insert: {
@@ -2198,6 +2199,7 @@ export type Database = {
           voice_language?: string
           voice_name?: string
           voice_provider?: string
+          voice_reply_for_text?: boolean
           whatsapp_voice_reply?: boolean
         }
         Update: {
@@ -2214,6 +2216,7 @@ export type Database = {
           voice_language?: string
           voice_name?: string
           voice_provider?: string
+          voice_reply_for_text?: boolean
           whatsapp_voice_reply?: boolean
         }
         Relationships: []
