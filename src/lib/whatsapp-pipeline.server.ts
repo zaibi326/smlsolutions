@@ -246,10 +246,11 @@ async function maybeSynthesizeVoiceReply(opts: {
       .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
       .eq("owner_id", ownerId).maybeSingle();
     const v: any = vs;
-    const enabled = v?.voice_enabled !== false
-      && v?.tts_enabled !== false
-      && v?.whatsapp_voice_reply === true
-      && (lastInboundWasAudio || v?.auto_play_responses === true);
+    // Modality mirror: voice-in → voice-out, text-in → text-out.
+    // If the customer's last inbound was a voice note, always reply with voice
+    // (provided TTS is available). Text inbound never produces a voice reply.
+    if (!lastInboundWasAudio) return null;
+    const enabled = v?.voice_enabled !== false && v?.tts_enabled !== false;
     if (!enabled) return null;
     await log(ownerId, "info", "ai", `TTS_STARTED (${replyText.length} chars)`, { voice: v?.voice_name || "alloy" });
     const { synthesizeSpeech, uploadVoiceNote } = await import("./voice-ai.server");
