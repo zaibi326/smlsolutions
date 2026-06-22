@@ -159,6 +159,39 @@ export async function runDueFollowups(limit = 20) {
         metadata: { contact_id: c.id, stage, language: langCode, script: langScript, preview: reply.slice(0, 160) },
       });
 
+      // 🚨 Language drift alert — flag mismatch vs contact's stored language/script.
+      const storedLang = (contactRow as any)?.conversation_language ?? null;
+      const storedScript = (contactRow as any)?.conversation_language_script ?? null;
+      const langMismatch = storedLang && storedLang !== langCode;
+      const scriptMismatch = storedScript && langScript && storedScript !== langScript;
+      if (langMismatch || scriptMismatch) {
+        const last5 = (hist ?? [])
+          .filter((m) => m.direction === "inbound")
+          .slice(-5)
+          .map((m) => (m.transcription || m.content || "").toString().slice(0, 240));
+        const driftMeta = {
+          contact_id: c.id, stage,
+          sent_language: langCode, sent_script: langScript,
+          stored_language: storedLang, stored_script: storedScript,
+          confidence: langConfidence,
+          last_5_user_messages: last5,
+          preview: reply.slice(0, 200),
+        };
+        await supabaseAdmin.from("provider_logs").insert({
+          owner_id: c.owner_id, level: "warning", source: "followup",
+          message: `⚠️ FOLLOWUP_LANGUAGE_DRIFT — sent ${langCode}/${langScript} but contact is ${storedLang}/${storedScript}`,
+          metadata: driftMeta,
+        });
+        await supabaseAdmin.from("notifications").insert({
+          owner_id: c.owner_id,
+          type: "language_drift",
+          title: `Follow-up language mismatch: ${c.name || c.phone}`,
+          body: `Sent in ${langCode}/${langScript || "?"} but contact's saved language is ${storedLang}/${storedScript || "?"}.`,
+          link: `/contacts?focus=${c.id}`,
+          metadata: driftMeta as any,
+        });
+      }
+
 
       // Advance stage
       const flow = STAGE_FLOW[stage];
