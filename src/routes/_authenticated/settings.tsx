@@ -776,7 +776,7 @@ function StatusMonitor({ s }: { s: any }) {
                 </div>
               ))}
             </dl>
-            {t.err && <p className="mt-2 text-[11px] text-destructive">{t.err}</p>}
+            {t.err && <p className="mt-2 text-[11px] text-destructive break-all whitespace-pre-wrap overflow-hidden">{t.err}</p>}
           </div>
         ))}
       </div>
