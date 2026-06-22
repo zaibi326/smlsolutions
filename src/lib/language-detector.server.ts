@@ -138,7 +138,8 @@ export function shouldUpdateConversationLanguage(
   if (next.code === "und") return false;
   if (!current.language) return next.confidence >= 0.5;
   if (current.language === next.code) {
-    return next.confidence > (Number(current.language_confidence) || 0) + 0.1;
+    // Refresh stored confidence/script when the latest signal is at least as strong.
+    return next.confidence >= (Number(current.language_confidence) || 0);
   }
   // Never auto-switch to Hindi from a non-Devanagari signal — Roman text shared
   // with Urdu must not flip an Urdu conversation to Hindi.
