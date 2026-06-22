@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getVoiceSettings, saveVoiceSettings, synthesizeVoice } from "@/lib/voice.functions";
+import { getVoiceSettings, saveVoiceSettings, previewVoice, getVoiceProviderStatus } from "@/lib/voice.functions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -30,7 +30,10 @@ export function VoiceSettingsPanel() {
   const qc = useQueryClient();
   const get = useServerFn(getVoiceSettings);
   const save = useServerFn(saveVoiceSettings);
-  const tts = useServerFn(synthesizeVoice);
+  const tts = useServerFn(previewVoice);
+  const status = useServerFn(getVoiceProviderStatus);
+  const { data: providerStatus } = useQuery({ queryKey: ["voice-provider-status"], queryFn: () => status() });
+  const providerAvailable = providerStatus?.available !== false;
   const { data, isLoading } = useQuery({ queryKey: ["voice-settings"], queryFn: () => get() });
   const [s, setS] = useState<any>(null);
   useEffect(() => { if (data) setS(data); }, [data]);
@@ -60,17 +63,35 @@ export function VoiceSettingsPanel() {
   const playSample = async (voiceId: string, text: string) => {
     try {
       setPreviewing(voiceId);
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
       const res: any = await tts({ data: { text, voice: voiceId } });
-      const src = `data:${res.mime};base64,${res.base64}`;
-      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; }
-      const audio = new Audio(src);
+      if (!res?.base64) throw new Error("Empty audio response from provider");
+      // Build a Blob URL (more reliable than huge data: URLs across browsers)
+      const bin = atob(res.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: res.mime || "audio/mpeg" });
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio();
+      audio.src = url;
+      audio.preload = "auto";
       audioRef.current = audio;
-      audio.onended = () => setPreviewing(null);
-      audio.onerror = () => { setPreviewing(null); toast.error("Playback failed"); };
+      audio.onended = () => { setPreviewing(null); URL.revokeObjectURL(url); };
+      audio.onerror = () => {
+        setPreviewing(null);
+        URL.revokeObjectURL(url);
+        const code = audio.error?.code;
+        const map: Record<number, string> = { 1: "aborted", 2: "network error", 3: "decode error", 4: "format not supported" };
+        const reason = code ? map[code] || `code ${code}` : "unknown";
+        console.error("[VoiceSettings] HTMLAudio error", { voiceId, reason, mime: res.mime });
+        toast.error(`Playback failed: ${reason}`);
+      };
       await audio.play();
     } catch (e) {
       setPreviewing(null);
-      toast.error(e instanceof Error ? e.message : "Preview failed");
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[VoiceSettings] preview failed", { voiceId, error: msg });
+      toast.error(msg || "Preview failed");
     }
   };
 
@@ -129,7 +150,11 @@ export function VoiceSettingsPanel() {
         </Select>
 
         <div className="rounded-lg border p-3 space-y-2">
-          <p className="text-xs text-muted-foreground">Preview voices before selecting:</p>
+          <p className="text-xs text-muted-foreground">
+            {providerAvailable
+              ? "Preview voices before selecting:"
+              : "Voice provider unavailable — Play Sample is disabled."}
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {VOICE_PRESETS.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
@@ -140,7 +165,8 @@ export function VoiceSettingsPanel() {
                 <Button
                   type="button" size="sm" variant="outline"
                   onClick={() => playSample(p.id, p.sample)}
-                  disabled={previewing === p.id}
+                  disabled={previewing === p.id || !providerAvailable}
+                  title={!providerAvailable ? "Voice provider unavailable" : undefined}
                 >
                   {previewing === p.id
                     ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
