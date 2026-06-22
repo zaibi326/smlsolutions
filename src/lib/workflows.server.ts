@@ -106,7 +106,7 @@ async function runAction(
           if (lang && lang !== "und" && lang !== "en" && (subject || body)) {
             const { languageInstruction } = await import("./language-detector.server");
             const { callAI } = await import("./ai.server");
-            const directive = languageInstruction(lang, ctx.contact?.conversation_language_script ?? null);
+            const directive = languageInstruction(lang, langContact?.conversation_language_script ?? null);
             const translated = await callAI([
               { role: "system", content: `You translate short transactional emails. Preserve names, dates, times, links, placeholders, emojis EXACTLY. Output JSON: {"subject":"...","body":"..."} only.\n\n${directive}` },
               { role: "user", content: JSON.stringify({ subject, body }) },
