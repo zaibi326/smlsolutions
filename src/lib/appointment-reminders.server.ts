@@ -176,12 +176,28 @@ export async function runAppointmentReminders() {
   for (const a of dueFollowup ?? []) {
     // 1) AI-generated thank-you + summary to customer (best-effort).
     let summary = "Thanks for taking the time to meet with us. Here's a quick recap and next steps.";
+    let postLang: string | null = null;
+    let postScript: string | null = null;
     try {
+      if (a.contact_id) {
+        const { data: cRow } = await supabaseAdmin.from("contacts")
+          .select("conversation_language, conversation_language_script")
+          .eq("id", a.contact_id).maybeSingle();
+        postLang = (cRow as any)?.conversation_language || null;
+        postScript = (cRow as any)?.conversation_language_script || null;
+      }
+      const { languageInstruction } = await import("@/lib/language-detector.server");
+      const langBlock = postLang && postLang !== "und" ? `\n\n${languageInstruction(postLang, postScript)}` : "";
       const prompt = `Write a short, warm post-meeting thank-you to ${a.customer_name || "the customer"} after our "${a.title || "meeting"}" on ${a.scheduled_at ? new Date(a.scheduled_at).toLocaleDateString() : "recently"}.${a.outcome ? ` Outcome: ${a.outcome}.` : ""}${a.outcome_notes ? ` Notes: ${a.outcome_notes}.` : a.notes ? ` Notes: ${a.notes}.` : ""} Include 2-3 concise next steps. Keep under 120 words. Plain text only.`;
       summary = await callAI([
-        { role: "system", content: "You are a polite, concise CRM assistant writing follow-up emails." },
+        { role: "system", content: `You are a polite, concise CRM assistant writing follow-up messages.${langBlock}` },
         { role: "user", content: prompt },
       ]);
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_LANGUAGE_SELECTED — kind=post_meeting lang=${postLang || "en"}/${postScript || "?"}`,
+        metadata: { appointment_id: a.id, contact_id: a.contact_id },
+      });
     } catch (e) {
       console.warn("[post-meeting] AI summary failed:", (e as Error).message);
     }
