@@ -84,7 +84,7 @@ export async function runDueFollowups(limit = 20) {
         supabaseAdmin.from("messages").select("direction, content, transcription")
           .eq("conversation_id", convo.id).order("created_at", { ascending: true }).limit(20),
         supabaseAdmin.from("business_profiles").select("business_name, ai_tone").eq("owner_id", c.owner_id).maybeSingle(),
-        supabaseAdmin.from("contacts").select("conversation_language, conversation_language_script, conversation_language_confidence").eq("id", c.id).maybeSingle(),
+        supabaseAdmin.from("contacts").select("conversation_language, conversation_language_script, conversation_language_confidence, preferred_language, last_detected_language").eq("id", c.id).maybeSingle(),
       ]);
       if (!settings) continue;
 
