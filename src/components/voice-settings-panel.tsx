@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getVoiceSettings, saveVoiceSettings, synthesizeVoice } from "@/lib/voice.functions";
+import { getVoiceSettings, saveVoiceSettings, previewVoice, getVoiceProviderStatus } from "@/lib/voice.functions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
