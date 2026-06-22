@@ -94,7 +94,8 @@ export async function runDueFollowups(limit = 20) {
 
       // Pick language: stored on conversation > stored on contact > detect from
       // last 5 inbound messages. NEVER fall back to a global default.
-      let langCode: string | null = (convo as any).language || (contactRow as any)?.conversation_language || null;
+      // Priority: contact.preferred_language > conversation.language > contact.conversation_language > re-detect from latest inbound.
+      let langCode: string | null = (contactRow as any)?.preferred_language || (convo as any).language || (contactRow as any)?.conversation_language || null;
       let langScript: string | null = (convo as any).language_script || (contactRow as any)?.conversation_language_script || null;
       let langConfidence: number = Number((convo as any).language_confidence || (contactRow as any)?.conversation_language_confidence || 0);
       // Always re-detect from the latest inbound message(s) so follow-ups
