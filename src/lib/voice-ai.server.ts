@@ -50,32 +50,66 @@ export async function transcribeAudioUrl(url: string, opts?: { model?: string; l
   return transcribeAudio({ bytes: buf, mime, model: opts?.model, language: opts?.language });
 }
 
-/** Synthesize speech → returns mp3 bytes (base64). */
+/** Synthesize speech → returns audio bytes (base64) with verified mime. */
 export async function synthesizeSpeech(args: {
   text: string;
   voice?: string;
   model?: string;
   format?: "mp3" | "wav" | "opus";
-}): Promise<{ base64: string; mime: string }> {
+}): Promise<{ base64: string; mime: string; format: string; bytes: number }> {
   const format = args.format || "mp3";
+  const voice = args.voice || "alloy";
+  const body = {
+    model: args.model || "openai/gpt-4o-mini-tts",
+    input: args.text.slice(0, 4000),
+    voice,
+    response_format: format,
+  };
+  console.log("[TTS] request", { voice, format, model: body.model, textLen: body.input.length });
   const res = await fetch(`${GATEWAY}/audio/speech`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${requireKey()}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model: args.model || "openai/gpt-4o-mini-tts",
-      input: args.text.slice(0, 4000),
-      voice: args.voice || "alloy",
-      response_format: format,
-    }),
+    body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`TTS failed ${res.status}: ${await res.text().catch(() => "")}`);
+  const ctype = res.headers.get("content-type") || "";
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => "");
+    console.error("[TTS] failed", { status: res.status, ctype, body: errTxt.slice(0, 300) });
+    throw new Error(`TTS failed ${res.status}: ${errTxt.slice(0, 200)}`);
+  }
+  if (ctype.includes("application/json")) {
+    const txt = await res.text().catch(() => "");
+    console.error("[TTS] unexpected JSON body", { ctype, body: txt.slice(0, 300) });
+    throw new Error(`TTS returned JSON instead of audio: ${txt.slice(0, 200)}`);
+  }
   const buf = new Uint8Array(await res.arrayBuffer());
+  // Sniff magic bytes to confirm actual format
+  let detected: string = format;
+  if (buf.length >= 4) {
+    const [b0, b1, b2, b3] = [buf[0], buf[1], buf[2], buf[3]];
+    if (b0 === 0x52 && b1 === 0x49 && b2 === 0x46 && b3 === 0x46) detected = "wav";
+    else if (b0 === 0x49 && b1 === 0x44 && b2 === 0x33) detected = "mp3";
+    else if (b0 === 0xff && (b1 & 0xe0) === 0xe0) detected = "mp3";
+    else if (b0 === 0x4f && b1 === 0x67 && b2 === 0x67 && b3 === 0x53) detected = "ogg";
+    else if (b0 === 0x66 && b1 === 0x4c && b2 === 0x61 && b3 === 0x43) detected = "flac";
+  }
+  const mime =
+    detected === "mp3" ? "audio/mpeg" :
+    detected === "wav" ? "audio/wav" :
+    detected === "ogg" ? "audio/ogg" :
+    detected === "flac" ? "audio/flac" :
+    ctype || "application/octet-stream";
+  console.log("[TTS] success", { voice, requested: format, detected, mime, bytes: buf.length, ctype });
+  // Chunked base64 encode (avoid stack overflow for large buffers)
   let bin = "";
-  for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-  return { base64: btoa(bin), mime: `audio/${format}` };
+  const CHUNK = 0x8000;
+  for (let i = 0; i < buf.length; i += CHUNK) {
+    bin += String.fromCharCode.apply(null, Array.from(buf.subarray(i, i + CHUNK)) as any);
+  }
+  return { base64: btoa(bin), mime, format: detected, bytes: buf.length };
 }
 
 /** Upload generated voice-note bytes to the `voice-notes` private bucket and return a signed URL. */
