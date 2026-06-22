@@ -57,8 +57,9 @@ export async function runDueFollowups(limit = 20) {
 
       // If the user replied since the last follow-up was scheduled, skip + reset
       const { data: lastInbound } = await supabaseAdmin.from("messages")
-        .select("created_at").eq("conversation_id", convo.id).eq("direction", "inbound")
+        .select("created_at, type").eq("conversation_id", convo.id).eq("direction", "inbound")
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const lastInboundWasAudio = (lastInbound as any)?.type === "audio";
       const lastTouch = c.last_followup_at ?? convo.last_message_at;
       if (lastInbound && lastTouch && new Date(lastInbound.created_at) > new Date(lastTouch)) {
         await supabaseAdmin.from("contacts").update(resetFollowupPatch()).eq("id", c.id);
