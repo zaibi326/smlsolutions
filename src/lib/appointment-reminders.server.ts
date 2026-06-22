@@ -181,9 +181,9 @@ export async function runAppointmentReminders() {
     try {
       if (a.contact_id) {
         const { data: cRow } = await supabaseAdmin.from("contacts")
-          .select("conversation_language, conversation_language_script")
+          .select("conversation_language, conversation_language_script, preferred_language")
           .eq("id", a.contact_id).maybeSingle();
-        postLang = (cRow as any)?.conversation_language || null;
+        postLang = (cRow as any)?.preferred_language || (cRow as any)?.conversation_language || null;
         postScript = (cRow as any)?.conversation_language_script || null;
       }
       const { languageInstruction } = await import("@/lib/language-detector.server");
