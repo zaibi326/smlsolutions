@@ -29,9 +29,9 @@ async function localizeForContact(
 ): Promise<{ body: string; language: string | null; script: string | null }> {
   if (!contactId) return { body: englishBody, language: null, script: null };
   const { data: c } = await supabaseAdmin.from("contacts")
-    .select("conversation_language, conversation_language_script")
+    .select("conversation_language, conversation_language_script, preferred_language")
     .eq("id", contactId).maybeSingle();
-  const lang = (c as any)?.conversation_language as string | null;
+  const lang = ((c as any)?.preferred_language || (c as any)?.conversation_language) as string | null;
   const script = (c as any)?.conversation_language_script as string | null;
   if (!lang || lang === "und" || lang === "en") return { body: englishBody, language: lang, script };
   try {
