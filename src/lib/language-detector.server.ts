@@ -10,10 +10,13 @@ export type LangCode =
   | "en" | "ur" | "ar" | "fa" | "hi" | "fr" | "de" | "es" | "it" | "pt"
   | "nl" | "tr" | "id" | "ru" | "uk" | "he" | "th" | "zh" | "ja" | "ko" | "und";
 
+export type ScriptCode = "arabic" | "latin" | "devanagari" | "cyrillic" | "hebrew" | "thai" | "cjk" | "hangul" | "und";
+
 export type LangResult = {
   code: LangCode;
   confidence: number; // 0..1
   name: string;
+  script: ScriptCode;
 };
 
 const LANG_NAMES: Record<LangCode, string> = {
