@@ -138,13 +138,16 @@ export function shouldUpdateConversationLanguage(
   if (next.code === "und") return false;
   if (!current.language) return next.confidence >= 0.5;
   if (current.language === next.code) {
-    return next.confidence > (Number(current.language_confidence) || 0) + 0.1;
+    // Refresh stored confidence/script when the latest signal is at least as strong.
+    return next.confidence >= (Number(current.language_confidence) || 0);
   }
   // Never auto-switch to Hindi from a non-Devanagari signal — Roman text shared
   // with Urdu must not flip an Urdu conversation to Hindi.
   if (next.code === "hi" && next.script !== "devanagari") return false;
   // Language switch — require strong signal
-  return next.confidence >= 0.8 && textLen >= 5;
+  // Language switch — accept on moderate confidence so the conversation always
+  // tracks the customer's most recent language.
+  return next.confidence >= 0.5 && textLen >= 2;
 }
 
 export function languageInstruction(code: string | null | undefined, script?: string | null): string {
