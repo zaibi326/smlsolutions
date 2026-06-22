@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getVoiceSettings, saveVoiceSettings } from "@/lib/voice.functions";
+import { getVoiceSettings, saveVoiceSettings, synthesizeVoice } from "@/lib/voice.functions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Mic } from "lucide-react";
+import { Loader2, Mic, Play } from "lucide-react";
 
 const LANGS = [
   { v: "auto", l: "Auto-detect" },
@@ -15,20 +15,33 @@ const LANGS = [
   { v: "fa", l: "Persian" }, { v: "hi", l: "Hindi" }, { v: "fr", l: "French" },
   { v: "de", l: "German" }, { v: "es", l: "Spanish" },
 ];
-const VOICES = ["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
+
+// Curated presets mapped to underlying TTS voices.
+// Always honored — the pipeline reads `voice_name` and never auto-switches.
+const VOICE_PRESETS: { id: string; label: string; gender: "Female" | "Male"; sample: string }[] = [
+  { id: "shimmer", label: "Female Receptionist", gender: "Female", sample: "Hello, thank you for calling. How may I help you today?" },
+  { id: "sage",    label: "Professional Female", gender: "Female", sample: "Hi, I'd be glad to walk you through our services." },
+  { id: "coral",   label: "Support Female",      gender: "Female", sample: "Hi there, I'm here to help resolve your issue." },
+  { id: "verse",   label: "Professional Male",   gender: "Male",   sample: "Good day, let me share a quick overview with you." },
+  { id: "ash",     label: "Sales Expert Male",   gender: "Male",   sample: "Hey! Let me show you how this can grow your business." },
+];
 
 export function VoiceSettingsPanel() {
   const qc = useQueryClient();
   const get = useServerFn(getVoiceSettings);
   const save = useServerFn(saveVoiceSettings);
+  const tts = useServerFn(synthesizeVoice);
   const { data, isLoading } = useQuery({ queryKey: ["voice-settings"], queryFn: () => get() });
   const [s, setS] = useState<any>(null);
   useEffect(() => { if (data) setS(data); }, [data]);
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   if (isLoading || !s) return <div className="p-6"><Loader2 className="h-4 w-4 animate-spin" /></div>;
 
   const set = (k: string, v: any) => setS({ ...s, [k]: v });
+  const current = VOICE_PRESETS.find((p) => p.id === s.voice_name) ?? VOICE_PRESETS[0];
 
   const submit = async () => {
     setBusy(true);
@@ -44,6 +57,23 @@ export function VoiceSettingsPanel() {
     finally { setBusy(false); }
   };
 
+  const playSample = async (voiceId: string, text: string) => {
+    try {
+      setPreviewing(voiceId);
+      const res: any = await tts({ data: { text, voice: voiceId } });
+      const src = `data:${res.mime};base64,${res.base64}`;
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; }
+      const audio = new Audio(src);
+      audioRef.current = audio;
+      audio.onended = () => setPreviewing(null);
+      audio.onerror = () => { setPreviewing(null); toast.error("Playback failed"); };
+      await audio.play();
+    } catch (e) {
+      setPreviewing(null);
+      toast.error(e instanceof Error ? e.message : "Preview failed");
+    }
+  };
+
   return (
     <div className="rounded-xl border bg-card p-5 space-y-5">
       <div className="flex items-center gap-2">
@@ -51,7 +81,7 @@ export function VoiceSettingsPanel() {
         <h3 className="font-medium">Voice AI</h3>
       </div>
       <p className="text-xs text-muted-foreground">
-        Workspace-scoped. Every workspace controls its own Voice AI — no sharing across tenants.
+        Workspace-scoped. The selected voice is always used for replies — no automatic switching.
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -62,7 +92,7 @@ export function VoiceSettingsPanel() {
         <Toggle label="Reply to WhatsApp voice notes" v={s.whatsapp_voice_reply} on={(b) => set("whatsapp_voice_reply", b)} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label className="text-xs">Voice language</Label>
           <Select value={s.voice_language} onValueChange={(v) => set("voice_language", v)}>
@@ -79,12 +109,46 @@ export function VoiceSettingsPanel() {
             </SelectContent>
           </Select>
         </div>
-        <div>
-          <Label className="text-xs">TTS voice</Label>
-          <Select value={s.voice_name} onValueChange={(v) => set("voice_name", v)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>{VOICES.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
-          </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-xs">TTS voice</Label>
+        <Select value={s.voice_name} onValueChange={(v) => set("voice_name", v)}>
+          <SelectTrigger>
+            <SelectValue>
+              {current.label} <span className="text-muted-foreground">({current.gender})</span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {VOICE_PRESETS.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.label} <span className="text-muted-foreground">({p.gender})</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="rounded-lg border p-3 space-y-2">
+          <p className="text-xs text-muted-foreground">Preview voices before selecting:</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {VOICE_PRESETS.map((p) => (
+              <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
+                <div className="min-w-0">
+                  <div className="text-sm truncate">{p.label}</div>
+                  <div className="text-[10px] text-muted-foreground">{p.gender}{s.voice_name === p.id ? " · Selected" : ""}</div>
+                </div>
+                <Button
+                  type="button" size="sm" variant="outline"
+                  onClick={() => playSample(p.id, p.sample)}
+                  disabled={previewing === p.id}
+                >
+                  {previewing === p.id
+                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    : <><Play className="h-3.5 w-3.5 mr-1" />Play Sample</>}
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
