@@ -117,13 +117,24 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleString();
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      const body = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      const enBody = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      const loc = await localizeForContact(a.owner_id, a.contact_id, enBody);
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_LANGUAGE_SELECTED — kind=24h lang=${loc.language || "en"}/${loc.script || "?"}`,
+        metadata: { appointment_id: a.id, contact_id: a.contact_id, language: loc.language, script: loc.script },
+      });
       await sendOwnerMessageRouted({
         ownerId: a.owner_id,
         contactId: a.contact_id,
         to: { phone: a.customer_phone, email: a.customer_email },
         subject: `Reminder: ${a.title || "meeting"} tomorrow`,
-        body,
+        body: loc.body,
+      });
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_SENT — kind=24h lang=${loc.language || "en"} → ${a.customer_phone || a.customer_email}`,
+        metadata: { appointment_id: a.id, preview: loc.body.slice(0, 160) },
       });
       await notifyAgent(a, "24h", when);
     }
