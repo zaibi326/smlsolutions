@@ -115,17 +115,19 @@ export async function runDueFollowups(limit = 20) {
         }
       }
       // Persist the refreshed language back to the contact so reminders/workflows agree.
-      if (langCode && langCode !== "und" && langCode !== (contactRow as any)?.conversation_language) {
+      if (langCode && langCode !== "und") {
         await supabaseAdmin.from("contacts").update({
           conversation_language: langCode,
           conversation_language_script: langScript,
           conversation_language_confidence: langConfidence,
+          preferred_language: langCode,
+          last_detected_language: langCode,
         } as any).eq("id", c.id);
       }
       await supabaseAdmin.from("provider_logs").insert({
         owner_id: c.owner_id, level: "info", source: "followup",
-        message: `FOLLOWUP_LANGUAGE_SELECTED — stage=${stage} lang=${langCode || "unknown"}/${langScript || "?"} conf=${langConfidence.toFixed(2)}`,
-        metadata: { contact_id: c.id, stage, language: langCode, script: langScript, confidence: langConfidence },
+        message: `Language detected: ${langCode} | Language used for follow-up: ${langCode} (stage=${stage}, conf=${langConfidence.toFixed(2)})`,
+        metadata: { contact_id: c.id, stage, language: langCode, preferred_language: langCode, script: langScript, confidence: langConfidence },
       });
       if (!langCode || langCode === "und") {
         // No language signal at all — skip rather than guessing.
