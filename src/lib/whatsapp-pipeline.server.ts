@@ -54,7 +54,9 @@ function buildBusinessSystemPrompt(baseSys: string, biz: any | null): string {
 
   const personality: string[] = [];
   if (biz.ai_tone) personality.push(`tone is ${biz.ai_tone}`);
-  if (biz.ai_language) personality.push(`reply in ${biz.ai_language}`);
+  // NOTE: We intentionally do NOT inject `biz.ai_language` here. Language is
+  // driven entirely by per-conversation detection (see LANGUAGE_LOCK) so that
+  // every reply, follow-up, and reminder matches the customer's actual language.
   if (biz.ai_sales_style) personality.push(`sales approach is ${biz.ai_sales_style}`);
   if (biz.ai_response_style) personality.push(`responses are ${biz.ai_response_style}`);
 
