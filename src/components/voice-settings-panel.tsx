@@ -66,48 +66,69 @@ export function VoiceSettingsPanel() {
   };
 
   const playSample = async (voiceId: string, text: string) => {
+    // Create the Audio element SYNCHRONOUSLY within the user gesture to preserve
+    // autoplay permission. We'll set src once the async TTS request resolves.
+    const audio = new Audio();
+    audio.preload = "auto";
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; }
+    audioRef.current = audio;
+
     try {
       setPreviewing(voiceId);
-      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
+      setDebug({ voice: voiceId, status: "requesting TTS…" });
       const res: any = await tts({ data: { text, voice: voiceId } });
       if (!res?.base64) throw new Error("Empty audio response from provider");
+
+      // Decode base64 → bytes
       const bin = atob(res.base64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (bytes.length === 0) throw new Error("Decoded audio is 0 bytes");
+
       const mime = res.mime || "audio/mpeg";
       const blob = new Blob([bytes], { type: mime });
       const url = URL.createObjectURL(blob);
-      console.log("[VoiceSettings] preview ready", {
-        voiceId, format: res.format, mime, bytes: bytes.length, urlLen: url.length,
-        canPlayMpeg: new Audio().canPlayType("audio/mpeg"),
-        canPlayWav: new Audio().canPlayType("audio/wav"),
-        canPlayOgg: new Audio().canPlayType("audio/ogg"),
-      });
-      const audio = new Audio();
-      // Check format support before attempting playback
-      const canPlay = audio.canPlayType(mime);
-      if (canPlay === "") {
-        URL.revokeObjectURL(url);
-        throw new Error(`Browser cannot play ${mime} (format: ${res.format})`);
-      }
-      audio.src = url;
-      audio.preload = "auto";
-      audioRef.current = audio;
-      audio.onended = () => { setPreviewing(null); URL.revokeObjectURL(url); };
+      const canPlayMpeg = audio.canPlayType("audio/mpeg");
+      const canPlayWav = audio.canPlayType("audio/wav");
+      const dbg = {
+        voice: voiceId, mime, format: res.format, bytes: bytes.length,
+        urlLen: url.length, canPlayMpeg, canPlayWav, status: "loading audio…",
+      };
+      setDebug(dbg);
+      console.log("[VoiceSettings] preview ready", dbg);
+
+      audio.onended = () => { setPreviewing(null); URL.revokeObjectURL(url); setDebug((d) => d ? { ...d, status: "ended" } : d); };
       audio.onerror = () => {
         setPreviewing(null);
-        URL.revokeObjectURL(url);
         const code = audio.error?.code;
-        const map: Record<number, string> = { 1: "aborted", 2: "network error", 3: "decode error", 4: "format not supported" };
-        const reason = code ? map[code] || `code ${code}` : "unknown";
-        console.error("[VoiceSettings] HTMLAudio error", { voiceId, reason, mime, format: res.format, bytes: bytes.length });
-        toast.error(`Playback failed: ${reason} (${mime})`);
+        const map: Record<number, string> = { 1: "aborted", 2: "network", 3: "decode error", 4: "format not supported" };
+        const reason = code ? (map[code] || `code ${code}`) : "unknown";
+        const msg = audio.error?.message || "";
+        console.error("[VoiceSettings] HTMLAudio error", { voiceId, reason, msg, mime, format: res.format, bytes: bytes.length });
+        setDebug((d) => d ? { ...d, status: "error", error: `${reason}${msg ? ` — ${msg}` : ""}` } : d);
+        // Fallback: try data URL (some browsers handle blob URLs differently in iframes)
+        const dataUrl = `data:${mime};base64,${res.base64}`;
+        const fb = new Audio(dataUrl);
+        audioRef.current = fb;
+        fb.onended = () => { setPreviewing(null); setDebug((d) => d ? { ...d, status: "ended (data-url fallback)" } : d); };
+        fb.onerror = () => {
+          setPreviewing(null);
+          URL.revokeObjectURL(url);
+          toast.error(`Playback failed: ${reason} (${mime})`);
+        };
+        fb.play().catch((e) => {
+          URL.revokeObjectURL(url);
+          toast.error(`Playback failed: ${e instanceof Error ? e.message : String(e)}`);
+        });
       };
+      audio.src = url;
       await audio.play();
+      setDebug((d) => d ? { ...d, status: "playing" } : d);
     } catch (e) {
       setPreviewing(null);
       const msg = e instanceof Error ? e.message : String(e);
       console.error("[VoiceSettings] preview failed", { voiceId, error: msg });
+      setDebug((d) => ({ ...(d || { voice: voiceId }), status: "error", error: msg }));
       toast.error(msg || "Preview failed");
     }
   };
