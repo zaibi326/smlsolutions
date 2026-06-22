@@ -58,6 +58,7 @@ export function VoiceSettingsPanel() {
         voice_enabled: !!s.voice_enabled, stt_enabled: !!s.stt_enabled, tts_enabled: !!s.tts_enabled,
         voice_language: s.voice_language, voice_provider: s.voice_provider, voice_name: s.voice_name,
         auto_play_responses: !!s.auto_play_responses, whatsapp_voice_reply: !!s.whatsapp_voice_reply,
+        voice_reply_for_text: !!s.voice_reply_for_text,
       }});
       await qc.invalidateQueries({ queryKey: ["voice-settings"] });
       toast.success("Voice AI settings saved");
@@ -149,6 +150,8 @@ export function VoiceSettingsPanel() {
         <Toggle label="Text-to-Speech" v={s.tts_enabled} on={(b) => set("tts_enabled", b)} />
         <Toggle label="Auto-play AI replies" v={s.auto_play_responses} on={(b) => set("auto_play_responses", b)} />
         <Toggle label="Reply to WhatsApp voice notes" v={s.whatsapp_voice_reply} on={(b) => set("whatsapp_voice_reply", b)} />
+        <Toggle label="Reply to Text Messages with Voice" v={s.voice_reply_for_text} on={(b) => set("voice_reply_for_text", b)} />
+
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

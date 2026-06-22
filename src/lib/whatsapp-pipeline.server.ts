@@ -243,13 +243,13 @@ async function maybeSynthesizeVoiceReply(opts: {
   const { ownerId, convoId, replyText, lastInboundWasAudio } = opts;
   try {
     const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
-      .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses")
+      .select("voice_enabled, tts_enabled, tts_model, voice_name, whatsapp_voice_reply, auto_play_responses, voice_reply_for_text")
       .eq("owner_id", ownerId).maybeSingle();
     const v: any = vs;
-    // Modality mirror: voice-in → voice-out, text-in → text-out.
-    // If the customer's last inbound was a voice note, always reply with voice
-    // (provided TTS is available). Text inbound never produces a voice reply.
-    if (!lastInboundWasAudio) return null;
+    // Modality: voice-in → voice-out always. Text-in → voice only if
+    // workspace toggle `voice_reply_for_text` is ON.
+    const wantVoice = lastInboundWasAudio || v?.voice_reply_for_text === true;
+    if (!wantVoice) return null;
     const enabled = v?.voice_enabled !== false && v?.tts_enabled !== false;
     if (!enabled) return null;
     await log(ownerId, "info", "ai", `TTS_STARTED (${replyText.length} chars)`, { voice: v?.voice_name || "alloy" });
