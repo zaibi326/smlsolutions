@@ -30,7 +30,10 @@ export function VoiceSettingsPanel() {
   const qc = useQueryClient();
   const get = useServerFn(getVoiceSettings);
   const save = useServerFn(saveVoiceSettings);
-  const tts = useServerFn(synthesizeVoice);
+  const tts = useServerFn(previewVoice);
+  const status = useServerFn(getVoiceProviderStatus);
+  const { data: providerStatus } = useQuery({ queryKey: ["voice-provider-status"], queryFn: () => status() });
+  const providerAvailable = providerStatus?.available !== false;
   const { data, isLoading } = useQuery({ queryKey: ["voice-settings"], queryFn: () => get() });
   const [s, setS] = useState<any>(null);
   useEffect(() => { if (data) setS(data); }, [data]);
