@@ -150,7 +150,11 @@ export function VoiceSettingsPanel() {
         </Select>
 
         <div className="rounded-lg border p-3 space-y-2">
-          <p className="text-xs text-muted-foreground">Preview voices before selecting:</p>
+          <p className="text-xs text-muted-foreground">
+            {providerAvailable
+              ? "Preview voices before selecting:"
+              : "Voice provider unavailable — Play Sample is disabled."}
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {VOICE_PRESETS.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
@@ -161,7 +165,8 @@ export function VoiceSettingsPanel() {
                 <Button
                   type="button" size="sm" variant="outline"
                   onClick={() => playSample(p.id, p.sample)}
-                  disabled={previewing === p.id}
+                  disabled={previewing === p.id || !providerAvailable}
+                  title={!providerAvailable ? "Voice provider unavailable" : undefined}
                 >
                   {previewing === p.id
                     ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
