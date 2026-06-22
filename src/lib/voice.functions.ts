@@ -127,3 +127,32 @@ export const synthesizeVoice = createServerFn({ method: "POST" })
     const { synthesizeSpeech } = await import("./voice-ai.server");
     return synthesizeSpeech({ text: data.text, voice: data.voice || s.voice_name, model: s.tts_model });
   });
+
+/**
+ * Preview a TTS voice — bypasses workspace enable/disable gates so the user
+ * can audition voices BEFORE saving settings. Still auth-gated.
+ */
+export const previewVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    text: z.string().min(1).max(500),
+    voice: z.string().min(1).max(30),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    if (!process.env.LOVABLE_API_KEY) {
+      throw new Error("Voice provider unavailable: LOVABLE_API_KEY not configured");
+    }
+    try {
+      const { synthesizeSpeech } = await import("./voice-ai.server");
+      return await synthesizeSpeech({ text: data.text, voice: data.voice, format: "mp3" });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[previewVoice] TTS failed", { voice: data.voice, error: msg });
+      throw new Error(`TTS failed: ${msg}`);
+    }
+  });
+
+/** Lightweight check: is the voice provider configured on this workspace? */
+export const getVoiceProviderStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => ({ available: !!process.env.LOVABLE_API_KEY }));
