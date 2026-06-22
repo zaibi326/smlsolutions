@@ -683,10 +683,20 @@ async function drainConversation(ctx: {
       await supabaseAdmin.from("conversations").update({
         language: langResult.code,
         language_confidence: langResult.confidence,
+        language_script: langResult.script,
       } as any).eq("id", convoId);
       (convo as any).language = langResult.code;
       (convo as any).language_confidence = langResult.confidence;
-      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: cleanedForLang.slice(0, 120) });
+      (convo as any).language_script = langResult.script;
+      await log(ownerId, "info", "ai", `LANGUAGE_DETECTED — 🌐 ${langResult.name} (${langResult.code}/${langResult.script}, conf=${langResult.confidence.toFixed(2)})`, { preview: cleanedForLang.slice(0, 120) });
+      if (convo.contact_id) {
+        await supabaseAdmin.from("contacts").update({
+          conversation_language: langResult.code,
+          conversation_language_script: langResult.script,
+          conversation_language_confidence: langResult.confidence,
+        } as any).eq("id", convo.contact_id);
+        await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${langResult.code}/${langResult.script}`, { contact_id: convo.contact_id });
+      }
     }
 
 
