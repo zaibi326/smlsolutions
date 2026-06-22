@@ -40,6 +40,11 @@ export function VoiceSettingsPanel() {
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [debug, setDebug] = useState<{
+    voice?: string; mime?: string; format?: string; bytes?: number;
+    urlLen?: number; canPlayMpeg?: string; canPlayWav?: string;
+    status?: string; error?: string;
+  } | null>(null);
 
   if (isLoading || !s) return <div className="p-6"><Loader2 className="h-4 w-4 animate-spin" /></div>;
 
