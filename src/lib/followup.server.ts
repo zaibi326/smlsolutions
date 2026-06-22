@@ -148,14 +148,16 @@ export async function runDueFollowups(limit = 20) {
       );
       if (!reply.trim()) continue;
 
-      // Modality mirror: voice-in → voice-out, text-in → text-out.
+      // Modality: voice-in → voice-out always. Text-in → voice only if
+      // workspace toggle `voice_reply_for_text` is ON.
       let voiceReply: { url: string; mime: string } | null = null;
-      if (lastInboundWasAudio) {
+      {
         try {
           const { data: vs } = await supabaseAdmin.from("workspace_voice_settings" as any)
-            .select("voice_enabled, tts_enabled, tts_model, voice_name").eq("owner_id", c.owner_id).maybeSingle();
+            .select("voice_enabled, tts_enabled, tts_model, voice_name, voice_reply_for_text").eq("owner_id", c.owner_id).maybeSingle();
           const v: any = vs;
-          if (v?.voice_enabled !== false && v?.tts_enabled !== false) {
+          const wantVoice = lastInboundWasAudio || v?.voice_reply_for_text === true;
+          if (wantVoice && v?.voice_enabled !== false && v?.tts_enabled !== false) {
             const { synthesizeSpeech, uploadVoiceNote } = await import("@/lib/voice-ai.server");
             const tts = await synthesizeSpeech({ text: reply, voice: v?.voice_name || "alloy", model: v?.tts_model, format: "opus" });
             const up = await uploadVoiceNote({ ownerId: c.owner_id, conversationId: convo.id, base64: tts.base64, mime: "audio/ogg" });

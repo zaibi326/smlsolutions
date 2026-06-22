@@ -14,6 +14,7 @@ const DEFAULTS = {
   tts_model: "openai/gpt-4o-mini-tts",
   auto_play_responses: false,
   whatsapp_voice_reply: false,
+  voice_reply_for_text: false,
   plan_tier: "starter",
 };
 
@@ -42,6 +43,7 @@ export const saveVoiceSettings = createServerFn({ method: "POST" })
     tts_model: z.string().max(60).optional(),
     auto_play_responses: z.boolean().optional(),
     whatsapp_voice_reply: z.boolean().optional(),
+    voice_reply_for_text: z.boolean().optional(),
     plan_tier: z.string().max(20).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
