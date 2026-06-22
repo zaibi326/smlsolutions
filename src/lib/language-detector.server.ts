@@ -145,7 +145,9 @@ export function shouldUpdateConversationLanguage(
   // with Urdu must not flip an Urdu conversation to Hindi.
   if (next.code === "hi" && next.script !== "devanagari") return false;
   // Language switch — require strong signal
-  return next.confidence >= 0.8 && textLen >= 5;
+  // Language switch — accept on moderate confidence so the conversation always
+  // tracks the customer's most recent language.
+  return next.confidence >= 0.5 && textLen >= 2;
 }
 
 export function languageInstruction(code: string | null | undefined, script?: string | null): string {
