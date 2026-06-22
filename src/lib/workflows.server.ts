@@ -87,9 +87,36 @@ async function runAction(
     case "send_email": {
       const to = cfg.to || ctx.contact?.email;
       if (to) {
-        await sendOwnerEmail(ownerId, String(to), String(cfg.subject ?? "Notification"), {
-          text: String(cfg.body ?? ""),
-        });
+        let subject = String(cfg.subject ?? "Notification");
+        let body = String(cfg.body ?? "");
+        // Localize to contact's preferred_language so workflow messages never
+        // arrive in the wrong language.
+        try {
+          const lang: string | null =
+            ctx.contact?.preferred_language ||
+            ctx.contact?.conversation_language ||
+            null;
+          if (lang && lang !== "und" && lang !== "en" && (subject || body)) {
+            const { languageInstruction } = await import("./language-detector.server");
+            const { callAI } = await import("./ai.server");
+            const directive = languageInstruction(lang, ctx.contact?.conversation_language_script ?? null);
+            const translated = await callAI([
+              { role: "system", content: `You translate short transactional emails. Preserve names, dates, times, links, placeholders, emojis EXACTLY. Output JSON: {"subject":"...","body":"..."} only.\n\n${directive}` },
+              { role: "user", content: JSON.stringify({ subject, body }) },
+            ]);
+            try {
+              const parsed = JSON.parse((translated || "").trim().replace(/^```json|```$/g, ""));
+              if (parsed?.subject) subject = String(parsed.subject);
+              if (parsed?.body) body = String(parsed.body);
+            } catch {}
+            await supabaseAdmin.from("provider_logs").insert({
+              owner_id: ownerId, level: "info", source: "workflow",
+              message: `Language detected: ${lang} | Language used for workflow message: ${lang}`,
+              metadata: { contact_id: contactId, preferred_language: lang, action: "send_email" },
+            });
+          }
+        } catch {}
+        await sendOwnerEmail(ownerId, String(to), subject, { text: body });
       }
       break;
     }
