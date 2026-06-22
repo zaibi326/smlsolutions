@@ -92,9 +92,16 @@ async function runAction(
         // Localize to contact's preferred_language so workflow messages never
         // arrive in the wrong language.
         try {
+          let langContact: any = ctx.contact;
+          if (contactId && !langContact?.preferred_language && !langContact?.conversation_language) {
+            const { data } = await supabaseAdmin.from("contacts")
+              .select("preferred_language, conversation_language, conversation_language_script")
+              .eq("id", contactId).maybeSingle();
+            langContact = { ...(langContact ?? {}), ...(data ?? {}) };
+          }
           const lang: string | null =
-            ctx.contact?.preferred_language ||
-            ctx.contact?.conversation_language ||
+            langContact?.preferred_language ||
+            langContact?.conversation_language ||
             null;
           if (lang && lang !== "und" && lang !== "en" && (subject || body)) {
             const { languageInstruction } = await import("./language-detector.server");
