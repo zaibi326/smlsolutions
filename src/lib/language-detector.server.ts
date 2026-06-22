@@ -90,38 +90,42 @@ function scoreLatinLanguage(text: string): { code: LangCode; confidence: number 
 
 export function detectLanguage(rawText: string): LangResult {
   const text = (rawText || "").trim();
-  if (!text || text.length < 2) return { code: "und", confidence: 0, name: LANG_NAMES.und };
+  if (!text || text.length < 2) return { code: "und", confidence: 0, name: LANG_NAMES.und, script: "und" };
 
   const len = [...text].length;
   // Script-based detections
   const arab = hasRange(text, 0x0600, 0x06FF) + hasRange(text, 0x0750, 0x077F) + hasRange(text, 0xFB50, 0xFDFF) + hasRange(text, 0xFE70, 0xFEFF);
   if (arab / len > 0.3) {
     const v = arabicScriptVariant(text);
-    return { code: v.code, confidence: v.confidence, name: LANG_NAMES[v.code] };
+    return { code: v.code, confidence: v.confidence, name: LANG_NAMES[v.code], script: "arabic" };
   }
   const deva = hasRange(text, 0x0900, 0x097F);
-  if (deva / len > 0.3) return { code: "hi", confidence: 0.95, name: LANG_NAMES.hi };
+  if (deva / len > 0.3) return { code: "hi", confidence: 0.95, name: LANG_NAMES.hi, script: "devanagari" };
   const hebr = hasRange(text, 0x0590, 0x05FF);
-  if (hebr / len > 0.3) return { code: "he", confidence: 0.95, name: LANG_NAMES.he };
+  if (hebr / len > 0.3) return { code: "he", confidence: 0.95, name: LANG_NAMES.he, script: "hebrew" };
   const cyr = hasRange(text, 0x0400, 0x04FF);
   if (cyr / len > 0.3) {
-    // Ukrainian-specific letters
-    if (/[іїєґІЇЄҐ]/.test(text)) return { code: "uk", confidence: 0.9, name: LANG_NAMES.uk };
-    return { code: "ru", confidence: 0.9, name: LANG_NAMES.ru };
+    if (/[іїєґІЇЄҐ]/.test(text)) return { code: "uk", confidence: 0.9, name: LANG_NAMES.uk, script: "cyrillic" };
+    return { code: "ru", confidence: 0.9, name: LANG_NAMES.ru, script: "cyrillic" };
   }
   const thai = hasRange(text, 0x0E00, 0x0E7F);
-  if (thai / len > 0.3) return { code: "th", confidence: 0.95, name: LANG_NAMES.th };
+  if (thai / len > 0.3) return { code: "th", confidence: 0.95, name: LANG_NAMES.th, script: "thai" };
   const cjkHiragana = hasRange(text, 0x3040, 0x309F);
   const cjkKatakana = hasRange(text, 0x30A0, 0x30FF);
-  if ((cjkHiragana + cjkKatakana) / len > 0.1) return { code: "ja", confidence: 0.9, name: LANG_NAMES.ja };
+  if ((cjkHiragana + cjkKatakana) / len > 0.1) return { code: "ja", confidence: 0.9, name: LANG_NAMES.ja, script: "cjk" };
   const hangul = hasRange(text, 0xAC00, 0xD7AF);
-  if (hangul / len > 0.3) return { code: "ko", confidence: 0.95, name: LANG_NAMES.ko };
+  if (hangul / len > 0.3) return { code: "ko", confidence: 0.95, name: LANG_NAMES.ko, script: "hangul" };
   const cjk = hasRange(text, 0x4E00, 0x9FFF);
-  if (cjk / len > 0.3) return { code: "zh", confidence: 0.9, name: LANG_NAMES.zh };
+  if (cjk / len > 0.3) return { code: "zh", confidence: 0.9, name: LANG_NAMES.zh, script: "cjk" };
 
-  // Latin fallback
+  // Latin fallback. Note: "hi" stopwords (hai, kya, aap, main, nahi, haan…) are
+  // ALSO Roman Urdu. Without Devanagari script we cannot distinguish reliably,
+  // so we always classify Latin Hindi-token text as Urdu (Roman Urdu) — this is
+  // the safer default for our user base. True Hindi is only returned when
+  // Devanagari script is detected above.
   const r = scoreLatinLanguage(text);
-  return { code: r.code, confidence: r.confidence, name: LANG_NAMES[r.code] };
+  const code: LangCode = r.code === "hi" ? "ur" : r.code;
+  return { code, confidence: r.confidence, name: LANG_NAMES[code], script: "latin" };
 }
 
 // Update sticky language on a conversation. Only switches when the new detection
@@ -134,15 +138,26 @@ export function shouldUpdateConversationLanguage(
   if (next.code === "und") return false;
   if (!current.language) return next.confidence >= 0.5;
   if (current.language === next.code) {
-    // Refresh confidence if higher
     return next.confidence > (Number(current.language_confidence) || 0) + 0.1;
   }
+  // Never auto-switch to Hindi from a non-Devanagari signal — Roman text shared
+  // with Urdu must not flip an Urdu conversation to Hindi.
+  if (next.code === "hi" && next.script !== "devanagari") return false;
   // Language switch — require strong signal
   return next.confidence >= 0.8 && textLen >= 5;
 }
 
-export function languageInstruction(code: string | null | undefined): string {
+export function languageInstruction(code: string | null | undefined, script?: string | null): string {
   if (!code || code === "und") return "";
   const name = (LANG_NAMES as any)[code] || code;
-  return `# LANGUAGE LOCK (highest priority — overrides any other language hint)\n- The customer is writing in ${name} (${code}). You MUST reply in ${name}.\n- If the customer switches to a different language in their latest message, switch and reply in that new language.\n- Never reply in a language the customer has not used in this conversation.`;
+  const styleHint =
+    script === "latin" && (code === "ur" || code === "hi" || code === "ar" || code === "fa")
+      ? `\n- The customer is writing in ROMAN ${name.toUpperCase()} (Latin letters, not native script). You MUST reply in Roman ${name} too — DO NOT use ${name === "Urdu" || name === "Hindi" ? "Devanagari/Arabic" : "native"} script.`
+      : script === "arabic" && (code === "ur" || code === "ar" || code === "fa")
+      ? `\n- The customer is writing in native ${name} script. You MUST reply in native ${name} script (do not transliterate to Latin).`
+      : script === "devanagari" && code === "hi"
+      ? `\n- The customer is writing in Devanagari script. You MUST reply in Devanagari (do not transliterate to Latin).`
+      : "";
+  return `# LANGUAGE LOCK (highest priority — overrides any other language hint)\n- The customer is writing in ${name} (${code}). You MUST reply in ${name}.${styleHint}\n- If the customer switches to a different language in their latest message, switch and reply in that new language and matching script.\n- Never reply in a language the customer has not used in this conversation.\n- Never default to English unless the customer's last messages are in English.`;
 }
+
