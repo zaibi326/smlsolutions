@@ -461,6 +461,9 @@ export type Database = {
           campaign_name: string | null
           channel: string | null
           collected_data: Json
+          conversation_language: string | null
+          conversation_language_confidence: number | null
+          conversation_language_script: string | null
           created_at: string
           currency: string | null
           deal_value: number | null
@@ -495,6 +498,9 @@ export type Database = {
           campaign_name?: string | null
           channel?: string | null
           collected_data?: Json
+          conversation_language?: string | null
+          conversation_language_confidence?: number | null
+          conversation_language_script?: string | null
           created_at?: string
           currency?: string | null
           deal_value?: number | null
@@ -529,6 +535,9 @@ export type Database = {
           campaign_name?: string | null
           channel?: string | null
           collected_data?: Json
+          conversation_language?: string | null
+          conversation_language_confidence?: number | null
+          conversation_language_script?: string | null
           created_at?: string
           currency?: string | null
           deal_value?: number | null
@@ -573,6 +582,7 @@ export type Database = {
           id: string
           language: string | null
           language_confidence: number | null
+          language_script: string | null
           last_ai_processed_at: string | null
           last_message_at: string | null
           last_message_preview: string | null
@@ -596,6 +606,7 @@ export type Database = {
           id?: string
           language?: string | null
           language_confidence?: number | null
+          language_script?: string | null
           last_ai_processed_at?: string | null
           last_message_at?: string | null
           last_message_preview?: string | null
@@ -619,6 +630,7 @@ export type Database = {
           id?: string
           language?: string | null
           language_confidence?: number | null
+          language_script?: string | null
           last_ai_processed_at?: string | null
           last_message_at?: string | null
           last_message_preview?: string | null

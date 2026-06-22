@@ -78,22 +78,49 @@ export async function runDueFollowups(limit = 20) {
 
 
       // Build a short, polite follow-up using last 20 messages for context
-      const [{ data: settings }, { data: hist }, { data: biz }] = await Promise.all([
+      const [{ data: settings }, { data: hist }, { data: biz }, { data: contactRow }] = await Promise.all([
         supabaseAdmin.from("whatsapp_settings").select("*").eq("owner_id", c.owner_id).maybeSingle(),
         supabaseAdmin.from("messages").select("direction, content, transcription")
           .eq("conversation_id", convo.id).order("created_at", { ascending: true }).limit(20),
-        supabaseAdmin.from("business_profiles").select("business_name, ai_tone, ai_language").eq("owner_id", c.owner_id).maybeSingle(),
+        supabaseAdmin.from("business_profiles").select("business_name, ai_tone").eq("owner_id", c.owner_id).maybeSingle(),
+        supabaseAdmin.from("contacts").select("conversation_language, conversation_language_script, conversation_language_confidence").eq("id", c.id).maybeSingle(),
       ]);
       if (!settings) continue;
 
       const stage = c.followup_stage ?? "1h";
       const stageLabel = STAGE_HUMAN[stage] ?? "a while";
-      const { languageInstruction } = await import("@/lib/language-detector.server");
-      const convoLangInstr = languageInstruction((convo as any).language);
-      const languageDirective = convoLangInstr
-        ? convoLangInstr
-        : `Language: ${biz?.ai_language ?? "match the previous conversation language"}.`;
-      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}. ${languageDirective} Keep it 1-3 lines max, no greetings repetition, gently re-engage with one soft question or CTA. Do NOT mention this is a follow-up reminder. Never reveal you are an AI.`;
+      const { languageInstruction, detectLanguage } = await import("@/lib/language-detector.server");
+
+      // Pick language: stored on conversation > stored on contact > detect from
+      // last 5 inbound messages. NEVER fall back to a global default.
+      let langCode: string | null = (convo as any).language || (contactRow as any)?.conversation_language || null;
+      let langScript: string | null = (convo as any).language_script || (contactRow as any)?.conversation_language_script || null;
+      let langConfidence: number = Number((convo as any).language_confidence || (contactRow as any)?.conversation_language_confidence || 0);
+      const lastInbound5 = (hist ?? []).filter((m) => m.direction === "inbound").slice(-5)
+        .map((m) => (m.transcription || m.content || "").toString()).filter(Boolean).join(" | ");
+      if ((!langCode || langCode === "und" || langConfidence < 0.5) && lastInbound5) {
+        const r = detectLanguage(lastInbound5);
+        if (r.code !== "und") {
+          langCode = r.code; langScript = r.script; langConfidence = r.confidence;
+        }
+      }
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: c.owner_id, level: "info", source: "followup",
+        message: `FOLLOWUP_LANGUAGE_SELECTED — stage=${stage} lang=${langCode || "unknown"}/${langScript || "?"} conf=${langConfidence.toFixed(2)}`,
+        metadata: { contact_id: c.id, stage, language: langCode, script: langScript, confidence: langConfidence },
+      });
+      if (!langCode || langCode === "und") {
+        // No language signal at all — skip rather than guessing.
+        await supabaseAdmin.from("provider_logs").insert({
+          owner_id: c.owner_id, level: "warning", source: "followup",
+          message: `⏭️ Skipping follow-up: no language signal for contact`,
+          metadata: { contact_id: c.id, stage },
+        });
+        continue;
+      }
+
+      const languageDirective = languageInstruction(langCode, langScript);
+      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}.\n\n${languageDirective}\n\nKeep it 1-3 lines max, no greetings repetition, gently re-engage with one soft question or CTA. Do NOT mention this is a follow-up reminder. Never reveal you are an AI. Preserve the customer's writing style (script + register).`;
       const convoMsgs: ChatMsg[] = (hist ?? []).map((m) => ({
         role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
         content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
@@ -107,7 +134,7 @@ export async function runDueFollowups(limit = 20) {
       // Persist + send
       await supabaseAdmin.from("messages").insert({
         conversation_id: convo.id, owner_id: c.owner_id, direction: "outbound", sender: "ai",
-        type: "text", content: reply, status: "sent", metadata: { followup_stage: c.followup_stage },
+        type: "text", content: reply, status: "sent", metadata: { followup_stage: c.followup_stage, language: langCode, script: langScript },
       });
       await supabaseAdmin.from("conversations").update({
         last_message_at: new Date().toISOString(),
@@ -124,13 +151,14 @@ export async function runDueFollowups(limit = 20) {
 
       await supabaseAdmin.from("lead_activities").insert({
         owner_id: c.owner_id, contact_id: c.id, activity_type: "followup_sent",
-        description: `Auto follow-up (${stage}) sent`, metadata: { stage, preview: reply.slice(0, 200) },
+        description: `Auto follow-up (${stage}) sent in ${langCode}`, metadata: { stage, language: langCode, script: langScript, preview: reply.slice(0, 200) },
       });
       await supabaseAdmin.from("provider_logs").insert({
         owner_id: c.owner_id, level: "info", source: "followup",
-        message: `🔁 Auto follow-up sent (${stage}) → ${c.phone}`,
-        metadata: { contact_id: c.id, preview: reply.slice(0, 160) },
+        message: `FOLLOWUP_SENT — 🔁 stage=${stage} lang=${langCode}/${langScript} → ${c.phone}`,
+        metadata: { contact_id: c.id, stage, language: langCode, script: langScript, preview: reply.slice(0, 160) },
       });
+
 
       // Advance stage
       const flow = STAGE_FLOW[stage];

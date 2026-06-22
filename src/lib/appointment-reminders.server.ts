@@ -20,6 +20,34 @@ async function getAgentContact(agentUserId: string | null | undefined): Promise<
   } catch { return null; }
 }
 
+// Translate a canned English reminder body into the contact's stored language.
+// Returns the original text if the contact has no language signal.
+async function localizeForContact(
+  ownerId: string,
+  contactId: string | null | undefined,
+  englishBody: string,
+): Promise<{ body: string; language: string | null; script: string | null }> {
+  if (!contactId) return { body: englishBody, language: null, script: null };
+  const { data: c } = await supabaseAdmin.from("contacts")
+    .select("conversation_language, conversation_language_script")
+    .eq("id", contactId).maybeSingle();
+  const lang = (c as any)?.conversation_language as string | null;
+  const script = (c as any)?.conversation_language_script as string | null;
+  if (!lang || lang === "und" || lang === "en") return { body: englishBody, language: lang, script };
+  try {
+    const { languageInstruction } = await import("@/lib/language-detector.server");
+    const directive = languageInstruction(lang, script);
+    const translated = await callAI([
+      { role: "system", content: `You translate short WhatsApp reminders. Preserve names, dates, times, links, emojis EXACTLY. Output ONLY the translated message — no quotes, no preface.\n\n${directive}` },
+      { role: "user", content: englishBody },
+    ]);
+    const out = (translated || "").trim();
+    return { body: out || englishBody, language: lang, script };
+  } catch {
+    return { body: englishBody, language: lang, script };
+  }
+}
+
 export async function runAppointmentReminders() {
   const now = Date.now();
   const in24h = new Date(now + 24 * 60 * 60 * 1000).toISOString();
@@ -89,13 +117,24 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleString();
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      const body = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      const enBody = `Hi ${a.customer_name || "there"} 👋 Reminder about our ${a.title || "meeting"} tomorrow at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      const loc = await localizeForContact(a.owner_id, a.contact_id, enBody);
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_LANGUAGE_SELECTED — kind=24h lang=${loc.language || "en"}/${loc.script || "?"}`,
+        metadata: { appointment_id: a.id, contact_id: a.contact_id, language: loc.language, script: loc.script },
+      });
       await sendOwnerMessageRouted({
         ownerId: a.owner_id,
         contactId: a.contact_id,
         to: { phone: a.customer_phone, email: a.customer_email },
         subject: `Reminder: ${a.title || "meeting"} tomorrow`,
-        body,
+        body: loc.body,
+      });
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_SENT — kind=24h lang=${loc.language || "en"} → ${a.customer_phone || a.customer_email}`,
+        metadata: { appointment_id: a.id, preview: loc.body.slice(0, 160) },
       });
       await notifyAgent(a, "24h", when);
     }
@@ -108,13 +147,24 @@ export async function runAppointmentReminders() {
     if (a.scheduled_at) {
       const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
-      const body = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      const enBody = `Hi ${a.customer_name || "there"} — quick reminder, our ${a.title || "meeting"} starts at ${when}.${meetingLink ? `\nJoin: ${meetingLink}` : ""}`;
+      const loc = await localizeForContact(a.owner_id, a.contact_id, enBody);
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_LANGUAGE_SELECTED — kind=1h lang=${loc.language || "en"}/${loc.script || "?"}`,
+        metadata: { appointment_id: a.id, contact_id: a.contact_id, language: loc.language, script: loc.script },
+      });
       await sendOwnerMessageRouted({
         ownerId: a.owner_id,
         contactId: a.contact_id,
         to: { phone: a.customer_phone, email: a.customer_email },
         subject: `Starting soon: ${a.title || "meeting"} at ${when}`,
-        body,
+        body: loc.body,
+      });
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_SENT — kind=1h lang=${loc.language || "en"} → ${a.customer_phone || a.customer_email}`,
+        metadata: { appointment_id: a.id, preview: loc.body.slice(0, 160) },
       });
       await notifyAgent(a, "1h", when);
     }
@@ -126,12 +176,28 @@ export async function runAppointmentReminders() {
   for (const a of dueFollowup ?? []) {
     // 1) AI-generated thank-you + summary to customer (best-effort).
     let summary = "Thanks for taking the time to meet with us. Here's a quick recap and next steps.";
+    let postLang: string | null = null;
+    let postScript: string | null = null;
     try {
+      if (a.contact_id) {
+        const { data: cRow } = await supabaseAdmin.from("contacts")
+          .select("conversation_language, conversation_language_script")
+          .eq("id", a.contact_id).maybeSingle();
+        postLang = (cRow as any)?.conversation_language || null;
+        postScript = (cRow as any)?.conversation_language_script || null;
+      }
+      const { languageInstruction } = await import("@/lib/language-detector.server");
+      const langBlock = postLang && postLang !== "und" ? `\n\n${languageInstruction(postLang, postScript)}` : "";
       const prompt = `Write a short, warm post-meeting thank-you to ${a.customer_name || "the customer"} after our "${a.title || "meeting"}" on ${a.scheduled_at ? new Date(a.scheduled_at).toLocaleDateString() : "recently"}.${a.outcome ? ` Outcome: ${a.outcome}.` : ""}${a.outcome_notes ? ` Notes: ${a.outcome_notes}.` : a.notes ? ` Notes: ${a.notes}.` : ""} Include 2-3 concise next steps. Keep under 120 words. Plain text only.`;
       summary = await callAI([
-        { role: "system", content: "You are a polite, concise CRM assistant writing follow-up emails." },
+        { role: "system", content: `You are a polite, concise CRM assistant writing follow-up messages.${langBlock}` },
         { role: "user", content: prompt },
       ]);
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_LANGUAGE_SELECTED — kind=post_meeting lang=${postLang || "en"}/${postScript || "?"}`,
+        metadata: { appointment_id: a.id, contact_id: a.contact_id },
+      });
     } catch (e) {
       console.warn("[post-meeting] AI summary failed:", (e as Error).message);
     }

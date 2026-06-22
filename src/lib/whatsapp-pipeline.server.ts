@@ -452,9 +452,17 @@ export async function enqueueInbound(args: EnqueueArgs) {
                   lr, tr.text.length,
                 )) {
                   await supabaseAdmin.from("conversations").update({
-                    language: lr.code, language_confidence: lr.confidence,
+                    language: lr.code, language_confidence: lr.confidence, language_script: lr.script,
                   } as any).eq("id", convo.id);
-                  await log(ownerId, "info", "ai", `🌐 Voice transcript language → ${lr.name} (${lr.code}, conf=${lr.confidence.toFixed(2)})`);
+                  await log(ownerId, "info", "ai", `LANGUAGE_DETECTED — 🌐 Voice transcript → ${lr.name} (${lr.code}/${lr.script}, conf=${lr.confidence.toFixed(2)})`);
+                  if (convo.contact_id) {
+                    await supabaseAdmin.from("contacts").update({
+                      conversation_language: lr.code,
+                      conversation_language_script: lr.script,
+                      conversation_language_confidence: lr.confidence,
+                    } as any).eq("id", convo.contact_id);
+                    await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${lr.code}/${lr.script}`, { contact_id: convo.contact_id });
+                  }
                 }
               } catch {}
             }
@@ -675,10 +683,20 @@ async function drainConversation(ctx: {
       await supabaseAdmin.from("conversations").update({
         language: langResult.code,
         language_confidence: langResult.confidence,
+        language_script: langResult.script,
       } as any).eq("id", convoId);
       (convo as any).language = langResult.code;
       (convo as any).language_confidence = langResult.confidence;
-      await log(ownerId, "info", "ai", `🌐 Language detected → ${langResult.name} (${langResult.code}, conf=${langResult.confidence.toFixed(2)})`, { preview: cleanedForLang.slice(0, 120) });
+      (convo as any).language_script = langResult.script;
+      await log(ownerId, "info", "ai", `LANGUAGE_DETECTED — 🌐 ${langResult.name} (${langResult.code}/${langResult.script}, conf=${langResult.confidence.toFixed(2)})`, { preview: cleanedForLang.slice(0, 120) });
+      if (convo.contact_id) {
+        await supabaseAdmin.from("contacts").update({
+          conversation_language: langResult.code,
+          conversation_language_script: langResult.script,
+          conversation_language_confidence: langResult.confidence,
+        } as any).eq("id", convo.contact_id);
+        await log(ownerId, "info", "ai", `LANGUAGE_SAVED — 💾 Contact language → ${langResult.code}/${langResult.script}`, { contact_id: convo.contact_id });
+      }
     }
 
 
@@ -860,7 +878,7 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       : `# KNOWLEDGE BASE\n(no matching snippets — rely on AGENT PROMPT)`;
 
     const { languageInstruction } = await import("@/lib/language-detector.server");
-    const LANGUAGE_LOCK = languageInstruction((convo as any).language);
+    const LANGUAGE_LOCK = languageInstruction((convo as any).language, (convo as any).language_script);
 
     const sys = [SYSTEM_RULES, LANGUAGE_LOCK, "# AGENT PROMPT", AGENT_PROMPT, BOOKING_BLOCK, CONTACT_RECORD, CONVERSATION_SUMMARY, KNOWLEDGE_BASE]
       .filter((s) => s && s.trim())
