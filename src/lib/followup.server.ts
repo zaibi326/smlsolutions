@@ -96,13 +96,29 @@ export async function runDueFollowups(limit = 20) {
       let langCode: string | null = (convo as any).language || (contactRow as any)?.conversation_language || null;
       let langScript: string | null = (convo as any).language_script || (contactRow as any)?.conversation_language_script || null;
       let langConfidence: number = Number((convo as any).language_confidence || (contactRow as any)?.conversation_language_confidence || 0);
-      const lastInbound5 = (hist ?? []).filter((m) => m.direction === "inbound").slice(-5)
+      // Always re-detect from the latest inbound message(s) so follow-ups
+      // track the customer's MOST RECENT language, not a stale stored value.
+      const inboundMsgs = (hist ?? []).filter((m) => m.direction === "inbound");
+      const latestInbound = inboundMsgs.slice(-1)[0];
+      const latestText = latestInbound ? (latestInbound.transcription || latestInbound.content || "").toString() : "";
+      const lastInbound5 = inboundMsgs.slice(-5)
         .map((m) => (m.transcription || m.content || "").toString()).filter(Boolean).join(" | ");
-      if ((!langCode || langCode === "und" || langConfidence < 0.5) && lastInbound5) {
+      const latestDetect = latestText ? detectLanguage(latestText) : null;
+      if (latestDetect && latestDetect.code !== "und" && latestDetect.confidence >= 0.5) {
+        langCode = latestDetect.code; langScript = latestDetect.script; langConfidence = latestDetect.confidence;
+      } else if ((!langCode || langCode === "und") && lastInbound5) {
         const r = detectLanguage(lastInbound5);
         if (r.code !== "und") {
           langCode = r.code; langScript = r.script; langConfidence = r.confidence;
         }
+      }
+      // Persist the refreshed language back to the contact so reminders/workflows agree.
+      if (langCode && langCode !== "und" && langCode !== (contactRow as any)?.conversation_language) {
+        await supabaseAdmin.from("contacts").update({
+          conversation_language: langCode,
+          conversation_language_script: langScript,
+          conversation_language_confidence: langConfidence,
+        } as any).eq("id", c.id);
       }
       await supabaseAdmin.from("provider_logs").insert({
         owner_id: c.owner_id, level: "info", source: "followup",
