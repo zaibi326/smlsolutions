@@ -1905,12 +1905,16 @@ export type Database = {
           max_retry_attempts: number
           meta_access_token: string | null
           meta_business_account_id: string | null
+          meta_business_name: string | null
+          meta_connection_type: string | null
+          meta_display_phone_number: string | null
           meta_last_error: string | null
           meta_last_inbound_at: string | null
           meta_last_tested_at: string | null
           meta_phone_number_id: string | null
           meta_status: string | null
           meta_wa_enabled: boolean
+          meta_waba_subscribed_at: string | null
           meta_webhook_verified_at: string | null
           onboarding_step: number
           owner_id: string
@@ -1951,12 +1955,16 @@ export type Database = {
           max_retry_attempts?: number
           meta_access_token?: string | null
           meta_business_account_id?: string | null
+          meta_business_name?: string | null
+          meta_connection_type?: string | null
+          meta_display_phone_number?: string | null
           meta_last_error?: string | null
           meta_last_inbound_at?: string | null
           meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
           meta_status?: string | null
           meta_wa_enabled?: boolean
+          meta_waba_subscribed_at?: string | null
           meta_webhook_verified_at?: string | null
           onboarding_step?: number
           owner_id: string
@@ -1997,12 +2005,16 @@ export type Database = {
           max_retry_attempts?: number
           meta_access_token?: string | null
           meta_business_account_id?: string | null
+          meta_business_name?: string | null
+          meta_connection_type?: string | null
+          meta_display_phone_number?: string | null
           meta_last_error?: string | null
           meta_last_inbound_at?: string | null
           meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
           meta_status?: string | null
           meta_wa_enabled?: boolean
+          meta_waba_subscribed_at?: string | null
           meta_webhook_verified_at?: string | null
           onboarding_step?: number
           owner_id?: string
