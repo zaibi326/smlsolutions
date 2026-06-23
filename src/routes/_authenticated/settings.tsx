@@ -346,6 +346,30 @@ function SettingsPage() {
                 <p className="text-xs text-muted-foreground">
                   One-click flow: pick your Business Manager, WhatsApp Business Account and phone number on Meta — we auto-save credentials, verify the webhook and subscribe your WABA.
                 </p>
+
+                {/* Per-workspace Meta App credentials */}
+                <div className="rounded-md border bg-card/50 p-3 space-y-3">
+                  <div className="text-xs font-medium">Meta App credentials (one-time setup)</div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Meta App ID">
+                      <Input value={metaAppId} onChange={(e) => setMetaAppId(e.target.value)} placeholder="123456789012345" />
+                    </Field>
+                    <Field label="Meta App Secret" hint={s.meta_app_secret_set ? "Saved — leave blank to keep" : "Required"}>
+                      <Input type="password" value={metaAppSecret} onChange={(e) => setMetaAppSecret(e.target.value)} placeholder={s.meta_app_secret_set ? "••••" : "App secret"} />
+                    </Field>
+                    <Field label="Embedded Signup Config ID">
+                      <Input value={metaConfigId} onChange={(e) => setMetaConfigId(e.target.value)} placeholder="987654321098765" />
+                    </Field>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={handleSaveMetaApp} disabled={busy === "meta-app"}>
+                    {busy === "meta-app" ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                    Save Meta App credentials
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">
+                    Get these from developers.facebook.com → your App → Settings → Basic (App ID & Secret) and WhatsApp → Configuration → Embedded Signup (Config ID).
+                  </p>
+                </div>
+
                 {s.meta_connection_type === "embedded_signup" && s.meta_status === "connected" ? (
                   <div className="text-xs space-y-0.5">
                     <div>✅ <span className="font-medium">{s.meta_business_name ?? "Connected"}</span></div>
