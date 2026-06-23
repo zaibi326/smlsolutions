@@ -736,9 +736,11 @@ function StatusMonitor({ s }: { s: any }) {
       title: "Meta Cloud API",
       status: s.meta_status,
       lines: [
+        ["Connection", s.meta_connection_type === "embedded_signup" ? "Embedded Signup" : (s.meta_phone_number_id ? "Manual" : "—")],
+        ["Business", s.meta_business_name ?? "—"],
+        ["Phone number", s.meta_display_phone_number ?? s.meta_phone_number_id ?? "—"],
         ["Webhook verified", s.meta_webhook_verified_at ? fmt(s.meta_webhook_verified_at) : "Not verified"],
         ["Last inbound", since(s.meta_last_inbound_at) ?? "no traffic yet"],
-        ["Phone ID", s.meta_phone_number_id ?? "—"],
       ],
       err: s.meta_last_error,
     },
