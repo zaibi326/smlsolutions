@@ -335,13 +335,44 @@ function SettingsPage() {
                 Primary channel for AI conversations, appointment reminders, follow-ups, lead nurturing, booking confirmations, onboarding and project notifications.
               </p>
               <ProviderHeader title="" status={s.meta_status} lastError={s.meta_last_error} lastTestedAt={s.meta_last_tested_at} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Phone Number ID"><Input value={mPhoneId} onChange={(e) => setMPhoneId(e.target.value)} placeholder="123456789012345" /></Field>
-                <Field label="Business Account ID"><Input value={mBaId} onChange={(e) => setMBaId(e.target.value)} /></Field>
-                <Field label="Access Token" hint={s.meta_access_token_set ? "Saved — leave blank to keep" : "Required"}>
-                  <Input type="password" value={mToken} onChange={(e) => setMToken(e.target.value)} placeholder={s.meta_access_token_set ? s.meta_access_token ?? "••••" : "EAAG..."} />
-                </Field>
-                <Field label="Webhook verify token"><Input value={mVerify} onChange={(e) => setMVerify(e.target.value)} placeholder="my-secret-token" /></Field>
+
+              {/* Connection method 1: Embedded Signup (recommended) */}
+              <div className="rounded-lg border border-dashed bg-background/40 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
+                  <h4 className="text-sm font-semibold">Connect via Meta Embedded Signup</h4>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  One-click flow: pick your Business Manager, WhatsApp Business Account and phone number on Meta — we auto-save credentials, verify the webhook and subscribe your WABA.
+                </p>
+                {s.meta_connection_type === "embedded_signup" && s.meta_status === "connected" ? (
+                  <div className="text-xs space-y-0.5">
+                    <div>✅ <span className="font-medium">{s.meta_business_name ?? "Connected"}</span></div>
+                    <div className="text-muted-foreground">Phone: {s.meta_display_phone_number ?? s.meta_phone_number_id}</div>
+                    <div className="text-muted-foreground">Connection type: Embedded Signup</div>
+                  </div>
+                ) : null}
+                <MetaEmbeddedSignupButton onConnected={refresh} />
+              </div>
+
+              {/* Connection method 2: Manual setup (always available) */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-px flex-1 bg-border" />
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">or manual setup</span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Paste credentials from developers.facebook.com if you already manage your own Meta app.
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Phone Number ID"><Input value={mPhoneId} onChange={(e) => setMPhoneId(e.target.value)} placeholder="123456789012345" /></Field>
+                  <Field label="Business Account ID"><Input value={mBaId} onChange={(e) => setMBaId(e.target.value)} /></Field>
+                  <Field label="Access Token" hint={s.meta_access_token_set ? "Saved — leave blank to keep" : "Required"}>
+                    <Input type="password" value={mToken} onChange={(e) => setMToken(e.target.value)} placeholder={s.meta_access_token_set ? s.meta_access_token ?? "••••" : "EAAG..."} />
+                  </Field>
+                  <Field label="Webhook verify token"><Input value={mVerify} onChange={(e) => setMVerify(e.target.value)} placeholder="my-secret-token" /></Field>
+                </div>
               </div>
               <WebhookPanel url={typeof window !== "undefined" ? `${window.location.origin}/api/public/webhooks/meta` : ""} onCopy={copy} />
               <ActionsRow
