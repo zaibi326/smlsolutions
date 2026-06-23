@@ -197,6 +197,23 @@ function SettingsPage() {
     finally { setBusy(null); }
   };
 
+  const handleSaveMetaApp = async () => {
+    setBusy("meta-app");
+    try {
+      const { saveMetaAppCredentials } = await import("@/lib/meta-embedded-signup.functions");
+      await saveMetaAppCredentials({ data: {
+        meta_app_id: metaAppId || null,
+        meta_app_secret: metaAppSecret || null,
+        meta_config_id: metaConfigId || null,
+      }});
+      setMetaAppSecret("");
+      qc.invalidateQueries({ queryKey: ["settings"] });
+      qc.invalidateQueries({ queryKey: ["meta-es-config"] });
+      toast.success("Meta App credentials saved");
+    } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
+    finally { setBusy(null); }
+  };
+
   const runTest = async (which: "twilio" | "twilio_wa" | "meta" | "ai") => {
     const busyKey = which === "ai" ? "ai" : which;
     setBusy(busyKey);
