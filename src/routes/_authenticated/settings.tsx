@@ -22,6 +22,7 @@ import {
   Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell, Mic,
 } from "lucide-react";
 import { VoiceSettingsPanel } from "@/components/voice-settings-panel";
+import { MetaEmbeddedSignupButton } from "@/components/meta-embedded-signup-button";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
