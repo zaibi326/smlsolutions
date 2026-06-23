@@ -1,22 +1,34 @@
 // Meta WhatsApp Embedded Signup (Tech Provider flow).
-// Client opens FB.login with config_id, gets back a short-lived auth `code`
-// + the selected `phone_number_id` / `waba_id`. We exchange code → access
-// token server-side, fetch business + phone metadata, save per-workspace
-// credentials, and subscribe the WABA to our app webhook.
+// Per-workspace Meta App credentials (App ID / Secret / Config ID) are
+// stored on whatsapp_settings; env vars are used as a fallback if the
+// workspace hasn't entered their own.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const GRAPH = "https://graph.facebook.com/v20.0";
 
+async function loadMetaApp(supabase: any, userId: string) {
+  const { data } = await supabase
+    .from("whatsapp_settings")
+    .select("meta_app_id, meta_app_secret, meta_config_id")
+    .eq("owner_id", userId)
+    .maybeSingle();
+  const appId = data?.meta_app_id || process.env.META_APP_ID || null;
+  const appSecret = data?.meta_app_secret || process.env.META_APP_SECRET || null;
+  const configId = data?.meta_config_id || process.env.META_CONFIG_ID || null;
+  return { appId, appSecret, configId };
+}
+
 export const getEmbeddedSignupConfig = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const { appId, appSecret, configId } = await loadMetaApp(context.supabase, context.userId);
     return {
-      appId: process.env.META_APP_ID ?? null,
-      configId: process.env.META_CONFIG_ID ?? null,
+      appId,
+      configId,
       graphVersion: "v20.0",
-      configured: !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_CONFIG_ID),
+      configured: !!(appId && appSecret && configId),
     };
   });
 
@@ -31,20 +43,15 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
   .inputValidator((d) => exchangeSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const appId = process.env.META_APP_ID;
-    const appSecret = process.env.META_APP_SECRET;
+    const { appId, appSecret } = await loadMetaApp(supabase, userId);
     if (!appId || !appSecret) {
-      throw new Error("Meta Embedded Signup is not configured. Add META_APP_ID, META_APP_SECRET and META_CONFIG_ID secrets.");
+      throw new Error("Meta App credentials missing. Enter Meta App ID, App Secret and Config ID in Settings.");
     }
 
-    // 1. Exchange code → access token (tech-provider flow returns business access token)
+    // 1. Exchange code → access token
     const tokenRes = await fetch(
       `${GRAPH}/oauth/access_token?` +
-        new URLSearchParams({
-          client_id: appId,
-          client_secret: appSecret,
-          code: data.code,
-        }).toString(),
+        new URLSearchParams({ client_id: appId, client_secret: appSecret, code: data.code }).toString(),
     );
     const tokenJson: any = await tokenRes.json();
     if (!tokenRes.ok || !tokenJson.access_token) {
@@ -52,7 +59,7 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
     }
     const accessToken: string = tokenJson.access_token;
 
-    // 2. Discover WABA ids owned by this token (if not provided)
+    // 2. Discover WABA from grant if missing
     let wabaId = data.waba_id ?? null;
     let phoneNumberId = data.phone_number_id ?? null;
     let businessName: string | null = null;
@@ -67,7 +74,7 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
     }
     if (!wabaId) throw new Error("Could not determine WhatsApp Business Account from grant.");
 
-    // 3. Fetch business + phone metadata
+    // 3. Business + phone metadata
     const wabaInfoRes = await fetch(
       `${GRAPH}/${wabaId}?fields=name,owner_business_info{name},phone_numbers{id,display_phone_number,verified_name}`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -76,9 +83,7 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
     if (wabaInfoRes.ok) {
       businessName = wabaInfo.owner_business_info?.name ?? wabaInfo.name ?? null;
       const phones = wabaInfo.phone_numbers?.data ?? [];
-      const chosen = phoneNumberId
-        ? phones.find((p: any) => p.id === phoneNumberId)
-        : phones[0];
+      const chosen = phoneNumberId ? phones.find((p: any) => p.id === phoneNumberId) : phones[0];
       if (chosen) {
         phoneNumberId = chosen.id;
         displayPhone = chosen.display_phone_number ?? null;
@@ -86,7 +91,7 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
     }
     if (!phoneNumberId) throw new Error("No phone number found on the selected WhatsApp Business Account.");
 
-    // 4. Subscribe our app to this WABA's webhook
+    // 4. Subscribe app to WABA webhook
     let subscribedAt: string | null = null;
     try {
       const subRes = await fetch(`${GRAPH}/${wabaId}/subscribed_apps`, {
@@ -94,15 +99,12 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (subRes.ok) subscribedAt = new Date().toISOString();
-      else {
-        const t = await subRes.text();
-        console.warn("[meta-es] subscribe failed", subRes.status, t.slice(0, 200));
-      }
+      else console.warn("[meta-es] subscribe failed", subRes.status, (await subRes.text()).slice(0, 200));
     } catch (e) {
       console.warn("[meta-es] subscribe error", e);
     }
 
-    // 5. Persist per-workspace (tenant isolation enforced by RLS + owner_id filter)
+    // 5. Persist per-workspace
     const patch = {
       provider: "meta",
       meta_phone_number_id: phoneNumberId,
@@ -118,10 +120,7 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
       meta_waba_subscribed_at: subscribedAt,
       is_connected: true,
     };
-    const { error: upErr } = await supabase
-      .from("whatsapp_settings")
-      .update(patch)
-      .eq("owner_id", userId);
+    const { error: upErr } = await supabase.from("whatsapp_settings").update(patch).eq("owner_id", userId);
     if (upErr) throw new Error(upErr.message);
 
     await supabase.from("provider_logs").insert({
@@ -140,4 +139,29 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
       waba_id: wabaId,
       subscribed: !!subscribedAt,
     };
+  });
+
+// Save per-workspace Meta App credentials (used by the Settings UI).
+const saveAppSchema = z.object({
+  meta_app_id: z.string().max(80).optional().nullable(),
+  meta_app_secret: z.string().max(200).optional().nullable(),
+  meta_config_id: z.string().max(80).optional().nullable(),
+});
+
+export const saveMetaAppCredentials = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => saveAppSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const patch: any = {};
+    if (data.meta_app_id !== undefined) patch.meta_app_id = data.meta_app_id || null;
+    if (data.meta_config_id !== undefined) patch.meta_config_id = data.meta_config_id || null;
+    // Don't overwrite saved secret with blank
+    if (data.meta_app_secret) patch.meta_app_secret = data.meta_app_secret;
+    if (Object.keys(patch).length === 0) return { ok: true };
+    const { error } = await context.supabase
+      .from("whatsapp_settings")
+      .update(patch)
+      .eq("owner_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });

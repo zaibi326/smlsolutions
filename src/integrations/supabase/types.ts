@@ -1904,8 +1904,11 @@ export type Database = {
           is_connected: boolean | null
           max_retry_attempts: number
           meta_access_token: string | null
+          meta_app_id: string | null
+          meta_app_secret: string | null
           meta_business_account_id: string | null
           meta_business_name: string | null
+          meta_config_id: string | null
           meta_connection_type: string | null
           meta_display_phone_number: string | null
           meta_last_error: string | null
@@ -1954,8 +1957,11 @@ export type Database = {
           is_connected?: boolean | null
           max_retry_attempts?: number
           meta_access_token?: string | null
+          meta_app_id?: string | null
+          meta_app_secret?: string | null
           meta_business_account_id?: string | null
           meta_business_name?: string | null
+          meta_config_id?: string | null
           meta_connection_type?: string | null
           meta_display_phone_number?: string | null
           meta_last_error?: string | null
@@ -2004,8 +2010,11 @@ export type Database = {
           is_connected?: boolean | null
           max_retry_attempts?: number
           meta_access_token?: string | null
+          meta_app_id?: string | null
+          meta_app_secret?: string | null
           meta_business_account_id?: string | null
           meta_business_name?: string | null
+          meta_config_id?: string | null
           meta_connection_type?: string | null
           meta_display_phone_number?: string | null
           meta_last_error?: string | null

@@ -122,6 +122,10 @@ function SettingsPage() {
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
   const [mVerify, setMVerify] = useState(s.webhook_verify_token ?? "");
+  // Meta App credentials for Embedded Signup (per-workspace)
+  const [metaAppId, setMetaAppId] = useState(s.meta_app_id ?? "");
+  const [metaAppSecret, setMetaAppSecret] = useState("");
+  const [metaConfigId, setMetaConfigId] = useState(s.meta_config_id ?? "");
   // Routing & failover
   const DEFAULT_PRIORITY = ["meta_whatsapp", "twilio_whatsapp", "twilio_sms", "email"] as const;
   type Channel = typeof DEFAULT_PRIORITY[number];
@@ -189,6 +193,23 @@ function SettingsPage() {
       setTToken(""); setTwToken(""); setMToken(""); setAiKey("");
       refresh();
       toast.success("Settings saved");
+    } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
+    finally { setBusy(null); }
+  };
+
+  const handleSaveMetaApp = async () => {
+    setBusy("meta-app");
+    try {
+      const { saveMetaAppCredentials } = await import("@/lib/meta-embedded-signup.functions");
+      await saveMetaAppCredentials({ data: {
+        meta_app_id: metaAppId || null,
+        meta_app_secret: metaAppSecret || null,
+        meta_config_id: metaConfigId || null,
+      }});
+      setMetaAppSecret("");
+      qc.invalidateQueries({ queryKey: ["settings"] });
+      qc.invalidateQueries({ queryKey: ["meta-es-config"] });
+      toast.success("Meta App credentials saved");
     } catch (e: any) { toast.error(e?.message ?? "Save failed"); }
     finally { setBusy(null); }
   };
@@ -346,6 +367,30 @@ function SettingsPage() {
                 <p className="text-xs text-muted-foreground">
                   One-click flow: pick your Business Manager, WhatsApp Business Account and phone number on Meta — we auto-save credentials, verify the webhook and subscribe your WABA.
                 </p>
+
+                {/* Per-workspace Meta App credentials */}
+                <div className="rounded-md border bg-card/50 p-3 space-y-3">
+                  <div className="text-xs font-medium">Meta App credentials (one-time setup)</div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Meta App ID">
+                      <Input value={metaAppId} onChange={(e) => setMetaAppId(e.target.value)} placeholder="123456789012345" />
+                    </Field>
+                    <Field label="Meta App Secret" hint={s.meta_app_secret_set ? "Saved — leave blank to keep" : "Required"}>
+                      <Input type="password" value={metaAppSecret} onChange={(e) => setMetaAppSecret(e.target.value)} placeholder={s.meta_app_secret_set ? "••••" : "App secret"} />
+                    </Field>
+                    <Field label="Embedded Signup Config ID">
+                      <Input value={metaConfigId} onChange={(e) => setMetaConfigId(e.target.value)} placeholder="987654321098765" />
+                    </Field>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={handleSaveMetaApp} disabled={busy === "meta-app"}>
+                    {busy === "meta-app" ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                    Save Meta App credentials
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">
+                    Get these from developers.facebook.com → your App → Settings → Basic (App ID & Secret) and WhatsApp → Configuration → Embedded Signup (Config ID).
+                  </p>
+                </div>
+
                 {s.meta_connection_type === "embedded_signup" && s.meta_status === "connected" ? (
                   <div className="text-xs space-y-0.5">
                     <div>✅ <span className="font-medium">{s.meta_business_name ?? "Connected"}</span></div>
