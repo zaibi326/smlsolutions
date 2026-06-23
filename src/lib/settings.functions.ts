@@ -12,10 +12,12 @@ function sanitize(s: any) {
     twilio_auth_token: mask(s.twilio_auth_token),
     twilio_wa_auth_token: mask(s.twilio_wa_auth_token),
     meta_access_token: mask(s.meta_access_token),
+    meta_app_secret: mask(s.meta_app_secret),
     ai_api_key: mask(s.ai_api_key),
     twilio_auth_token_set: !!s.twilio_auth_token,
     twilio_wa_auth_token_set: !!s.twilio_wa_auth_token,
     meta_access_token_set: !!s.meta_access_token,
+    meta_app_secret_set: !!s.meta_app_secret,
     ai_api_key_set: !!s.ai_api_key,
   };
 }
