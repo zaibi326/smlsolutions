@@ -122,6 +122,10 @@ function SettingsPage() {
   const [mBaId, setMBaId] = useState(s.meta_business_account_id ?? "");
   const [mToken, setMToken] = useState("");
   const [mVerify, setMVerify] = useState(s.webhook_verify_token ?? "");
+  // Meta App credentials for Embedded Signup (per-workspace)
+  const [metaAppId, setMetaAppId] = useState(s.meta_app_id ?? "");
+  const [metaAppSecret, setMetaAppSecret] = useState("");
+  const [metaConfigId, setMetaConfigId] = useState(s.meta_config_id ?? "");
   // Routing & failover
   const DEFAULT_PRIORITY = ["meta_whatsapp", "twilio_whatsapp", "twilio_sms", "email"] as const;
   type Channel = typeof DEFAULT_PRIORITY[number];
