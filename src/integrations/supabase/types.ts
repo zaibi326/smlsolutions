@@ -461,6 +461,7 @@ export type Database = {
           campaign_name: string | null
           channel: string | null
           collected_data: Json
+          company_name: string | null
           conversation_language: string | null
           conversation_language_confidence: number | null
           conversation_language_script: string | null
@@ -500,6 +501,7 @@ export type Database = {
           campaign_name?: string | null
           channel?: string | null
           collected_data?: Json
+          company_name?: string | null
           conversation_language?: string | null
           conversation_language_confidence?: number | null
           conversation_language_script?: string | null
@@ -539,6 +541,7 @@ export type Database = {
           campaign_name?: string | null
           channel?: string | null
           collected_data?: Json
+          company_name?: string | null
           conversation_language?: string | null
           conversation_language_confidence?: number | null
           conversation_language_script?: string | null
@@ -2245,6 +2248,30 @@ export type Database = {
           voice_provider?: string
           voice_reply_for_text?: boolean
           whatsapp_voice_reply?: boolean
+        }
+        Relationships: []
+      }
+      workspace_webhook_tokens: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          rotated_at: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          rotated_at?: string | null
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          rotated_at?: string | null
+          token?: string
         }
         Relationships: []
       }
