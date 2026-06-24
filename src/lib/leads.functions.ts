@@ -42,18 +42,13 @@ export const createLead = createServerFn({ method: "POST" })
       channel: data.lead_source,
     };
     const existing = await context.supabase.from("contacts")
-      .select("id").eq("owner_id", context.userId).eq("phone", data.phone).maybeSingle();
-    let id: string;
+      .select("id, name").eq("owner_id", context.userId).eq("phone", data.phone).maybeSingle();
     if (existing.data) {
-      id = existing.data.id;
-      const { error } = await context.supabase.from("contacts").update(row).eq("id", id);
-      if (error) throw new Error(error.message);
-    } else {
-      const { data: ins, error } = await context.supabase.from("contacts").insert(row).select("id").single();
-      if (error) throw new Error(error.message);
-      id = ins.id;
+      throw new Error(`A lead with phone ${data.phone} already exists${existing.data.name ? ` (${existing.data.name})` : ""}. Open that lead to update it.`);
     }
-    return { ok: true, contact_id: id, created: !existing.data };
+    const { data: ins, error } = await context.supabase.from("contacts").insert(row).select("id").single();
+    if (error) throw new Error(error.message);
+    return { ok: true, contact_id: ins.id, created: true };
   });
 
 export const getLeadAnalytics = createServerFn({ method: "GET" })

@@ -341,10 +341,13 @@ function ContactsPage() {
       <div className="flex-1 min-h-0 p-4 sm:p-6">
         <VirtualContactTable rows={filtered} onOpen={setActiveId} onTimeline={setTimelineId} />
       </div>
-      <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} agents={agents} onCreated={() => {
-        qc.invalidateQueries({ queryKey: ["contacts"] });
-        qc.invalidateQueries({ queryKey: ["lead-analytics"] });
+      <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} agents={agents} onCreated={async () => {
+        await Promise.all([
+          qc.refetchQueries({ queryKey: ["contacts"] }),
+          qc.refetchQueries({ queryKey: ["lead-analytics"] }),
+        ]);
       }} />
+
       {activeId && <ContactDetailSheet id={activeId} onClose={() => setActiveId(null)} />}
 
       <ContactTimelineSheet
