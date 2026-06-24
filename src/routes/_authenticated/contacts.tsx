@@ -199,18 +199,21 @@ function ContactsPage() {
     finally { setBusy(null); if (fileRef.current) fileRef.current.value = ""; }
   };
 
+  const agents = agentsQuery.data?.agents ?? [];
+  const analytics = analyticsQuery.data;
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-2xl font-semibold">Contacts</h1>
+            <h1 className="font-display text-2xl font-semibold">Leads &amp; Contacts</h1>
             <RealtimeStatus connected={rtConnected} />
           </div>
           <p className="text-sm text-muted-foreground">{filtered.length} of {data.contacts.length} leads</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Input placeholder="Search name, phone, tag, service..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input placeholder="Search name, phone, company, tag..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
           <input
             ref={fileRef}
             type="file"
@@ -226,7 +229,7 @@ function ContactsPage() {
           </Button>
           <SavedViewsMenu
             scope="contacts"
-            currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter }}
+            currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter, serviceFilter, agentFilter, dateFrom, dateTo }}
             onApply={(f) => {
               if (typeof f.q === "string") setQ(f.q);
               if (Array.isArray(f.qualFilter)) setQualFilter(f.qualFilter);
@@ -234,6 +237,10 @@ function ContactsPage() {
               if (Array.isArray(f.tagFilter)) setTagFilter(f.tagFilter);
               if (f.scoreBucket) setScoreBucket(f.scoreBucket as ScoreBucket);
               if (typeof f.sourceFilter === "string") setSourceFilter(f.sourceFilter);
+              if (typeof f.serviceFilter === "string") setServiceFilter(f.serviceFilter);
+              if (typeof f.agentFilter === "string") setAgentFilter(f.agentFilter);
+              if (typeof f.dateFrom === "string") setDateFrom(f.dateFrom);
+              if (typeof f.dateTo === "string") setDateTo(f.dateTo);
             }}
           />
           <Popover>
@@ -243,7 +250,7 @@ function ContactsPage() {
                 {activeCount > 0 && <Badge className="ml-1 h-5 px-1.5">{activeCount}</Badge>}
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 space-y-4">
+            <PopoverContent align="end" className="w-96 space-y-4 max-h-[80vh] overflow-y-auto">
               <FilterGroup label="Score">
                 <div className="flex gap-1">
                   {(["all","hot","warm","cold"] as ScoreBucket[]).map(b => (
@@ -263,17 +270,43 @@ function ContactsPage() {
                   {STAGES.map(s => <Chip key={s} active={stageFilter.includes(s)} onClick={() => toggle(stageFilter, setStageFilter, s)}>{s}</Chip>)}
                 </div>
               </FilterGroup>
-              {allSources.length > 0 && (
-                <FilterGroup label="Source">
-                  <Select value={sourceFilter} onValueChange={setSourceFilter}>
+              <FilterGroup label="Lead source">
+                <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All sources</SelectItem>
+                    {LEAD_SOURCE_OPTIONS.map(s => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g," ")}</SelectItem>)}
+                    {allSources.filter(s => !LEAD_SOURCE_OPTIONS.includes(s)).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </FilterGroup>
+              {allServices.length > 0 && (
+                <FilterGroup label="Service interested">
+                  <Select value={serviceFilter} onValueChange={setServiceFilter}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All sources</SelectItem>
-                      {allSources.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                      <SelectItem value="all">All services</SelectItem>
+                      {allServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </FilterGroup>
               )}
+              <FilterGroup label="Assigned agent">
+                <Select value={agentFilter} onValueChange={setAgentFilter}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All agents</SelectItem>
+                    <SelectItem value="unassigned">Unassigned</SelectItem>
+                    {agents.map((a: any) => <SelectItem key={a.id} value={a.id}>{a.name}{a.is_owner ? " (you)" : ""}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </FilterGroup>
+              <FilterGroup label="Inquiry date range">
+                <div className="flex gap-2">
+                  <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="text-xs" />
+                  <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="text-xs" />
+                </div>
+              </FilterGroup>
               {allTags.length > 0 && (
                 <FilterGroup label="Tags">
                   <div className="flex flex-wrap gap-1 max-h-32 overflow-auto">
@@ -288,12 +321,32 @@ function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+          <Button size="sm" className="gap-2 gradient-brand border-0 text-white" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" /> Add Lead
+          </Button>
         </div>
       </header>
+
+      {analytics && (
+        <div className="grid grid-cols-2 gap-3 border-b border-border bg-muted/30 px-6 py-4 md:grid-cols-3 lg:grid-cols-6">
+          <StatCard icon={UsersIcon} label="Total Leads" value={analytics.total} />
+          <StatCard icon={Flame} label="Qualified" value={analytics.qualified} accent="text-amber-600" />
+          <StatCard icon={TrendingUp} label="Conversion" value={`${analytics.conversionRate}%`} accent="text-emerald-600" />
+          <StatCard icon={CheckCircle2} label="Won" value={analytics.won} accent="text-emerald-600" />
+          <StatCard icon={CalendarIcon} label="Appts (30d)" value={analytics.appointmentsBooked} />
+          <StatCard icon={Target} label="Sources" value={Object.keys(analytics.bySource).length} />
+        </div>
+      )}
+
       <div className="flex-1 min-h-0 p-4 sm:p-6">
         <VirtualContactTable rows={filtered} onOpen={setActiveId} onTimeline={setTimelineId} />
       </div>
+      <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} agents={agents} onCreated={() => {
+        qc.invalidateQueries({ queryKey: ["contacts"] });
+        qc.invalidateQueries({ queryKey: ["lead-analytics"] });
+      }} />
       {activeId && <ContactDetailSheet id={activeId} onClose={() => setActiveId(null)} />}
+
       <ContactTimelineSheet
         contactId={timelineId ?? ""}
         open={!!timelineId}
