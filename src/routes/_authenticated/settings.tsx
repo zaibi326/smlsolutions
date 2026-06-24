@@ -1444,24 +1444,6 @@ function WebhooksPanelBody({ list, qc }: { list: any; qc: any }) {
   };
 
 
-  const save = useServerFn(saveWebhook);
-  const del = useServerFn(deleteWebhook);
-  const [url, setUrl] = useState("");
-  const [events, setEvents] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [secret, setSecret] = useState<string | null>(null);
-
-  const handleAdd = async () => {
-    if (!url.startsWith("http")) return toast.error("Valid URL required");
-    setBusy(true);
-    try {
-      const r: any = await save({ data: { url, events: events as any, is_active: true } });
-      if (r?.secret) setSecret(r.secret);
-      setUrl(""); setEvents([]);
-      qc.invalidateQueries({ queryKey: ["webhooks"] });
-    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-    finally { setBusy(false); }
-  };
 
   const toggle = (e: string) => setEvents(events.includes(e) ? events.filter(x => x !== e) : [...events, e]);
 
