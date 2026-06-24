@@ -412,7 +412,7 @@ function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen
                     <div className="truncate font-mono text-[11px] text-muted-foreground">{c.phone}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge>
-                      {c.lead_source && <Badge variant="secondary" className="text-[10px] capitalize">{c.lead_source}</Badge>}
+                      <LeadSourceBadge source={c.lead_source} />
                       {c.next_followup_at && (
                         <span className={cn("text-[10px]", overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
                           ⏱ {formatRelativeTime(c.next_followup_at)}
