@@ -432,7 +432,7 @@ function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen
                   </div>
                   <div><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge></div>
                   <div className={cn("tabular-nums", scoreColor)}>{score >= 70 && <Flame className="mr-1 inline h-3 w-3" />}{score}</div>
-                  <div className="truncate text-xs">{c.lead_source ?? <span className="text-muted-foreground">—</span>}</div>
+                  <div className="truncate text-xs"><LeadSourceBadge source={c.lead_source} /></div>
                   <div className="truncate text-xs">{c.service_interest ?? <span className="text-muted-foreground">—</span>}</div>
                   <div className="text-xs">
                     {c.next_followup_at
