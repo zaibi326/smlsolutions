@@ -98,7 +98,7 @@ export const Route = createFileRoute("/_authenticated")({
 const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
-  { to: "/contacts", icon: Users, label: "Contacts" },
+  { to: "/contacts", icon: Users, label: "Leads & Contacts" },
   { to: "/pipeline", icon: Kanban, label: "Pipeline" },
   { to: "/reminders", icon: Bell, label: "Reminders" },
   { to: "/analytics", icon: BarChart3, label: "Analytics" },
