@@ -84,16 +84,27 @@ function ContactsPage() {
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [scoreBucket, setScoreBucket] = useState<ScoreBucket>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [serviceFilter, setServiceFilter] = useState<string>("all");
+  const [agentFilter, setAgentFilter] = useState<string>("all");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [timelineId, setTimelineId] = useState<string | null>(null);
   const [rtConnected, setRtConnected] = useState(true);
+  const [addOpen, setAddOpen] = useState(false);
+
+  const analyticsQuery = useQuery(analyticsOpts);
+  const agentsQuery = useQuery(agentsOpts);
 
   const invalidateContacts = useThrottledInvalidate(qc, ["contacts"], 1200);
 
   // Realtime: contacts + lead_activities + lead_reminders (throttled to prevent storms)
   useEffect(() => {
     const ch = supabase.channel(`contacts-rt-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, invalidateContacts)
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, () => {
+        invalidateContacts();
+        qc.invalidateQueries({ queryKey: ["lead-analytics"] });
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "lead_activities" }, (p: any) => {
         qc.invalidateQueries({ queryKey: ["contact-detail", p.new?.contact_id ?? p.old?.contact_id] });
       })
@@ -126,25 +137,39 @@ function ContactsPage() {
     return Array.from(s).sort();
   }, [data.contacts]);
 
+  const allServices = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of data.contacts) if (c.service_interest) s.add(c.service_interest);
+    return Array.from(s).sort();
+  }, [data.contacts]);
+
   const toggle = (arr: string[], set: (v: string[]) => void, v: string) =>
     set(arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 
   const filtered = useMemo(() => data.contacts.filter((c: any) => {
-    const text = [c.name, c.phone, c.email, c.service_interest, c.campaign_name, ...(c.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
+    const text = [c.name, c.phone, c.email, c.company_name, c.service_interest, c.campaign_name, ...(c.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
     if (q && !text.includes(q.toLowerCase())) return false;
     if (qualFilter.length && !qualFilter.includes(c.qualification ?? "new")) return false;
     if (stageFilter.length && !stageFilter.includes(c.lead_stage ?? "new")) return false;
     if (tagFilter.length && !tagFilter.every(t => (c.tags ?? []).includes(t))) return false;
     if (sourceFilter !== "all" && (c.lead_source ?? "") !== sourceFilter) return false;
+    if (serviceFilter !== "all" && (c.service_interest ?? "") !== serviceFilter) return false;
+    if (agentFilter !== "all") {
+      if (agentFilter === "unassigned" && c.assigned_agent) return false;
+      if (agentFilter !== "unassigned" && c.assigned_agent !== agentFilter) return false;
+    }
+    if (dateFrom && new Date(c.lead_source_at || c.created_at) < new Date(dateFrom)) return false;
+    if (dateTo && new Date(c.lead_source_at || c.created_at) > new Date(dateTo + "T23:59:59")) return false;
     const score = c.lead_score ?? 0;
     if (scoreBucket === "hot" && score < 70) return false;
     if (scoreBucket === "warm" && (score < 40 || score >= 70)) return false;
     if (scoreBucket === "cold" && score >= 40) return false;
     return true;
-  }), [data.contacts, q, qualFilter, stageFilter, tagFilter, sourceFilter, scoreBucket]);
+  }), [data.contacts, q, qualFilter, stageFilter, tagFilter, sourceFilter, serviceFilter, agentFilter, dateFrom, dateTo, scoreBucket]);
 
-  const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0);
-  const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); };
+  const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0) + (serviceFilter !== "all" ? 1 : 0) + (agentFilter !== "all" ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
+  const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); setServiceFilter("all"); setAgentFilter("all"); setDateFrom(""); setDateTo(""); };
+
 
   const exportFn = useServerFn(exportContactsCsv);
   const importFn = useServerFn(importContactsCsv);
