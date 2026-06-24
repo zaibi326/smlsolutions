@@ -33,6 +33,7 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token'
+import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads.$id'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
@@ -180,6 +181,11 @@ const PProposalsTokenRoute = PProposalsTokenRouteImport.update({
   id: '/p/proposals/$token',
   path: '/p/proposals/$token',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedLeadsIdRoute = AuthenticatedLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
   id: '/api/public/webhooks/twilio',
@@ -359,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
@@ -411,6 +418,7 @@ export interface FileRoutesByTo {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
@@ -465,6 +473,7 @@ export interface FileRoutesById {
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/_authenticated/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
@@ -519,6 +528,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/portal/$token'
+    | '/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
@@ -571,6 +581,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/portal/$token'
+    | '/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
@@ -624,6 +635,7 @@ export interface FileRouteTypes {
     | '/_authenticated/team'
     | '/_authenticated/workflows'
     | '/portal/$token'
+    | '/_authenticated/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
@@ -860,6 +872,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PProposalsTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/leads/$id': {
+      id: '/_authenticated/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/leads/$id'
+      preLoaderRoute: typeof AuthenticatedLeadsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/api/public/webhooks/twilio': {
       id: '/api/public/webhooks/twilio'
       path: '/api/public/webhooks/twilio'
@@ -1071,6 +1090,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
+  AuthenticatedLeadsIdRoute: typeof AuthenticatedLeadsIdRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -1092,6 +1112,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
+  AuthenticatedLeadsIdRoute: AuthenticatedLeadsIdRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

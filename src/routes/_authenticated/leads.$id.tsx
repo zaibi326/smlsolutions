@@ -72,14 +72,15 @@ function LeadDetailPage() {
             <Info label="Lead Score" value={contact.lead_score?.toString()} />
             <Info label="Deal Value" value={contact.deal_value ? `${contact.currency || "USD"} ${contact.deal_value}` : null} />
             <Info label="Assigned Agent" value={contact.assigned_agent} />
-            {contact.tags?.length > 0 && (
+            {(contact.tags?.length ?? 0) > 0 && (
               <div>
                 <div className="text-[10px] uppercase text-muted-foreground">Tags</div>
                 <div className="mt-1 flex flex-wrap gap-1">
-                  {contact.tags.map((t: string) => <Badge key={t} variant="outline" className="text-[10px] gap-1"><Tag className="h-2.5 w-2.5" />{t}</Badge>)}
+                  {(contact.tags ?? []).map((t: string) => <Badge key={t} variant="outline" className="text-[10px] gap-1"><Tag className="h-2.5 w-2.5" />{t}</Badge>)}
                 </div>
               </div>
             )}
+
             {contact.notes && <div><div className="text-[10px] uppercase text-muted-foreground">Notes</div><p className="mt-1 whitespace-pre-wrap text-sm">{contact.notes}</p></div>}
           </CardContent>
         </Card>
