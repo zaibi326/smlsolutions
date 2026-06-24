@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
 import { listApiKeys, createApiKey, revokeApiKey, listWebhooks, saveWebhook, deleteWebhook } from "@/lib/api-keys.functions";
+import { getWorkspaceWebhook, rotateWorkspaceWebhook } from "@/lib/leads.functions";
 import { getIntegrationHealth } from "@/lib/integration-health.functions";
 import { getBusinessProfile, saveBusinessProfile, testEscalationWebhook } from "@/lib/business.functions";
 
