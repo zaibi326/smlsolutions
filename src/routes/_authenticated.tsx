@@ -34,6 +34,7 @@ import {
   Repeat,
   Receipt,
   FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -111,6 +112,7 @@ const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/invoices", icon: Receipt, label: "Invoices", roles: ["admin", "manager", "sales"] },
   { to: "/proposals", icon: FileText, label: "Proposals", roles: ["admin", "manager", "sales"] },
   { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
+  { to: "/admin", icon: ShieldCheck, label: "Admin Panel", roles: ["admin"] },
   { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
 ];
 
