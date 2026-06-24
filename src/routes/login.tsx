@@ -45,6 +45,7 @@ function Login() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +71,7 @@ function Login() {
           },
         });
         if (error) throw error;
+        setPendingVerificationEmail(email);
         toast.success("Account created! Check your email to verify, then sign in.");
         setMode("signin");
       } else {
@@ -83,6 +85,19 @@ function Login() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const resendVerification = async () => {
+    if (!pendingVerificationEmail) return;
+    setLoading(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: pendingVerificationEmail,
+      options: { emailRedirectTo: window.location.origin + "/dashboard" },
+    });
+    setLoading(false);
+    if (error) toast.error(error.message);
+    else toast.success("Verification email sent again.");
   };
 
   const onGoogle = async () => {
@@ -294,6 +309,20 @@ function Login() {
           <div className="mt-6 rounded-lg border bg-muted/40 p-3 text-center text-xs text-muted-foreground">
             Trusted by agencies and service businesses
           </div>
+
+          {pendingVerificationEmail && (
+            <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-center text-xs">
+              <p className="text-muted-foreground">Verification email nahi mili?</p>
+              <button
+                type="button"
+                onClick={resendVerification}
+                disabled={loading}
+                className="mt-1 font-medium text-primary hover:underline disabled:opacity-60"
+              >
+                Resend verification email
+              </button>
+            </div>
+          )}
 
           <p className="mt-5 text-center text-sm text-muted-foreground">
             {mode === "signin" ? "No account yet?" : "Already have an account?"}{" "}
