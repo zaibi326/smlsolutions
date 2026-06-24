@@ -167,8 +167,8 @@ function ContactsPage() {
     return true;
   }), [data.contacts, q, qualFilter, stageFilter, tagFilter, sourceFilter, serviceFilter, agentFilter, dateFrom, dateTo, scoreBucket]);
 
-  const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0) + (serviceFilter !== "all" ? 1 : 0) + (agentFilter !== "all" ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
-  const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); setServiceFilter("all"); setAgentFilter("all"); setDateFrom(""); setDateTo(""); };
+  const activeCount = (q.trim() ? 1 : 0) + qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0) + (serviceFilter !== "all" ? 1 : 0) + (agentFilter !== "all" ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
+  const clearAll = () => { setQ(""); setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); setServiceFilter("all"); setAgentFilter("all"); setDateFrom(""); setDateTo(""); };
 
 
   const exportFn = useServerFn(exportContactsCsv);
@@ -339,9 +339,10 @@ function ContactsPage() {
       )}
 
       <div className="flex-1 min-h-0 p-4 sm:p-6">
-        <VirtualContactTable rows={filtered} onOpen={setActiveId} onTimeline={setTimelineId} />
+        <VirtualContactTable rows={filtered} hasHiddenRows={filtered.length === 0 && data.contacts.length > 0} onClearFilters={clearAll} onOpen={setActiveId} onTimeline={setTimelineId} />
       </div>
       <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} agents={agents} onCreated={async () => {
+        clearAll();
         await Promise.all([
           qc.refetchQueries({ queryKey: ["contacts"] }),
           qc.refetchQueries({ queryKey: ["lead-analytics"] }),
@@ -363,7 +364,7 @@ function ContactsPage() {
 // Falls back to stacked cards on mobile.
 const COLS = "minmax(180px,2fr) 110px 80px 120px 140px 140px 80px";
 
-function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen: (id: string) => void; onTimeline: (id: string) => void }) {
+function VirtualContactTable({ rows, hasHiddenRows, onClearFilters, onOpen, onTimeline }: { rows: any[]; hasHiddenRows: boolean; onClearFilters: () => void; onOpen: (id: string) => void; onTimeline: (id: string) => void }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const isDesktop = !useIsMobile();
   const virt = useVirtualizer({
@@ -376,7 +377,10 @@ function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen
   if (rows.length === 0) {
     return (
       <div className="grid h-full place-items-center rounded-lg border border-border bg-card p-12 text-center text-muted-foreground">
-        No contacts match these filters.
+        <div className="space-y-3">
+          <div>No leads match current search or filters.</div>
+          {hasHiddenRows && <Button variant="outline" size="sm" onClick={onClearFilters}>Show all leads</Button>}
+        </div>
       </div>
     );
   }
@@ -754,7 +758,7 @@ function StatCard({ icon: Icon, label, value, accent }: { icon: any; label: stri
   );
 }
 
-function AddLeadDialog({ open, onOpenChange, agents, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; agents: any[]; onCreated: () => void }) {
+function AddLeadDialog({ open, onOpenChange, agents, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; agents: any[]; onCreated: () => void | Promise<void> }) {
   const fn = useServerFn(createLead);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -784,7 +788,7 @@ function AddLeadDialog({ open, onOpenChange, agents, onCreated }: { open: boolea
         inquiry_at: form.inquiry_at ? new Date(form.inquiry_at).toISOString() : undefined,
       }});
       toast.success("Lead created");
-      onCreated();
+      await onCreated();
       onOpenChange(false);
       setForm({ name: "", phone: "", email: "", company_name: "", service_interest: "", lead_source: "manual", notes: "", tags: "", assigned_agent: "", lead_stage: "new", campaign_name: "", inquiry_at: new Date().toISOString().slice(0, 16) });
     } catch (e) { toast.error((e as Error).message); }
