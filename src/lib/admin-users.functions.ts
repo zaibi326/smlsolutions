@@ -10,11 +10,15 @@ async function getSupabaseAdmin() {
 }
 
 async function assertAdmin(context: any) {
-  const { data, error } = await context.supabase.rpc("has_role", {
-    _user_id: context.userId,
-    _role: "admin",
-  });
-  if (error || !data) throw new Error("Forbidden: admin access required");
+  const { data: roles, error } = await context.supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", context.userId);
+  if (error) throw new Error(error.message);
+  if ((roles ?? []).length === 0) return; // legacy workspace owners default to admin
+  if (!(roles ?? []).some((r: any) => r.role === "admin")) {
+    throw new Error("Forbidden: admin access required");
+  }
 }
 
 function displayNameFromUser(user: any) {
