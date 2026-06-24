@@ -1386,7 +1386,6 @@ function WebhooksPanel() {
 }
 
 function LeadWebhookCard() {
-  const { getWorkspaceWebhook, rotateWorkspaceWebhook } = require("@/lib/leads.functions") as typeof import("@/lib/leads.functions");
   const qc = useQueryClient();
   const wh = useQuery({ queryKey: ["workspace-webhook"], queryFn: () => getWorkspaceWebhook() });
   const rotate = useServerFn(rotateWorkspaceWebhook);
