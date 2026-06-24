@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { listContacts, updateContact, getContactDetail, quickContactAction } from "@/lib/contacts.functions";
+import { createLead, getLeadAnalytics, listAssignableAgents } from "@/lib/leads.functions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,12 +13,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { RealtimeStatus } from "@/components/realtime-status";
+import { LeadSourceBadge, LEAD_SOURCE_OPTIONS } from "@/components/lead-source-badge";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
-import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History } from "lucide-react";
+import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History, Plus, Users as UsersIcon, Target, Calendar as CalendarIcon, TrendingUp } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
@@ -27,12 +31,15 @@ import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
 import { useThrottledInvalidate } from "@/lib/use-throttled-invalidate";
 
 const opts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
+const analyticsOpts = queryOptions({ queryKey: ["lead-analytics"], queryFn: () => getLeadAnalytics() });
+const agentsOpts = queryOptions({ queryKey: ["assignable-agents"], queryFn: () => listAssignableAgents() });
 
 export const Route = createFileRoute("/_authenticated/contacts")({
-  head: () => ({ meta: [{ title: "Contacts — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Leads & Contacts — Inboxly" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: ContactsPage,
 });
+
 
 const QUAL_COLORS: Record<string, string> = {
   new: "bg-muted text-muted-foreground", qualified: "bg-success/15 text-success",
