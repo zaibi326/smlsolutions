@@ -96,24 +96,24 @@ export const Route = createFileRoute("/_authenticated")({
 
 // Each nav item can opt-in to role gating. Empty `roles` = visible to everyone.
 const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
-  { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard", roles: ["admin", "manager"] },
+  { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { to: "/inbox", icon: MessageSquare, label: "Inbox" },
-  { to: "/contacts", icon: Users, label: "Contacts", roles: ["admin", "manager", "sales"] },
-  { to: "/pipeline", icon: Kanban, label: "Pipeline", roles: ["admin", "manager", "sales"] },
+  { to: "/contacts", icon: Users, label: "Contacts" },
+  { to: "/pipeline", icon: Kanban, label: "Pipeline" },
   { to: "/reminders", icon: Bell, label: "Reminders" },
-  { to: "/analytics", icon: BarChart3, label: "Analytics", roles: ["admin", "manager"] },
-  { to: "/business", icon: Building2, label: "Business", roles: ["admin", "manager"] },
+  { to: "/analytics", icon: BarChart3, label: "Analytics" },
+  { to: "/business", icon: Building2, label: "Business" },
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
-  { to: "/prompts", icon: Bot, label: "Agent Prompts", roles: ["admin", "manager"] },
-  { to: "/projects", icon: FolderKanban, label: "Projects", roles: ["admin", "manager", "sales", "support"] },
-  { to: "/workflows", icon: Zap, label: "Workflows", roles: ["admin", "manager"] },
-  { to: "/sequences", icon: Repeat, label: "Sequences", roles: ["admin", "manager"] },
-  { to: "/invoices", icon: Receipt, label: "Invoices", roles: ["admin", "manager", "sales"] },
-  { to: "/proposals", icon: FileText, label: "Proposals", roles: ["admin", "manager", "sales"] },
-  { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
+  { to: "/prompts", icon: Bot, label: "Agent Prompts" },
+  { to: "/projects", icon: FolderKanban, label: "Projects" },
+  { to: "/workflows", icon: Zap, label: "Workflows" },
+  { to: "/sequences", icon: Repeat, label: "Sequences" },
+  { to: "/invoices", icon: Receipt, label: "Invoices" },
+  { to: "/proposals", icon: FileText, label: "Proposals" },
+  { to: "/team", icon: Users2, label: "Team" },
   // Admin Panel — hidden from sidebar; access via direct URL /admin (admin role only)
-  { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
+  { to: "/settings", icon: SettingsIcon, label: "Settings" },
 ];
 
 function AuthenticatedLayout() {
