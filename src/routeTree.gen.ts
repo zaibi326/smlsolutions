@@ -51,6 +51,7 @@ import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
 import { Route as ApiPublicHooksEmailEventsRouteImport } from './routes/api/public/hooks/email-events'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
+import { Route as ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport } from './routes/api/public/workspaces/$workspaceId/lead-webhook'
 import { Route as ApiPublicV1ProposalsTokenRouteImport } from './routes/api/public/v1/proposals.$token'
 import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
 import { Route as ApiPublicTrackOpenIdRouteImport } from './routes/api/public/track/open.$id'
@@ -283,6 +284,12 @@ const ApiPublicHooksDrainAiJobsRoute =
     path: '/api/public/hooks/drain-ai-jobs',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute =
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport.update({
+    id: '/api/public/workspaces/$workspaceId/lead-webhook',
+    path: '/api/public/workspaces/$workspaceId/lead-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1ProposalsTokenRoute =
   ApiPublicV1ProposalsTokenRouteImport.update({
     id: '/api/public/v1/proposals/$token',
@@ -379,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
+  '/api/public/workspaces/$workspaceId/lead-webhook': typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -430,6 +438,7 @@ export interface FileRoutesByTo {
   '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
+  '/api/public/workspaces/$workspaceId/lead-webhook': typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -483,6 +492,7 @@ export interface FileRoutesById {
   '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
+  '/api/public/workspaces/$workspaceId/lead-webhook': typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
+    | '/api/public/workspaces/$workspaceId/lead-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -587,6 +598,7 @@ export interface FileRouteTypes {
     | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
+    | '/api/public/workspaces/$workspaceId/lead-webhook'
   id:
     | '__root__'
     | '/'
@@ -639,6 +651,7 @@ export interface FileRouteTypes {
     | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
+    | '/api/public/workspaces/$workspaceId/lead-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -674,6 +687,7 @@ export interface RootRouteChildren {
   ApiPublicTrackOpenIdRoute: typeof ApiPublicTrackOpenIdRoute
   ApiPublicV1FormsSlugRoute: typeof ApiPublicV1FormsSlugRoute
   ApiPublicV1ProposalsTokenRoute: typeof ApiPublicV1ProposalsTokenRoute
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute: typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -972,6 +986,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/workspaces/$workspaceId/lead-webhook': {
+      id: '/api/public/workspaces/$workspaceId/lead-webhook'
+      path: '/api/public/workspaces/$workspaceId/lead-webhook'
+      fullPath: '/api/public/workspaces/$workspaceId/lead-webhook'
+      preLoaderRoute: typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/proposals/$token': {
       id: '/api/public/v1/proposals/$token'
       path: '/api/public/v1/proposals/$token'
@@ -1114,6 +1135,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTrackOpenIdRoute: ApiPublicTrackOpenIdRoute,
   ApiPublicV1FormsSlugRoute: ApiPublicV1FormsSlugRoute,
   ApiPublicV1ProposalsTokenRoute: ApiPublicV1ProposalsTokenRoute,
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute:
+    ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
