@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { listContacts, updateContact, getContactDetail, quickContactAction } from "@/lib/contacts.functions";
+import { createLead, getLeadAnalytics, listAssignableAgents } from "@/lib/leads.functions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,12 +13,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { RealtimeStatus } from "@/components/realtime-status";
+import { LeadSourceBadge, LEAD_SOURCE_OPTIONS } from "@/components/lead-source-badge";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
-import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History } from "lucide-react";
+import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History, Plus, Users as UsersIcon, Target, Calendar as CalendarIcon, TrendingUp } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
@@ -27,12 +31,15 @@ import { ContactTimelineSheet } from "@/components/contact-timeline-sheet";
 import { useThrottledInvalidate } from "@/lib/use-throttled-invalidate";
 
 const opts = queryOptions({ queryKey: ["contacts"], queryFn: () => listContacts() });
+const analyticsOpts = queryOptions({ queryKey: ["lead-analytics"], queryFn: () => getLeadAnalytics() });
+const agentsOpts = queryOptions({ queryKey: ["assignable-agents"], queryFn: () => listAssignableAgents() });
 
 export const Route = createFileRoute("/_authenticated/contacts")({
-  head: () => ({ meta: [{ title: "Contacts — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Leads & Contacts — Inboxly" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: ContactsPage,
 });
+
 
 const QUAL_COLORS: Record<string, string> = {
   new: "bg-muted text-muted-foreground", qualified: "bg-success/15 text-success",
@@ -77,16 +84,27 @@ function ContactsPage() {
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [scoreBucket, setScoreBucket] = useState<ScoreBucket>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [serviceFilter, setServiceFilter] = useState<string>("all");
+  const [agentFilter, setAgentFilter] = useState<string>("all");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [timelineId, setTimelineId] = useState<string | null>(null);
   const [rtConnected, setRtConnected] = useState(true);
+  const [addOpen, setAddOpen] = useState(false);
+
+  const analyticsQuery = useQuery(analyticsOpts);
+  const agentsQuery = useQuery(agentsOpts);
 
   const invalidateContacts = useThrottledInvalidate(qc, ["contacts"], 1200);
 
   // Realtime: contacts + lead_activities + lead_reminders (throttled to prevent storms)
   useEffect(() => {
     const ch = supabase.channel(`contacts-rt-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, invalidateContacts)
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts" }, () => {
+        invalidateContacts();
+        qc.invalidateQueries({ queryKey: ["lead-analytics"] });
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "lead_activities" }, (p: any) => {
         qc.invalidateQueries({ queryKey: ["contact-detail", p.new?.contact_id ?? p.old?.contact_id] });
       })
@@ -119,25 +137,39 @@ function ContactsPage() {
     return Array.from(s).sort();
   }, [data.contacts]);
 
+  const allServices = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of data.contacts) if (c.service_interest) s.add(c.service_interest);
+    return Array.from(s).sort();
+  }, [data.contacts]);
+
   const toggle = (arr: string[], set: (v: string[]) => void, v: string) =>
     set(arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 
   const filtered = useMemo(() => data.contacts.filter((c: any) => {
-    const text = [c.name, c.phone, c.email, c.service_interest, c.campaign_name, ...(c.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
+    const text = [c.name, c.phone, c.email, c.company_name, c.service_interest, c.campaign_name, ...(c.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
     if (q && !text.includes(q.toLowerCase())) return false;
     if (qualFilter.length && !qualFilter.includes(c.qualification ?? "new")) return false;
     if (stageFilter.length && !stageFilter.includes(c.lead_stage ?? "new")) return false;
     if (tagFilter.length && !tagFilter.every(t => (c.tags ?? []).includes(t))) return false;
     if (sourceFilter !== "all" && (c.lead_source ?? "") !== sourceFilter) return false;
+    if (serviceFilter !== "all" && (c.service_interest ?? "") !== serviceFilter) return false;
+    if (agentFilter !== "all") {
+      if (agentFilter === "unassigned" && c.assigned_agent) return false;
+      if (agentFilter !== "unassigned" && c.assigned_agent !== agentFilter) return false;
+    }
+    if (dateFrom && new Date(c.lead_source_at || c.created_at) < new Date(dateFrom)) return false;
+    if (dateTo && new Date(c.lead_source_at || c.created_at) > new Date(dateTo + "T23:59:59")) return false;
     const score = c.lead_score ?? 0;
     if (scoreBucket === "hot" && score < 70) return false;
     if (scoreBucket === "warm" && (score < 40 || score >= 70)) return false;
     if (scoreBucket === "cold" && score >= 40) return false;
     return true;
-  }), [data.contacts, q, qualFilter, stageFilter, tagFilter, sourceFilter, scoreBucket]);
+  }), [data.contacts, q, qualFilter, stageFilter, tagFilter, sourceFilter, serviceFilter, agentFilter, dateFrom, dateTo, scoreBucket]);
 
-  const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0);
-  const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); };
+  const activeCount = qualFilter.length + stageFilter.length + tagFilter.length + (scoreBucket !== "all" ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0) + (serviceFilter !== "all" ? 1 : 0) + (agentFilter !== "all" ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
+  const clearAll = () => { setQualFilter([]); setStageFilter([]); setTagFilter([]); setScoreBucket("all"); setSourceFilter("all"); setServiceFilter("all"); setAgentFilter("all"); setDateFrom(""); setDateTo(""); };
+
 
   const exportFn = useServerFn(exportContactsCsv);
   const importFn = useServerFn(importContactsCsv);
@@ -167,18 +199,21 @@ function ContactsPage() {
     finally { setBusy(null); if (fileRef.current) fileRef.current.value = ""; }
   };
 
+  const agents = agentsQuery.data?.agents ?? [];
+  const analytics = analyticsQuery.data;
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-2xl font-semibold">Contacts</h1>
+            <h1 className="font-display text-2xl font-semibold">Leads &amp; Contacts</h1>
             <RealtimeStatus connected={rtConnected} />
           </div>
           <p className="text-sm text-muted-foreground">{filtered.length} of {data.contacts.length} leads</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Input placeholder="Search name, phone, tag, service..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input placeholder="Search name, phone, company, tag..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
           <input
             ref={fileRef}
             type="file"
@@ -194,7 +229,7 @@ function ContactsPage() {
           </Button>
           <SavedViewsMenu
             scope="contacts"
-            currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter }}
+            currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter, serviceFilter, agentFilter, dateFrom, dateTo }}
             onApply={(f) => {
               if (typeof f.q === "string") setQ(f.q);
               if (Array.isArray(f.qualFilter)) setQualFilter(f.qualFilter);
@@ -202,6 +237,10 @@ function ContactsPage() {
               if (Array.isArray(f.tagFilter)) setTagFilter(f.tagFilter);
               if (f.scoreBucket) setScoreBucket(f.scoreBucket as ScoreBucket);
               if (typeof f.sourceFilter === "string") setSourceFilter(f.sourceFilter);
+              if (typeof f.serviceFilter === "string") setServiceFilter(f.serviceFilter);
+              if (typeof f.agentFilter === "string") setAgentFilter(f.agentFilter);
+              if (typeof f.dateFrom === "string") setDateFrom(f.dateFrom);
+              if (typeof f.dateTo === "string") setDateTo(f.dateTo);
             }}
           />
           <Popover>
@@ -211,7 +250,7 @@ function ContactsPage() {
                 {activeCount > 0 && <Badge className="ml-1 h-5 px-1.5">{activeCount}</Badge>}
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 space-y-4">
+            <PopoverContent align="end" className="w-96 space-y-4 max-h-[80vh] overflow-y-auto">
               <FilterGroup label="Score">
                 <div className="flex gap-1">
                   {(["all","hot","warm","cold"] as ScoreBucket[]).map(b => (
@@ -231,17 +270,43 @@ function ContactsPage() {
                   {STAGES.map(s => <Chip key={s} active={stageFilter.includes(s)} onClick={() => toggle(stageFilter, setStageFilter, s)}>{s}</Chip>)}
                 </div>
               </FilterGroup>
-              {allSources.length > 0 && (
-                <FilterGroup label="Source">
-                  <Select value={sourceFilter} onValueChange={setSourceFilter}>
+              <FilterGroup label="Lead source">
+                <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All sources</SelectItem>
+                    {LEAD_SOURCE_OPTIONS.map(s => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g," ")}</SelectItem>)}
+                    {allSources.filter(s => !LEAD_SOURCE_OPTIONS.includes(s)).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </FilterGroup>
+              {allServices.length > 0 && (
+                <FilterGroup label="Service interested">
+                  <Select value={serviceFilter} onValueChange={setServiceFilter}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All sources</SelectItem>
-                      {allSources.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                      <SelectItem value="all">All services</SelectItem>
+                      {allServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </FilterGroup>
               )}
+              <FilterGroup label="Assigned agent">
+                <Select value={agentFilter} onValueChange={setAgentFilter}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All agents</SelectItem>
+                    <SelectItem value="unassigned">Unassigned</SelectItem>
+                    {agents.map((a: any) => <SelectItem key={a.id} value={a.id}>{a.name}{a.is_owner ? " (you)" : ""}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </FilterGroup>
+              <FilterGroup label="Inquiry date range">
+                <div className="flex gap-2">
+                  <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="text-xs" />
+                  <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="text-xs" />
+                </div>
+              </FilterGroup>
               {allTags.length > 0 && (
                 <FilterGroup label="Tags">
                   <div className="flex flex-wrap gap-1 max-h-32 overflow-auto">
@@ -256,12 +321,32 @@ function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+          <Button size="sm" className="gap-2 gradient-brand border-0 text-white" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" /> Add Lead
+          </Button>
         </div>
       </header>
+
+      {analytics && (
+        <div className="grid grid-cols-2 gap-3 border-b border-border bg-muted/30 px-6 py-4 md:grid-cols-3 lg:grid-cols-6">
+          <StatCard icon={UsersIcon} label="Total Leads" value={analytics.total} />
+          <StatCard icon={Flame} label="Qualified" value={analytics.qualified} accent="text-amber-600" />
+          <StatCard icon={TrendingUp} label="Conversion" value={`${analytics.conversionRate}%`} accent="text-emerald-600" />
+          <StatCard icon={CheckCircle2} label="Won" value={analytics.won} accent="text-emerald-600" />
+          <StatCard icon={CalendarIcon} label="Appts (30d)" value={analytics.appointmentsBooked} />
+          <StatCard icon={Target} label="Sources" value={Object.keys(analytics.bySource).length} />
+        </div>
+      )}
+
       <div className="flex-1 min-h-0 p-4 sm:p-6">
         <VirtualContactTable rows={filtered} onOpen={setActiveId} onTimeline={setTimelineId} />
       </div>
+      <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} agents={agents} onCreated={() => {
+        qc.invalidateQueries({ queryKey: ["contacts"] });
+        qc.invalidateQueries({ queryKey: ["lead-analytics"] });
+      }} />
       {activeId && <ContactDetailSheet id={activeId} onClose={() => setActiveId(null)} />}
+
       <ContactTimelineSheet
         contactId={timelineId ?? ""}
         open={!!timelineId}
@@ -327,7 +412,7 @@ function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen
                     <div className="truncate font-mono text-[11px] text-muted-foreground">{c.phone}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge>
-                      {c.lead_source && <Badge variant="secondary" className="text-[10px] capitalize">{c.lead_source}</Badge>}
+                      <LeadSourceBadge source={c.lead_source} />
                       {c.next_followup_at && (
                         <span className={cn("text-[10px]", overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
                           ⏱ {formatRelativeTime(c.next_followup_at)}
@@ -347,7 +432,7 @@ function VirtualContactTable({ rows, onOpen, onTimeline }: { rows: any[]; onOpen
                   </div>
                   <div><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge></div>
                   <div className={cn("tabular-nums", scoreColor)}>{score >= 70 && <Flame className="mr-1 inline h-3 w-3" />}{score}</div>
-                  <div className="truncate text-xs">{c.lead_source ?? <span className="text-muted-foreground">—</span>}</div>
+                  <div className="truncate text-xs"><LeadSourceBadge source={c.lead_source} /></div>
                   <div className="truncate text-xs">{c.service_interest ?? <span className="text-muted-foreground">—</span>}</div>
                   <div className="text-xs">
                     {c.next_followup_at
@@ -649,3 +734,110 @@ function Reminders({ reminders }: { reminders: any[] }) {
     </div>
   );
 }
+
+function StatCard({ icon: Icon, label, value, accent }: { icon: any; label: string; value: number | string; accent?: string }) {
+  return (
+    <Card className="border-border/60">
+      <CardContent className="flex items-center gap-3 p-3">
+        <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary">
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+          <div className={cn("text-lg font-semibold tabular-nums", accent)}>{value}</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AddLeadDialog({ open, onOpenChange, agents, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; agents: any[]; onCreated: () => void }) {
+  const fn = useServerFn(createLead);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    name: "", phone: "", email: "", company_name: "", service_interest: "",
+    lead_source: "manual", notes: "", tags: "", assigned_agent: "",
+    lead_stage: "new", campaign_name: "",
+    inquiry_at: new Date().toISOString().slice(0, 16),
+  });
+  const update = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const submit = async () => {
+    if (!form.name.trim() || !form.phone.trim()) return toast.error("Name and phone are required");
+    setSaving(true);
+    try {
+      await fn({ data: {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim() || undefined,
+        company_name: form.company_name.trim() || undefined,
+        service_interest: form.service_interest.trim() || undefined,
+        lead_source: form.lead_source as any,
+        lead_stage: form.lead_stage,
+        notes: form.notes || undefined,
+        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        assigned_agent: form.assigned_agent || undefined,
+        campaign_name: form.campaign_name || undefined,
+        inquiry_at: form.inquiry_at ? new Date(form.inquiry_at).toISOString() : undefined,
+      }});
+      toast.success("Lead created");
+      onCreated();
+      onOpenChange(false);
+      setForm({ name: "", phone: "", email: "", company_name: "", service_interest: "", lead_source: "manual", notes: "", tags: "", assigned_agent: "", lead_stage: "new", campaign_name: "", inquiry_at: new Date().toISOString().slice(0, 16) });
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Add New Lead</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Jane Doe" /></div>
+          <div><Label>Phone Number *</Label><Input value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+971..." /></div>
+          <div><Label>Email Address</Label><Input type="email" value={form.email} onChange={(e) => update("email", e.target.value)} /></div>
+          <div><Label>Company Name</Label><Input value={form.company_name} onChange={(e) => update("company_name", e.target.value)} /></div>
+          <div><Label>Service Interested In</Label><Input value={form.service_interest} onChange={(e) => update("service_interest", e.target.value)} /></div>
+          <div>
+            <Label>Lead Source</Label>
+            <Select value={form.lead_source} onValueChange={(v) => update("lead_source", v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {LEAD_SOURCE_OPTIONS.map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Status</Label>
+            <Select value={form.lead_stage} onValueChange={(v) => update("lead_stage", v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {["new","contacted","qualified","appointment_scheduled","proposal_sent","invoice_sent","deposit_paid","project_active","won","lost"].map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div><Label>Inquiry Date &amp; Time</Label><Input type="datetime-local" value={form.inquiry_at} onChange={(e) => update("inquiry_at", e.target.value)} /></div>
+          <div>
+            <Label>Assigned Agent</Label>
+            <Select value={form.assigned_agent || "none"} onValueChange={(v) => update("assigned_agent", v === "none" ? "" : v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Unassigned</SelectItem>
+                {agents.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.is_owner ? " (you)" : ""}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="sm:col-span-2"><Label>Tags (comma separated)</Label><Input value={form.tags} onChange={(e) => update("tags", e.target.value)} placeholder="vip, hot, dubai" /></div>
+          <div className="sm:col-span-2"><Label>Notes</Label><Textarea rows={3} value={form.notes} onChange={(e) => update("notes", e.target.value)} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={submit} disabled={saving} className="gradient-brand border-0 text-white">{saving ? "Creating…" : "Create Lead"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+

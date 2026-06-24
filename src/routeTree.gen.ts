@@ -33,6 +33,7 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token'
+import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads.$id'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
@@ -51,6 +52,7 @@ import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
 import { Route as ApiPublicHooksEmailEventsRouteImport } from './routes/api/public/hooks/email-events'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
+import { Route as ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport } from './routes/api/public/workspaces/$workspaceId/lead-webhook'
 import { Route as ApiPublicV1ProposalsTokenRouteImport } from './routes/api/public/v1/proposals.$token'
 import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
 import { Route as ApiPublicTrackOpenIdRouteImport } from './routes/api/public/track/open.$id'
@@ -180,6 +182,11 @@ const PProposalsTokenRoute = PProposalsTokenRouteImport.update({
   path: '/p/proposals/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedLeadsIdRoute = AuthenticatedLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
   id: '/api/public/webhooks/twilio',
   path: '/api/public/webhooks/twilio',
@@ -283,6 +290,12 @@ const ApiPublicHooksDrainAiJobsRoute =
     path: '/api/public/hooks/drain-ai-jobs',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute =
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport.update({
+    id: '/api/public/workspaces/$workspaceId/lead-webhook',
+    path: '/api/public/workspaces/$workspaceId/lead-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1ProposalsTokenRoute =
   ApiPublicV1ProposalsTokenRouteImport.update({
     id: '/api/public/v1/proposals/$token',
@@ -352,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
@@ -379,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
+  '/api/public/workspaces/$workspaceId/lead-webhook': typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -403,6 +418,7 @@ export interface FileRoutesByTo {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
@@ -430,6 +446,7 @@ export interface FileRoutesByTo {
   '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
+  '/api/public/workspaces/$workspaceId/lead-webhook': typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -456,6 +473,7 @@ export interface FileRoutesById {
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/_authenticated/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
   '/api/public/hooks/email-events': typeof ApiPublicHooksEmailEventsRoute
@@ -483,6 +501,7 @@ export interface FileRoutesById {
   '/api/public/track/open/$id': typeof ApiPublicTrackOpenIdRoute
   '/api/public/v1/forms/$slug': typeof ApiPublicV1FormsSlugRoute
   '/api/public/v1/proposals/$token': typeof ApiPublicV1ProposalsTokenRoute
+  '/api/public/workspaces/$workspaceId/lead-webhook': typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -509,6 +528,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/portal/$token'
+    | '/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
@@ -536,6 +556,7 @@ export interface FileRouteTypes {
     | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
+    | '/api/public/workspaces/$workspaceId/lead-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -560,6 +581,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/portal/$token'
+    | '/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
@@ -587,6 +609,7 @@ export interface FileRouteTypes {
     | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
+    | '/api/public/workspaces/$workspaceId/lead-webhook'
   id:
     | '__root__'
     | '/'
@@ -612,6 +635,7 @@ export interface FileRouteTypes {
     | '/_authenticated/team'
     | '/_authenticated/workflows'
     | '/portal/$token'
+    | '/_authenticated/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
     | '/api/public/hooks/email-events'
@@ -639,6 +663,7 @@ export interface FileRouteTypes {
     | '/api/public/track/open/$id'
     | '/api/public/v1/forms/$slug'
     | '/api/public/v1/proposals/$token'
+    | '/api/public/workspaces/$workspaceId/lead-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -674,6 +699,7 @@ export interface RootRouteChildren {
   ApiPublicTrackOpenIdRoute: typeof ApiPublicTrackOpenIdRoute
   ApiPublicV1FormsSlugRoute: typeof ApiPublicV1FormsSlugRoute
   ApiPublicV1ProposalsTokenRoute: typeof ApiPublicV1ProposalsTokenRoute
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute: typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -846,6 +872,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PProposalsTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/leads/$id': {
+      id: '/_authenticated/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/leads/$id'
+      preLoaderRoute: typeof AuthenticatedLeadsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/api/public/webhooks/twilio': {
       id: '/api/public/webhooks/twilio'
       path: '/api/public/webhooks/twilio'
@@ -972,6 +1005,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/workspaces/$workspaceId/lead-webhook': {
+      id: '/api/public/workspaces/$workspaceId/lead-webhook'
+      path: '/api/public/workspaces/$workspaceId/lead-webhook'
+      fullPath: '/api/public/workspaces/$workspaceId/lead-webhook'
+      preLoaderRoute: typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/proposals/$token': {
       id: '/api/public/v1/proposals/$token'
       path: '/api/public/v1/proposals/$token'
@@ -1050,6 +1090,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
+  AuthenticatedLeadsIdRoute: typeof AuthenticatedLeadsIdRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -1071,6 +1112,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
+  AuthenticatedLeadsIdRoute: AuthenticatedLeadsIdRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -1114,17 +1156,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTrackOpenIdRoute: ApiPublicTrackOpenIdRoute,
   ApiPublicV1FormsSlugRoute: ApiPublicV1FormsSlugRoute,
   ApiPublicV1ProposalsTokenRoute: ApiPublicV1ProposalsTokenRoute,
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute:
+    ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

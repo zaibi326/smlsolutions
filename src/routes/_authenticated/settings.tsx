@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
 import { listApiKeys, createApiKey, revokeApiKey, listWebhooks, saveWebhook, deleteWebhook } from "@/lib/api-keys.functions";
+import { getWorkspaceWebhook, rotateWorkspaceWebhook } from "@/lib/leads.functions";
 import { getIntegrationHealth } from "@/lib/integration-health.functions";
 import { getBusinessProfile, saveBusinessProfile, testEscalationWebhook } from "@/lib/business.functions";
 
@@ -1376,6 +1377,53 @@ const HOOK_EVENTS = ["lead.created", "lead.qualified", "lead.stage_changed", "ap
 function WebhooksPanel() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["webhooks"], queryFn: () => listWebhooks(), refetchInterval: 8000 });
+  return (
+    <div className="space-y-4">
+      <LeadWebhookCard />
+      <WebhooksPanelBody list={list} qc={qc} />
+    </div>
+  );
+}
+
+function LeadWebhookCard() {
+  const qc = useQueryClient();
+  const wh = useQuery({ queryKey: ["workspace-webhook"], queryFn: () => getWorkspaceWebhook() });
+  const rotate = useServerFn(rotateWorkspaceWebhook);
+  const [busy, setBusy] = useState(false);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const url = wh.data ? `${origin}/api/public/workspaces/${wh.data.workspace_id}/lead-webhook` : "";
+  const example = wh.data
+    ? `curl -X POST "${url}" \\\n  -H "Content-Type: application/json" \\\n  -H "X-Webhook-Token: ${wh.data.token}" \\\n  -d '{"name":"Jane Doe","phone":"+971555555","email":"jane@example.com","company":"Acme","service":"Renovation","source":"website"}'`
+    : "";
+  const onRotate = async () => {
+    if (!confirm("Rotate token? Existing integrations using the old token will stop working.")) return;
+    setBusy(true);
+    try { await rotate(); qc.invalidateQueries({ queryKey: ["workspace-webhook"] }); toast.success("Token rotated"); }
+    catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <div>
+          <h3 className="font-display text-base font-semibold">Website Lead Webhook</h3>
+          <p className="text-xs text-muted-foreground">Per-workspace endpoint for website forms. Tenant-isolated by secret token.</p>
+        </div>
+        <Button variant="outline" size="sm" disabled={busy} onClick={onRotate}>Rotate token</Button>
+      </div>
+      {wh.isLoading && <div className="text-xs text-muted-foreground">Loading…</div>}
+      {wh.data && (
+        <div className="space-y-2 text-xs">
+          <div><Label className="text-[10px] uppercase">Endpoint URL</Label><Input readOnly value={url} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} /></div>
+          <div><Label className="text-[10px] uppercase">Secret token</Label><Input readOnly value={wh.data.token} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} /></div>
+          <details><summary className="cursor-pointer text-muted-foreground">Example request</summary><pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-[11px]">{example}</pre></details>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WebhooksPanelBody({ list, qc }: { list: any; qc: any }) {
   const save = useServerFn(saveWebhook);
   const del = useServerFn(deleteWebhook);
   const [url, setUrl] = useState("");
@@ -1394,6 +1442,8 @@ function WebhooksPanel() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     finally { setBusy(false); }
   };
+
+
 
   const toggle = (e: string) => setEvents(events.includes(e) ? events.filter(x => x !== e) : [...events, e]);
 
