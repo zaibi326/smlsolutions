@@ -734,3 +734,110 @@ function Reminders({ reminders }: { reminders: any[] }) {
     </div>
   );
 }
+
+function StatCard({ icon: Icon, label, value, accent }: { icon: any; label: string; value: number | string; accent?: string }) {
+  return (
+    <Card className="border-border/60">
+      <CardContent className="flex items-center gap-3 p-3">
+        <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary">
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+          <div className={cn("text-lg font-semibold tabular-nums", accent)}>{value}</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AddLeadDialog({ open, onOpenChange, agents, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; agents: any[]; onCreated: () => void }) {
+  const fn = useServerFn(createLead);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    name: "", phone: "", email: "", company_name: "", service_interest: "",
+    lead_source: "manual", notes: "", tags: "", assigned_agent: "",
+    lead_stage: "new", campaign_name: "",
+    inquiry_at: new Date().toISOString().slice(0, 16),
+  });
+  const update = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const submit = async () => {
+    if (!form.name.trim() || !form.phone.trim()) return toast.error("Name and phone are required");
+    setSaving(true);
+    try {
+      await fn({ data: {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim() || undefined,
+        company_name: form.company_name.trim() || undefined,
+        service_interest: form.service_interest.trim() || undefined,
+        lead_source: form.lead_source as any,
+        lead_stage: form.lead_stage,
+        notes: form.notes || undefined,
+        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        assigned_agent: form.assigned_agent || undefined,
+        campaign_name: form.campaign_name || undefined,
+        inquiry_at: form.inquiry_at ? new Date(form.inquiry_at).toISOString() : undefined,
+      }});
+      toast.success("Lead created");
+      onCreated();
+      onOpenChange(false);
+      setForm({ name: "", phone: "", email: "", company_name: "", service_interest: "", lead_source: "manual", notes: "", tags: "", assigned_agent: "", lead_stage: "new", campaign_name: "", inquiry_at: new Date().toISOString().slice(0, 16) });
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Add New Lead</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Jane Doe" /></div>
+          <div><Label>Phone Number *</Label><Input value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+971..." /></div>
+          <div><Label>Email Address</Label><Input type="email" value={form.email} onChange={(e) => update("email", e.target.value)} /></div>
+          <div><Label>Company Name</Label><Input value={form.company_name} onChange={(e) => update("company_name", e.target.value)} /></div>
+          <div><Label>Service Interested In</Label><Input value={form.service_interest} onChange={(e) => update("service_interest", e.target.value)} /></div>
+          <div>
+            <Label>Lead Source</Label>
+            <Select value={form.lead_source} onValueChange={(v) => update("lead_source", v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {LEAD_SOURCE_OPTIONS.map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Status</Label>
+            <Select value={form.lead_stage} onValueChange={(v) => update("lead_stage", v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {["new","contacted","qualified","appointment_scheduled","proposal_sent","invoice_sent","deposit_paid","project_active","won","lost"].map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div><Label>Inquiry Date &amp; Time</Label><Input type="datetime-local" value={form.inquiry_at} onChange={(e) => update("inquiry_at", e.target.value)} /></div>
+          <div>
+            <Label>Assigned Agent</Label>
+            <Select value={form.assigned_agent || "none"} onValueChange={(v) => update("assigned_agent", v === "none" ? "" : v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Unassigned</SelectItem>
+                {agents.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.is_owner ? " (you)" : ""}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="sm:col-span-2"><Label>Tags (comma separated)</Label><Input value={form.tags} onChange={(e) => update("tags", e.target.value)} placeholder="vip, hot, dubai" /></div>
+          <div className="sm:col-span-2"><Label>Notes</Label><Textarea rows={3} value={form.notes} onChange={(e) => update("notes", e.target.value)} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={submit} disabled={saving} className="gradient-brand border-0 text-white">{saving ? "Creating…" : "Create Lead"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
