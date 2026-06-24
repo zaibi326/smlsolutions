@@ -112,7 +112,7 @@ const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
   { to: "/invoices", icon: Receipt, label: "Invoices", roles: ["admin", "manager", "sales"] },
   { to: "/proposals", icon: FileText, label: "Proposals", roles: ["admin", "manager", "sales"] },
   { to: "/team", icon: Users2, label: "Team", roles: ["admin", "manager"] },
-  { to: "/admin", icon: ShieldCheck, label: "Admin Panel", roles: ["admin"] },
+  // Admin Panel — hidden from sidebar; access via direct URL /admin (admin role only)
   { to: "/settings", icon: SettingsIcon, label: "Settings", roles: ["admin"] },
 ];
 
