@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/accept-invite")({
   validateSearch: z.object({ token: z.string().optional() }),
-  head: () => ({ meta: [{ title: "Accept invite — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Accept invite — SML Solutions" }] }),
   component: AcceptInvitePage,
 });
 

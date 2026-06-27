@@ -12,7 +12,7 @@ import { FileText, Plus, Send, Sparkles, Trash2, Copy, Eye } from "lucide-react"
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/proposals")({
-  head: () => ({ meta: [{ title: "Proposals — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Proposals — SML Solutions" }] }),
   component: ProposalsPage,
 });
 

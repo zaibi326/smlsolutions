@@ -28,7 +28,7 @@ import { toast } from "sonner";
 const usersOpts = queryOptions({ queryKey: ["admin-users"], queryFn: () => listAdminUsers() });
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin Panel — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Admin Panel — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(usersOpts),
   component: AdminPanel,
 });

@@ -153,7 +153,7 @@ function AuthenticatedLayout() {
             <span className="grid h-8 w-8 place-items-center rounded-lg gradient-brand text-white">
               <MessageSquare className="h-4 w-4" />
             </span>
-            Inboxly
+            SML Solutions
           </Link>
           <button className="lg:hidden" onClick={() => setOpen(false)}>
             <X className="h-5 w-5" />
@@ -214,7 +214,7 @@ function AuthenticatedLayout() {
             <Menu className="h-5 w-5" />
           </Button>
           <Link to="/inbox" className="font-display text-base font-semibold lg:hidden">
-            Inboxly
+            SML Solutions
           </Link>
           <div className="ml-auto flex items-center gap-2">
             <CommandPalette />

@@ -64,7 +64,7 @@ export const testEscalationWebhook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ url: z.string().trim().url().max(500) }).parse(d))
   .handler(async ({ data }) => {
-    const text = `✅ *Inboxly SLA digest test* — webhook is wired correctly. You'll receive stalled-lead summaries here.`;
+    const text = `✅ *SML Solutions SLA digest test* — webhook is wired correctly. You'll receive stalled-lead summaries here.`;
     const started = Date.now();
     try {
       const res = await fetch(data.url, {

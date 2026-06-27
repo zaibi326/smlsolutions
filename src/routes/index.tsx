@@ -48,7 +48,7 @@ export const Route = createFileRoute("/")({
     meta: [
       {
         title:
-          "Inboxly — Business Agent Operating System for Agencies, Consultants & Service Firms",
+          "SML Solutions — Business Agent Operating System for Agencies, Consultants & Service Firms",
       },
       {
         name: "description",
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:title",
-        content: "Inboxly — Your Business Agent, always on duty",
+        content: "SML Solutions — Your Business Agent, always on duty",
       },
       {
         property: "og:description",
@@ -146,7 +146,7 @@ const ROLES = [
 ];
 
 const TESTIMONIALS = [
-  { n: "Sara K.", r: "Managing Partner, Tax Advisory", q: "We replaced three tools with Inboxly. Our Appointment Agent alone books 40+ qualified meetings a week." },
+  { n: "Sara K.", r: "Managing Partner, Tax Advisory", q: "We replaced three tools with SML Solutions. Our Appointment Agent alone books 40+ qualified meetings a week." },
   { n: "Daniel M.", r: "Founder, ERP Consulting", q: "Our Lead Agent qualifies WhatsApp inbound in seconds. Close rate up 32% this quarter." },
   { n: "Aisha R.", r: "Operations Lead, Agency", q: "Project Agent keeps every client deliverable visible. Manager dashboard is a game-changer." },
 ];
@@ -154,7 +154,7 @@ const TESTIMONIALS = [
 const FAQS = [
   { q: "How does WhatsApp Automation work?", a: "Connect Meta Cloud API or Twilio WhatsApp. Sales and Support Agents handle conversations 24/7 with human handoff when needed." },
   { q: "Can I manage leads from multiple sources?", a: "Yes — WhatsApp, web forms, Meta Lead Ads, LinkedIn Lead Gen and the public API all flow into one pipeline." },
-  { q: "Does Inboxly handle appointments and calendars?", a: "Appointment Agent syncs with Google and Outlook, proposes slots and sends reminders automatically." },
+  { q: "Does SML Solutions handle appointments and calendars?", a: "Appointment Agent syncs with Google and Outlook, proposes slots and sends reminders automatically." },
   { q: "How do projects and team management work?", a: "Project Agent tracks milestones, tasks, deadlines and assignments. Managers get a live dashboard across all engagements." },
   { q: "What integrations are supported?", a: "Meta WhatsApp, Twilio WhatsApp/SMS, Google & Outlook Calendar, SMTP, Webhooks, Public API, LinkedIn and Facebook Lead Forms." },
   { q: "How does role-based team access work?", a: "Admin, Manager, Salesperson and Team Member roles control what each user can see, edit and assign." },
@@ -170,7 +170,7 @@ function Landing() {
             <span className="grid h-8 w-8 place-items-center rounded-lg gradient-brand text-white">
               <MessageSquare className="h-4 w-4" />
             </span>
-            Inboxly
+            SML Solutions
           </Link>
           <nav className="hidden items-center gap-8 text-sm text-muted-foreground lg:flex">
             <a href="#features" className="hover:text-foreground">Features</a>
@@ -626,7 +626,7 @@ function Landing() {
       </section>
 
       <footer className="border-t border-border/60 py-10 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Inboxly — Business Agent Operating System for modern service firms.
+        © {new Date().getFullYear()} SML Solutions — Business Agent Operating System for modern service firms.
       </footer>
     </div>
   );

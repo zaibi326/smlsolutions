@@ -36,7 +36,7 @@ const settingsOpts = queryOptions({ queryKey: ["settings"], queryFn: () => getSe
 const logsOpts = queryOptions({ queryKey: ["provider-logs"], queryFn: () => getLogs(), refetchInterval: 5000 });
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: "Settings — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Settings — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(settingsOpts),
   component: SettingsPage,
 });
@@ -46,7 +46,7 @@ const AI_PROVIDERS = [
   { value: "openai", label: "OpenAI" },
   { value: "openrouter", label: "OpenRouter" },
   { value: "anthropic", label: "Anthropic Claude" },
-  { value: "google", label: "Google Gemini (via Inboxly)" },
+  { value: "google", label: "Google Gemini (via SML Solutions)" },
 ];
 
 const MODELS_BY_PROVIDER: Record<string, { value: string; label: string }[]> = {
@@ -150,7 +150,7 @@ function SettingsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("providers");
   const [testTo, setTestTo] = useState("");
-  const [testBody, setTestBody] = useState("Hi from Inboxly 👋");
+  const [testBody, setTestBody] = useState("Hi from SML Solutions 👋");
 
   const webhookUrl = typeof window !== "undefined"
     ? `${window.location.origin}/api/public/webhooks/${provider}`
@@ -348,7 +348,7 @@ function SettingsPage() {
                       "In WhatsApp → API Setup, copy the Phone Number ID and WhatsApp Business Account ID",
                       "Generate a permanent System User Access Token with whatsapp_business_messaging + whatsapp_business_management",
                       "Set a Webhook Verify Token of your choice and paste the webhook URL shown below into Meta",
-                      "Paste all values back into Inboxly and press Test connection",
+                      "Paste all values back into SML Solutions and press Test connection",
                     ]}
                   />
                   <StatusBadge status={s.meta_status} />
@@ -448,7 +448,7 @@ function SettingsPage() {
                       "Go to Messaging → Try it out → Send a WhatsApp message (sandbox) OR provision a WhatsApp-enabled sender",
                       "Copy the Account SID and an Auth Token (or restricted API Key with Messaging scope)",
                       "Copy your WhatsApp sender number (e.g. +14155238886 for the sandbox)",
-                      "Paste all three values back into Inboxly and press Test connection",
+                      "Paste all three values back into SML Solutions and press Test connection",
                     ]}
                   />
                   <StatusBadge status={s.twilio_wa_status} />
@@ -515,14 +515,14 @@ function SettingsPage() {
                       "Create an Auth Token or restricted API Key with Messaging permissions",
                       "Buy or pick an SMS-capable phone number under Phone Numbers → Active numbers",
                       "Enable SMS Pumping Protection and review SMS Geo Permissions before going live",
-                      "Paste Account SID, Auth Token and sender number back into Inboxly",
+                      "Paste Account SID, Auth Token and sender number back into SML Solutions",
                     ]}
                   />
                   <StatusBadge status={s.twilio_status} />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Optional fallback channel — independent from Twilio WhatsApp. When configured and enabled, Inboxly falls back to SMS after both WhatsApp channels fail.
+                Optional fallback channel — independent from Twilio WhatsApp. When configured and enabled, SML Solutions falls back to SMS after both WhatsApp channels fail.
               </p>
 
               <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
@@ -904,7 +904,7 @@ const PROVIDER_SPECS: ProviderSpec[] = [
       "Create OAuth 2.0 Client credentials (Web application)",
       "Add the redirect URI shown above to Authorized redirect URIs",
       "Copy the Client ID and Client Secret",
-      "Paste both back into Inboxly and complete the OAuth flow",
+      "Paste both back into SML Solutions and complete the OAuth flow",
     ],
   },
   {
@@ -929,7 +929,7 @@ const PROVIDER_SPECS: ProviderSpec[] = [
       "Generate a Client Secret under Certificates & secrets",
       "Grant Calendars.ReadWrite + offline_access API permissions and admin-consent if required",
       "Copy the Application (Client) ID, Tenant ID and Secret Value",
-      "Paste them back into Inboxly and complete the OAuth flow",
+      "Paste them back into SML Solutions and complete the OAuth flow",
     ],
   },
   {
@@ -954,7 +954,7 @@ const PROVIDER_SPECS: ProviderSpec[] = [
       "Generate a long-lived Page Access Token",
       "Copy your Facebook Page ID and (optional) Instagram Business Account ID",
       "Set a Webhook Verify Token of your choice and paste the webhook URL above into Meta",
-      "Paste all credentials back into Inboxly and press Test connection",
+      "Paste all credentials back into SML Solutions and press Test connection",
     ],
   },
   {
@@ -999,7 +999,7 @@ function IntegrationsPanel() {
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-dashed bg-secondary/30 p-4 text-xs text-muted-foreground">
-        <strong className="text-foreground">Optional integrations.</strong> Inboxly fully works without these.
+        <strong className="text-foreground">Optional integrations.</strong> SML Solutions fully works without these.
         Connect when you're ready — credentials are stored encrypted per workspace and never leave the server.
       </div>
 
@@ -1036,11 +1036,11 @@ function IntegrationsPanel() {
 const EMAIL_SMTP_SPEC: ProviderSpec = {
   id: "email_smtp",
   title: "Email · SMTP",
-  description: "Powers appointment confirmations, reminders, follow-ups, onboarding, completion notifications and admin alerts. Configured once, used everywhere across Inboxly.",
+  description: "Powers appointment confirmations, reminders, follow-ups, onboarding, completion notifications and admin alerts. Configured once, used everywhere across SML Solutions.",
   icon: Mail,
   brandClass: "from-primary/15 to-primary/5 text-primary",
   fields: [
-    { key: "sender_name", label: "Sender Name", placeholder: "Inboxly Notifications" },
+    { key: "sender_name", label: "Sender Name", placeholder: "SML Solutions Notifications" },
     { key: "sender_email", label: "Sender Email", placeholder: "notify@yourdomain.com" },
     { key: "smtp_host", label: "SMTP Host", placeholder: "smtp.gmail.com" },
     { key: "smtp_port", label: "SMTP Port", placeholder: "587", type: "number", hint: "587 for TLS, 465 for SSL" },
@@ -1055,7 +1055,7 @@ const EMAIL_SMTP_SPEC: ProviderSpec = {
     "For Gmail: enable 2-Step Verification and create an App Password",
     "For other providers: find SMTP host, port and credentials in your mailbox settings",
     "Use port 587 with TLS, or 465 with SSL",
-    "Paste the values back into Inboxly and press Test connection",
+    "Paste the values back into SML Solutions and press Test connection",
   ],
 };
 
@@ -1112,7 +1112,7 @@ function CredentialsHelpDialog({
           <DialogTitle>Get credentials for {title}</DialogTitle>
           <DialogDescription>
             We'll open the developer console in a new browser tab. Follow these steps,
-            then paste the values back into Inboxly.
+            then paste the values back into SML Solutions.
           </DialogDescription>
         </DialogHeader>
         {steps.length > 0 && (
@@ -1326,7 +1326,7 @@ function ApiKeysPanel() {
     <div className="rounded-xl border bg-card p-6 space-y-4">
       <div>
         <h2 className="font-display text-lg font-semibold flex items-center gap-2"><KeyRound className="h-5 w-5 text-primary" />API Keys</h2>
-        <p className="text-sm text-muted-foreground">Let external systems push leads into Inboxly via the public API. Use the <code className="rounded bg-secondary px-1">X-API-Key</code> header on <code className="rounded bg-secondary px-1">POST /api/public/v1/leads</code> and <code className="rounded bg-secondary px-1">/api/public/v1/events</code>.</p>
+        <p className="text-sm text-muted-foreground">Let external systems push leads into SML Solutions via the public API. Use the <code className="rounded bg-secondary px-1">X-API-Key</code> header on <code className="rounded bg-secondary px-1">POST /api/public/v1/leads</code> and <code className="rounded bg-secondary px-1">/api/public/v1/events</code>.</p>
       </div>
 
       {newToken && (
@@ -1687,7 +1687,7 @@ function NotificationsPanel() {
               <span className="rounded-full border px-2 py-0.5 text-[10px] font-normal uppercase tracking-wide text-muted-foreground">Optional</span>
             </div>
             <div className="text-xs text-muted-foreground">
-              Inboxly already sends escalation alerts via the <strong>in-app notification center</strong>, <strong>email</strong>, and <strong>WhatsApp</strong>. This webhook is only needed if you also want a copy posted to Slack, Teams or Zapier. Leave blank to skip.
+              SML Solutions already sends escalation alerts via the <strong>in-app notification center</strong>, <strong>email</strong>, and <strong>WhatsApp</strong>. This webhook is only needed if you also want a copy posted to Slack, Teams or Zapier. Leave blank to skip.
             </div>
 
             <div className="flex gap-2">

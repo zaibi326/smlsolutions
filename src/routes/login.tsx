@@ -18,7 +18,7 @@ import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Sign in — SML Solutions" }] }),
   component: Login,
 });
 
@@ -127,7 +127,7 @@ function Login() {
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/15 backdrop-blur">
             <MessageSquare className="h-4 w-4" />
           </span>
-          Inboxly
+          SML Solutions
         </div>
 
         <div className="relative mt-12 max-w-xl">
@@ -166,7 +166,7 @@ function Login() {
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
               </div>
               <span className="text-[10px] uppercase tracking-wider text-white/50">
-                Inboxly · Dashboard
+                SML Solutions · Dashboard
               </span>
               <span className="text-[10px] text-emerald-300">● Live</span>
             </div>
@@ -201,7 +201,7 @@ function Login() {
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15">
             <MessageSquare className="h-4 w-4" />
           </span>
-          Inboxly
+          SML Solutions
         </div>
         <h2 className="mt-4 font-display text-2xl font-bold">
           Turn Every Inquiry Into a Customer.
@@ -301,7 +301,7 @@ function Login() {
               {loading
                 ? "Please wait…"
                 : mode === "signin"
-                  ? "Sign in to Inboxly"
+                  ? "Sign in to SML Solutions"
                   : "Create free account"}
             </Button>
           </form>

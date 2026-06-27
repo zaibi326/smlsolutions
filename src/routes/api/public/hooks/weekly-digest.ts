@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/public/hooks/weekly-digest")({
             const supportEmail = (profile.data as any)?.support_email;
             if (supportEmail) {
               await sendOwnerEmail(ownerId, supportEmail, "Weekly staff update reminder", {
-                text: `${body}\n\nOpen Inboxly → Team to request updates and review the dashboard.`,
+                text: `${body}\n\nOpen SML Solutions → Team to request updates and review the dashboard.`,
               });
             }
             managerNudges++;

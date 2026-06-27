@@ -13,7 +13,7 @@ import { initials, formatRelativeTime } from "@/lib/format";
 import { format } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated/leads/$id")({
-  head: () => ({ meta: [{ title: "Lead Detail — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Lead Detail — SML Solutions" }] }),
   component: LeadDetailPage,
 });
 

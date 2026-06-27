@@ -35,7 +35,7 @@ const analyticsOpts = queryOptions({ queryKey: ["lead-analytics"], queryFn: () =
 const agentsOpts = queryOptions({ queryKey: ["assignable-agents"], queryFn: () => listAssignableAgents() });
 
 export const Route = createFileRoute("/_authenticated/contacts")({
-  head: () => ({ meta: [{ title: "Leads & Contacts — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Leads & Contacts — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: ContactsPage,
 });

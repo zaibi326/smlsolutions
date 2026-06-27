@@ -20,7 +20,7 @@ import { toast } from "sonner";
 const opts = queryOptions({ queryKey: ["business-profile"], queryFn: () => getBusinessProfile() });
 
 export const Route = createFileRoute("/_authenticated/business")({
-  head: () => ({ meta: [{ title: "Business Profile — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Business Profile — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: BusinessPage,
 });

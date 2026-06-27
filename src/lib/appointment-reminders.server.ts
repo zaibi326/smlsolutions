@@ -339,9 +339,9 @@ export async function runEscalations() {
     const p: any = prof ?? {};
     const prefs = (p.notification_prefs ?? {}) as Record<string, boolean>;
     const count = items.length;
-    const subject = `🚨 Inboxly: ${count} stalled lead${count === 1 ? "" : "s"} need attention`;
+    const subject = `🚨 SML Solutions: ${count} stalled lead${count === 1 ? "" : "s"} need attention`;
     const lines = items.slice(0, 20).map((i) => `• ${i.name} — ${i.phone}`).join("\n");
-    const plain = `${count} lead${count === 1 ? " has" : "s have"} exhausted all automated follow-ups and need manual outreach:\n\n${lines}\n\nOpen Inboxly → Contacts to take action.`;
+    const plain = `${count} lead${count === 1 ? " has" : "s have"} exhausted all automated follow-ups and need manual outreach:\n\n${lines}\n\nOpen SML Solutions → Contacts to take action.`;
 
     // 1) Email to support inbox (default on; opt-out via email_escalation=false)
     if (p.support_email && prefs.email_escalation !== false) {
@@ -352,7 +352,7 @@ export async function runEscalations() {
     // 2) WhatsApp to owner phone (best-effort; silent if WA not configured)
     if (p.phone) {
       try {
-        await sendOwnerWhatsApp(ownerId, p.phone, `🚨 Inboxly SLA digest — ${count} stalled lead${count === 1 ? "" : "s"}:\n${lines}`);
+        await sendOwnerWhatsApp(ownerId, p.phone, `🚨 SML Solutions SLA digest — ${count} stalled lead${count === 1 ? "" : "s"}:\n${lines}`);
         waSent++;
       } catch (e) {
         console.warn("[escalations] WA digest skipped:", (e as Error).message);
@@ -362,7 +362,7 @@ export async function runEscalations() {
     // 3) OPTIONAL external webhook (Slack/Teams/Zapier compatible).
     const url = p.escalation_webhook_url as string | undefined;
     if (url) {
-      const text = `🚨 *Inboxly SLA digest* — ${count} stalled lead${count === 1 ? "" : "s"} need manual outreach\n${items.slice(0, 20).map((i) => `• *${i.name}* — ${i.phone}`).join("\n")}`;
+      const text = `🚨 *SML Solutions SLA digest* — ${count} stalled lead${count === 1 ? "" : "s"} need manual outreach\n${items.slice(0, 20).map((i) => `• *${i.name}* — ${i.phone}`).join("\n")}`;
       try {
         await fetch(url, {
           method: "POST",
