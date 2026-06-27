@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import smlLogo from "@/assets/sml-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 
