@@ -166,9 +166,9 @@ function Landing() {
     <div className="min-h-screen bg-background">
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <Link to="/" className="flex items-center font-display text-lg font-semibold">
-            <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto" />
+        <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6">
+          <Link to="/" className="flex min-w-0 items-center font-display text-lg font-semibold">
+            <img src={smlLogo} alt="SML Solutions" className="h-16 w-auto max-w-[14rem] object-contain" />
           </Link>
 
           <nav className="hidden items-center gap-8 text-sm text-muted-foreground lg:flex">
