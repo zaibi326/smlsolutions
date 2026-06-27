@@ -151,7 +151,7 @@ function AuthenticatedLayout() {
             to="/inbox"
             className="flex items-center gap-2 font-display text-base font-semibold"
           >
-            <img src={smlLogo} alt="SML Solutions" className="h-12 w-auto" />
+            <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto" />
           </Link>
           <button className="lg:hidden" onClick={() => setOpen(false)}>
             <X className="h-5 w-5" />
@@ -213,7 +213,7 @@ function AuthenticatedLayout() {
             <Menu className="h-5 w-5" />
           </Button>
           <Link to="/inbox" className="flex items-center lg:hidden">
-            <img src={smlLogo} alt="SML Solutions" className="h-10 w-auto" />
+            <img src={smlLogo} alt="SML Solutions" className="h-16 w-auto" />
           </Link>
 
           <div className="ml-auto flex items-center gap-2">
