@@ -14,11 +14,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import smlLogo from "@/assets/sml-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Sign in — SML Solutions" }] }),
   component: Login,
 });
 
@@ -123,12 +124,10 @@ function Login() {
         <div className="pointer-events-none absolute -bottom-40 -right-20 h-[28rem] w-[28rem] rounded-full bg-[oklch(0.70_0.18_220)] opacity-20 blur-3xl" />
         <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:32px_32px]" />
 
-        <div className="relative flex items-center gap-2 font-display text-lg font-semibold">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/15 backdrop-blur">
-            <MessageSquare className="h-4 w-4" />
-          </span>
-          Inboxly
+        <div className="relative flex items-center font-display text-lg font-semibold">
+          <img src={smlLogo} alt="SML Solutions" className="h-10 w-auto brightness-0 invert" />
         </div>
+
 
         <div className="relative mt-12 max-w-xl">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur">
@@ -166,7 +165,7 @@ function Login() {
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
               </div>
               <span className="text-[10px] uppercase tracking-wider text-white/50">
-                Inboxly · Dashboard
+                SML Solutions · Dashboard
               </span>
               <span className="text-[10px] text-emerald-300">● Live</span>
             </div>
@@ -197,12 +196,10 @@ function Login() {
 
       {/* Mobile compact stats strip */}
       <div className="lg:hidden bg-gradient-to-br from-[oklch(0.28_0.16_265)] to-[oklch(0.16_0.10_275)] px-6 py-8 text-white">
-        <div className="flex items-center gap-2 font-display text-lg font-semibold">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15">
-            <MessageSquare className="h-4 w-4" />
-          </span>
-          Inboxly
+        <div className="flex items-center font-display text-lg font-semibold">
+          <img src={smlLogo} alt="SML Solutions" className="h-9 w-auto brightness-0 invert" />
         </div>
+
         <h2 className="mt-4 font-display text-2xl font-bold">
           Turn Every Inquiry Into a Customer.
         </h2>
@@ -301,7 +298,7 @@ function Login() {
               {loading
                 ? "Please wait…"
                 : mode === "signin"
-                  ? "Sign in to Inboxly"
+                  ? "Sign in to SML Solutions"
                   : "Create free account"}
             </Button>
           </form>

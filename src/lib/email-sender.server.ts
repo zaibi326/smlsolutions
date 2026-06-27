@@ -34,7 +34,7 @@ export async function sendEmailWithIntegration(args: SendEmailArgs) {
     throw new Error("SMTP integration not configured");
   }
   const transport = buildTransport(cfg);
-  const fromName = cfg.sender_name ? String(cfg.sender_name) : "Inboxly";
+  const fromName = cfg.sender_name ? String(cfg.sender_name) : "SML Solutions";
   const fromEmail = String(cfg.sender_email);
   const info = await transport.sendMail({
     from: `"${fromName}" <${fromEmail}>`,

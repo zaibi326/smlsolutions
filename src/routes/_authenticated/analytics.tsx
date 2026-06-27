@@ -15,7 +15,7 @@ const crmOpts = queryOptions({ queryKey: ["crm-analytics"], queryFn: () => getCr
 const deepOpts = queryOptions({ queryKey: ["deep-analytics"], queryFn: () => getDeepAnalytics() });
 
 export const Route = createFileRoute("/_authenticated/analytics")({
-  head: () => ({ meta: [{ title: "Analytics — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Analytics — SML Solutions" }] }),
   loader: ({ context }) => Promise.all([
     context.queryClient.ensureQueryData(opts),
     context.queryClient.ensureQueryData(crmOpts),

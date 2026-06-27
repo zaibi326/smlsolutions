@@ -19,7 +19,7 @@ const opts = queryOptions({ queryKey: ["team"], queryFn: () => listTeam() });
 const activityOpts = queryOptions({ queryKey: ["team-activity"], queryFn: () => listActivity() });
 
 export const Route = createFileRoute("/_authenticated/team")({
-  head: () => ({ meta: [{ title: "Team — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Team — SML Solutions" }] }),
   loader: ({ context }) => Promise.all([
     context.queryClient.ensureQueryData(opts),
     context.queryClient.ensureQueryData(activityOpts),

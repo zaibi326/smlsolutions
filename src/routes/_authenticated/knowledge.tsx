@@ -19,7 +19,7 @@ const opts = queryOptions({
 
 export const Route = createFileRoute("/_authenticated/knowledge")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Knowledge Base — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Knowledge Base — SML Solutions" }] }),
   component: KnowledgePage,
 });
 

@@ -39,7 +39,7 @@ const contactsOpts = queryOptions({ queryKey: ["contacts"], queryFn: () => listC
 const staleOpts = queryOptions({ queryKey: ["stale-leads"], queryFn: () => listStaleLeads(), refetchInterval: 60000 });
 
 export const Route = createFileRoute("/_authenticated/reminders")({
-  head: () => ({ meta: [{ title: "Reminders — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Reminders — SML Solutions" }] }),
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(remOpts),

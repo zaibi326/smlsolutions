@@ -24,7 +24,7 @@ import { downloadCsv } from "@/lib/csv-download";
 const opts = queryOptions({ queryKey: ["pipeline"], queryFn: () => listPipeline() });
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
-  head: () => ({ meta: [{ title: "Pipeline — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Pipeline — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: PipelinePage,
 });

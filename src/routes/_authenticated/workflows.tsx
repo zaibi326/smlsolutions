@@ -85,7 +85,7 @@ function TemplatesGallery() {
 }
 
 export const Route = createFileRoute("/_authenticated/workflows")({
-  head: () => ({ meta: [{ title: "Workflows — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Workflows — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
   component: WorkflowsPage,
 });

@@ -29,7 +29,7 @@ import { toast } from "sonner";
 const convosOpts = queryOptions({ queryKey: ["conversations"], queryFn: () => listConversations() });
 
 export const Route = createFileRoute("/_authenticated/inbox")({
-  head: () => ({ meta: [{ title: "Inbox — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Inbox — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(convosOpts),
   component: InboxPage,
 });

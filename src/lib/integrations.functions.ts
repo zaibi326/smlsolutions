@@ -134,8 +134,8 @@ export const testIntegration = createServerFn({ method: "POST" })
         await sendEmailWithIntegration({
           cfg,
           to: testTo,
-          subject: "Inboxly SMTP test ✓",
-          text: "Your SMTP integration is configured correctly. You can now receive automated notifications from Inboxly.",
+          subject: "SML Solutions SMTP test ✓",
+          text: "Your SMTP integration is configured correctly. You can now receive automated notifications from SML Solutions.",
         });
       } else if (data.provider === "calendly") {
         if (!cfg.personal_access_token) throw new Error("Add your Calendly Personal Access Token");

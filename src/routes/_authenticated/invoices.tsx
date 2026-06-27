@@ -12,7 +12,7 @@ import { Plus, Trash2, Send, ExternalLink, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/invoices")({
-  head: () => ({ meta: [{ title: "Invoices — Inboxly" }] }),
+  head: () => ({ meta: [{ title: "Invoices — SML Solutions" }] }),
   component: InvoicesPage,
 });
 
