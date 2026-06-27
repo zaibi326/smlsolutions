@@ -166,12 +166,10 @@ function Landing() {
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <Link to="/" className="flex items-center gap-2 font-display text-lg font-semibold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg gradient-brand text-white">
-              <MessageSquare className="h-4 w-4" />
-            </span>
-            SML Solutions
+          <Link to="/" className="flex items-center font-display text-lg font-semibold">
+            <img src={smlLogo} alt="SML Solutions" className="h-9 w-auto" />
           </Link>
+
           <nav className="hidden items-center gap-8 text-sm text-muted-foreground lg:flex">
             <a href="#features" className="hover:text-foreground">Features</a>
             <a href="#workflow" className="hover:text-foreground">Workflow</a>

@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import smlLogo from "@/assets/sml-logo.png";
 import { getMyRole, type AppRole } from "@/lib/me.functions";
 import {
   MessageSquare,
