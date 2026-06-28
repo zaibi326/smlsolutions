@@ -181,6 +181,89 @@ function Dashboard() {
         </div>
       )}
 
+      {/* My Work — per-user team dashboard */}
+      <div className="mt-6">
+        <h2 className="mb-3 font-display text-lg font-semibold">My work</h2>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Card className="p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+              <ListTodo className="h-4 w-4 text-violet-500" /> Assigned tasks
+              <Badge variant="secondary" className="ml-auto text-[10px]">{myWork.data?.tasks.length ?? 0}</Badge>
+            </div>
+            {(myWork.data?.tasks.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">No open tasks assigned to you.</p>
+            ) : (
+              <ul className="space-y-2">
+                {myWork.data!.tasks.slice(0, 8).map((t: any) => (
+                  <li key={t.id} className="rounded-md border border-border bg-background p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium">{t.title}</span>
+                      {t.overdue ? (
+                        <Badge variant="destructive" className="text-[10px]">Overdue</Badge>
+                      ) : t.due_date ? (
+                        <Badge variant="outline" className="text-[10px]">{t.due_date}</Badge>
+                      ) : null}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground truncate">{t.project_name}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card className="p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+              <Target className="h-4 w-4 text-amber-500" /> Upcoming deadlines
+              <Badge variant="secondary" className="ml-auto text-[10px]">{myWork.data?.projectDeadlines.length ?? 0}</Badge>
+            </div>
+            {(myWork.data?.projectDeadlines.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">No upcoming project deadlines (next 14 days).</p>
+            ) : (
+              <ul className="space-y-2">
+                {myWork.data!.projectDeadlines.map((p: any) => (
+                  <li key={p.id} className="rounded-md border border-border bg-background p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium">{p.name}</span>
+                      <Badge variant="outline" className="text-[10px]">{p.due_date}</Badge>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">{p.status} • {p.priority}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card className="p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+              <CalendarDays className="h-4 w-4 text-blue-500" /> Meeting schedule
+              <Badge variant="secondary" className="ml-auto text-[10px]">{myWork.data?.appointments.length ?? 0}</Badge>
+            </div>
+            {(myWork.data?.appointments.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">No appointments in the next 7 days.</p>
+            ) : (
+              <ul className="space-y-2">
+                {myWork.data!.appointments.map((a: any) => (
+                  <li key={a.id} className="rounded-md border border-border bg-background p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium">{a.title || "Meeting"}</span>
+                      <Badge variant="outline" className="text-[10px]">{a.status}</Badge>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {new Date(a.scheduled_at).toLocaleString()} • {a.customer_name || "—"}
+                    </div>
+                    {a.external_url && (
+                      <a href={a.external_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary hover:underline">Join link</a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
+
+
+
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="p-4 lg:col-span-2">
