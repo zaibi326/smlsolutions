@@ -20,6 +20,23 @@ async function getAgentContact(agentUserId: string | null | undefined): Promise<
   } catch { return null; }
 }
 
+// Send to assigned agent across SMS + WhatsApp + Email in parallel.
+async function notifyAgentRouted(ownerId: string, agentUserId: string | null | undefined, subject: string, body: string, contactId?: string | null) {
+  const agent = await getAgentContact(agentUserId);
+  if (!agent?.email && !agent?.phone) return;
+  try {
+    await sendOwnerMessageRouted({
+      ownerId,
+      contactId: contactId ?? null,
+      to: { phone: agent.phone, email: agent.email },
+      subject,
+      body,
+    });
+  } catch (e) {
+    console.warn("[reminders] agent notify failed:", (e as Error).message);
+  }
+}
+
 // Translate a canned English reminder body into the contact's stored language.
 // Returns the original text if the contact has no language signal.
 async function localizeForContact(
@@ -73,6 +90,15 @@ export async function runAppointmentReminders() {
     .lte("scheduled_at", in1h)
     .limit(50);
 
+  // --- 0h "at appointment time" reminders: scheduled within ±5 minutes of now, not yet sent
+  const { data: due0 } = await supabaseAdmin.from("appointments")
+    .select("id, owner_id, contact_id, customer_phone, customer_email, customer_name, scheduled_at, title, external_url, metadata")
+    .in("status", ["requested", "confirmed"])
+    .is("reminder_sent_at_time_at", null)
+    .gte("scheduled_at", new Date(now - 5 * 60 * 1000).toISOString())
+    .lte("scheduled_at", new Date(now + 5 * 60 * 1000).toISOString())
+    .limit(50);
+
   // --- Post-meeting follow-ups: completed >=2h ago, follow-up reminder not yet created
   const { data: dueFollowup } = await supabaseAdmin.from("appointments")
     .select("id, owner_id, customer_name, customer_phone, customer_email, contact_id, scheduled_at, title, notes, outcome, outcome_notes")
@@ -81,10 +107,10 @@ export async function runAppointmentReminders() {
     .lte("scheduled_at", past2h)
     .limit(50);
 
-  let sent24 = 0, sent1 = 0, followups = 0, agentNotified = 0;
+  let sent24 = 0, sent1 = 0, sent0 = 0, followups = 0, agentNotified = 0;
 
   // Helper: find assigned agent for an appointment via its contact.
-  async function notifyAgent(a: any, kind: "24h" | "1h", whenStr: string) {
+  async function notifyAgent(a: any, kind: "24h" | "1h" | "at_time", whenStr: string) {
     if (!a.contact_id) return;
     const { data: c } = await supabaseAdmin.from("contacts")
       .select("assigned_agent").eq("id", a.contact_id).maybeSingle();
@@ -93,18 +119,17 @@ export async function runAppointmentReminders() {
     const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
     const subj = kind === "24h"
       ? `Tomorrow: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`
-      : `Starting soon: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`;
-    const text = `${kind === "24h" ? "Reminder" : "Quick reminder"}: you have ${a.title || "a meeting"} with ${a.customer_name || a.customer_phone || "customer"} ${kind === "24h" ? "tomorrow" : "soon"} at ${whenStr}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}${a.customer_phone ? `\nPhone: ${a.customer_phone}` : ""}${a.customer_email ? `\nEmail: ${a.customer_email}` : ""}`;
-    const agent = await getAgentContact(agentId);
-    if (agent?.email) {
-      await sendOwnerEmail(a.owner_id, agent.email, subj, { text });
-    }
-    if (agent?.phone) {
-      try { await sendOwnerWhatsApp(a.owner_id, agent.phone, text); } catch {}
-    }
+      : kind === "1h"
+        ? `Starting soon: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`
+        : `🔔 Now: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`;
+    const lead = kind === "24h" ? "Reminder" : kind === "1h" ? "Quick reminder" : "Meeting starting NOW";
+    const whenLabel = kind === "24h" ? "tomorrow" : kind === "1h" ? "soon" : "now";
+    const text = `${lead}: you have ${a.title || "a meeting"} with ${a.customer_name || a.customer_phone || "customer"} ${whenLabel} at ${whenStr}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}${a.customer_phone ? `\nPhone: ${a.customer_phone}` : ""}${a.customer_email ? `\nEmail: ${a.customer_email}` : ""}`;
+    // Route through SMS + WhatsApp + Email in parallel for the agent.
+    await notifyAgentRouted(a.owner_id, agentId, subj, text, a.contact_id);
     await emitNotification({
       ownerId: a.owner_id,
-      type: kind === "1h" ? "appointment_booked" : "appointment_booked",
+      type: "appointment_booked",
       title: subj,
       body: text.slice(0, 500),
       link: `/appointments?focus=${a.id}`,
@@ -172,6 +197,33 @@ export async function runAppointmentReminders() {
       .update({ reminder_sent_1h_at: nowIso }).eq("id", a.id);
     sent1++;
   }
+
+  // --- 0h "at appointment time": send customer the join link and alert the agent.
+  for (const a of due0 ?? []) {
+    if (a.scheduled_at) {
+      const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
+      const enBody = `Hi ${a.customer_name || "there"} 👋 Your ${a.title || "meeting"} is starting now.${meetingLink ? `\nJoin here: ${meetingLink}` : ""}`;
+      const loc = await localizeForContact(a.owner_id, a.contact_id, enBody);
+      await sendOwnerMessageRouted({
+        ownerId: a.owner_id,
+        contactId: a.contact_id,
+        to: { phone: a.customer_phone, email: a.customer_email },
+        subject: `Starting now: ${a.title || "meeting"}`,
+        body: loc.body,
+      });
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_SENT — kind=at_time lang=${loc.language || "en"} → ${a.customer_phone || a.customer_email}`,
+        metadata: { appointment_id: a.id, preview: loc.body.slice(0, 160) },
+      });
+      await notifyAgent(a, "at_time", when);
+    }
+    await supabaseAdmin.from("appointments")
+      .update({ reminder_sent_at_time_at: nowIso }).eq("id", a.id);
+    sent0++;
+  }
+
 
   for (const a of dueFollowup ?? []) {
     // 1) AI-generated thank-you + summary to customer (best-effort).
@@ -279,7 +331,7 @@ export async function runAppointmentReminders() {
     missed++;
   }
 
-  return { sent24, sent1, followups, missed, agent_notified: agentNotified };
+  return { sent24, sent1, sent_at_time: sent0, followups, missed, agent_notified: agentNotified };
 }
 
 // Escalation: any contact in 7d stage with reminders.escalated_at NULL gets
