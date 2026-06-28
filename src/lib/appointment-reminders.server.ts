@@ -331,7 +331,7 @@ export async function runAppointmentReminders() {
     missed++;
   }
 
-  return { sent24, sent1, followups, missed, agent_notified: agentNotified };
+  return { sent24, sent1, sent_at_time: sent0, followups, missed, agent_notified: agentNotified };
 }
 
 // Escalation: any contact in 7d stage with reminders.escalated_at NULL gets
