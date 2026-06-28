@@ -40,6 +40,9 @@ export const createLead = createServerFn({ method: "POST" })
       assigned_agent: data.assigned_agent ?? null,
       campaign_name: data.campaign_name ?? null,
       channel: data.lead_source,
+      // Kick off the non-booked-lead nurture sequence (1h → 24h → 72h → 7d).
+      followup_stage: "1h",
+      next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     };
     const existing = await context.supabase.from("contacts")
       .select("id, name").eq("owner_id", context.userId).eq("phone", data.phone).maybeSingle();

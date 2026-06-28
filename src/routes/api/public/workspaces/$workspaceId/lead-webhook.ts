@@ -71,6 +71,9 @@ export const Route = createFileRoute("/api/public/workspaces/$workspaceId/lead-w
           lead_stage: "new",
           tags: b.tags ?? [],
           notes: b.notes ?? null,
+          // Kick off non-booked-lead nurture sequence (1h → 24h → 72h → 7d).
+          followup_stage: "1h",
+          next_followup_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         };
 
         const { data, error } = await supabaseAdmin.from("contacts")
