@@ -1466,7 +1466,7 @@ function WebhooksPanelBody({ list, qc }: { list: any; qc: any }) {
       )}
 
       <div className="space-y-2">
-        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourapp.com/webhooks/inboxly" />
+        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourapp.com/webhooks/sml" />
         <div className="flex flex-wrap gap-2">
           {HOOK_EVENTS.map(e => (
             <button key={e} onClick={() => toggle(e)} className={cn("rounded border px-2 py-1 text-xs", events.includes(e) ? "border-primary bg-primary/10 text-primary" : "border-border")}>{e}</button>
