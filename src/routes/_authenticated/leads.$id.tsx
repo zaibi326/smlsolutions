@@ -88,8 +88,9 @@ function LeadDetailPage() {
         <Card className="md:col-span-2">
           <CardContent className="p-3">
             <Tabs defaultValue="timeline">
-              <TabsList className="grid w-full grid-cols-4">
+              <TabsList className="grid w-full grid-cols-5">
                 <TabsTrigger value="timeline">Timeline</TabsTrigger>
+                <TabsTrigger value="nurture">Nurture</TabsTrigger>
                 <TabsTrigger value="convos">Chats ({conversations.length})</TabsTrigger>
                 <TabsTrigger value="reminders">Reminders ({reminders.length})</TabsTrigger>
                 <TabsTrigger value="activity">Activity</TabsTrigger>
