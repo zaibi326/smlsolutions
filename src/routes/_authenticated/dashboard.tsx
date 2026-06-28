@@ -37,6 +37,8 @@ import {
   CalendarDays,
   ListTodo,
   Target,
+  ShieldAlert,
+  MailX,
 } from "lucide-react";
 import {
   ResponsiveContainer,
