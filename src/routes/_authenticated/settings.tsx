@@ -344,7 +344,6 @@ function SettingsPage() {
                 <div className="flex items-center gap-2">
                   <StatusBadge status={s.meta_status} />
                 </div>
-                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Primary channel for AI conversations, appointment reminders, follow-ups, lead nurturing, booking confirmations, onboarding and project notifications.
