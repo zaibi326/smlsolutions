@@ -166,6 +166,7 @@ export type Database = {
           owner_id: string
           reminder_sent_1h_at: string | null
           reminder_sent_24h_at: string | null
+          reminder_sent_at_time_at: string | null
           scheduled_at: string | null
           source: string
           status: string
@@ -191,6 +192,7 @@ export type Database = {
           owner_id: string
           reminder_sent_1h_at?: string | null
           reminder_sent_24h_at?: string | null
+          reminder_sent_at_time_at?: string | null
           scheduled_at?: string | null
           source?: string
           status?: string
@@ -216,6 +218,7 @@ export type Database = {
           owner_id?: string
           reminder_sent_1h_at?: string | null
           reminder_sent_24h_at?: string | null
+          reminder_sent_at_time_at?: string | null
           scheduled_at?: string | null
           source?: string
           status?: string
