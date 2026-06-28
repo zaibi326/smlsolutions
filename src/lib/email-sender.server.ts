@@ -99,6 +99,8 @@ export async function sendOwnerEmail(
       subject,
       text: body.text,
       html,
+      attachments: body.attachments,
+      icalEvent: body.icalEvent,
     });
     return { skipped: false as const, ...res, messageRef };
   } catch (e: any) {
