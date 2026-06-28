@@ -90,6 +90,15 @@ export async function runAppointmentReminders() {
     .lte("scheduled_at", in1h)
     .limit(50);
 
+  // --- 0h "at appointment time" reminders: scheduled within ±5 minutes of now, not yet sent
+  const { data: due0 } = await supabaseAdmin.from("appointments")
+    .select("id, owner_id, contact_id, customer_phone, customer_email, customer_name, scheduled_at, title, external_url, metadata")
+    .in("status", ["requested", "confirmed"])
+    .is("reminder_sent_at_time_at", null)
+    .gte("scheduled_at", new Date(now - 5 * 60 * 1000).toISOString())
+    .lte("scheduled_at", new Date(now + 5 * 60 * 1000).toISOString())
+    .limit(50);
+
   // --- Post-meeting follow-ups: completed >=2h ago, follow-up reminder not yet created
   const { data: dueFollowup } = await supabaseAdmin.from("appointments")
     .select("id, owner_id, customer_name, customer_phone, customer_email, contact_id, scheduled_at, title, notes, outcome, outcome_notes")
