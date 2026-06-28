@@ -174,3 +174,88 @@ function Info({ label, value }: { label: string; value?: string | null }) {
     </div>
   );
 }
+
+const STAGES = ["1h", "24h", "72h", "7d"] as const;
+const STAGE_LABEL: Record<string, string> = { "1h": "1 hour", "24h": "24 hours", "72h": "72 hours", "7d": "7 days", scheduled: "Scheduled", none: "Completed", stopped: "Stopped" };
+
+function NurtureTimeline({ contact, activities }: { contact: any; activities: any[] }) {
+  const stage: string = contact.followup_stage ?? "none";
+  const nextAt = contact.next_followup_at as string | null;
+  const lastAt = contact.last_followup_at as string | null;
+  const attempts = (activities ?? []).filter((a) => a.activity_type === "followup_sent")
+    .slice().sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+  const isActive = ["1h", "24h", "72h", "7d", "scheduled"].includes(stage);
+  const stageIdx = STAGES.indexOf(stage as any);
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border bg-muted/30 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Zap className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium">Nurture Sequence</span>
+            <Badge variant={isActive ? "default" : "outline"} className="capitalize">
+              {STAGE_LABEL[stage] ?? stage}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+            {nextAt && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />Next: {formatRelativeTime(nextAt)} ({format(new Date(nextAt), "PPp")})</span>}
+            {lastAt && <span>Last sent: {formatRelativeTime(lastAt)}</span>}
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center gap-1">
+          {STAGES.map((s, i) => {
+            const done = stageIdx === -1 ? (stage === "none") : i < stageIdx;
+            const current = i === stageIdx;
+            return (
+              <div key={s} className="flex flex-1 items-center gap-1">
+                <div className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-semibold ${done ? "bg-primary text-primary-foreground" : current ? "bg-primary/20 text-primary ring-2 ring-primary" : "bg-muted text-muted-foreground"}`}>
+                  {done ? "✓" : i + 1}
+                </div>
+                <div className="text-[10px] text-muted-foreground">{s}</div>
+                {i < STAGES.length - 1 && <div className={`h-px flex-1 ${done ? "bg-primary" : "bg-border"}`} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <div className="mb-2 text-xs font-medium uppercase text-muted-foreground">Follow-up Attempts ({attempts.length})</div>
+        {attempts.length === 0 && (
+          <div className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+            No follow-up attempts yet. {nextAt && <>First one scheduled {formatRelativeTime(nextAt)}.</>}
+          </div>
+        )}
+        <ol className="relative space-y-2 border-l border-border pl-4">
+          {attempts.map((a) => {
+            const meta = a.metadata ?? {};
+            const ok = meta.ok ?? (typeof a.description === "string" && !/fail|error/i.test(a.description));
+            const channel = meta.channel ?? meta.modality ?? "—";
+            const s = meta.followup_stage ?? meta.stage ?? "—";
+            const lang = meta.language ?? meta.lang ?? null;
+            return (
+              <li key={a.id} className="relative rounded-md border border-border bg-card p-3">
+                <span className={`absolute -left-[21px] top-3 grid h-4 w-4 place-items-center rounded-full ${ok ? "bg-green-500/15 text-green-600" : "bg-destructive/15 text-destructive"}`}>
+                  {ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <Badge variant="outline" className="text-[10px] uppercase">Stage {s}</Badge>
+                    <Badge variant="secondary" className="text-[10px] capitalize">{channel}</Badge>
+                    {lang && <Badge variant="outline" className="text-[10px]">{lang}</Badge>}
+                    <Badge variant={ok ? "default" : "destructive"} className="text-[10px]">{ok ? "Sent" : "Failed"}</Badge>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">{format(new Date(a.created_at), "PPp")}</span>
+                </div>
+                {a.description && <p className="mt-1 text-xs text-muted-foreground break-words">{a.description}</p>}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+}
