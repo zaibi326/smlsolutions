@@ -235,7 +235,7 @@ function Landing() {
                   <span className="h-2.5 w-2.5 rounded-full bg-destructive/60" />
                   <span className="h-2.5 w-2.5 rounded-full bg-warning/60" />
                   <span className="h-2.5 w-2.5 rounded-full bg-success/60" />
-                  <span className="ml-3 text-muted-foreground">app.inboxly.io / dashboard</span>
+                  <span className="ml-3 text-muted-foreground">SML Solutions / dashboard</span>
                 </div>
                 <Badge variant="outline" className="text-xs">Live</Badge>
               </div>
