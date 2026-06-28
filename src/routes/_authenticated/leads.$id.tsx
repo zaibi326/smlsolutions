@@ -111,6 +111,9 @@ function LeadDetailPage() {
                   </div>
                 ))}
               </TabsContent>
+              <TabsContent value="nurture" className="mt-3">
+                <NurtureTimeline contact={contact} activities={activities} />
+              </TabsContent>
               <TabsContent value="convos" className="mt-3 space-y-2">
                 {conversations.length === 0 && <div className="text-sm text-muted-foreground">No conversations.</div>}
                 {conversations.map((c: any) => (
