@@ -20,6 +20,23 @@ async function getAgentContact(agentUserId: string | null | undefined): Promise<
   } catch { return null; }
 }
 
+// Send to assigned agent across SMS + WhatsApp + Email in parallel.
+async function notifyAgentRouted(ownerId: string, agentUserId: string | null | undefined, subject: string, body: string, contactId?: string | null) {
+  const agent = await getAgentContact(agentUserId);
+  if (!agent?.email && !agent?.phone) return;
+  try {
+    await sendOwnerMessageRouted({
+      ownerId,
+      contactId: contactId ?? null,
+      to: { phone: agent.phone, email: agent.email },
+      subject,
+      body,
+    });
+  } catch (e) {
+    console.warn("[reminders] agent notify failed:", (e as Error).message);
+  }
+}
+
 // Translate a canned English reminder body into the contact's stored language.
 // Returns the original text if the contact has no language signal.
 async function localizeForContact(
