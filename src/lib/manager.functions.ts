@@ -265,3 +265,57 @@ export const getMyWork = createServerFn({ method: "GET" })
       today,
     };
   });
+
+// Team meeting schedule calendar — managers see all workspace appointments;
+// agents see only appointments tied to contacts they own. Returns next `days`
+// window (default 30) with join links + status.
+export const getTeamSchedule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { days?: number } | undefined) => ({ days: d?.days ?? 30 }))
+  .handler(async ({ data, context }) => {
+    const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
+    const me = context.userId;
+    const isManager = owner === me;
+    const now = new Date();
+    const until = new Date(now.getTime() + data.days * 24 * 3600_000).toISOString();
+
+    const { data: appts } = await supabaseAdmin
+      .from("appointments")
+      .select("id, title, scheduled_at, duration_min, status, customer_name, customer_email, external_url, contact_id, location, notes")
+      .eq("owner_id", owner)
+      .in("status", ["requested", "confirmed", "completed"])
+      .gte("scheduled_at", now.toISOString())
+      .lte("scheduled_at", until)
+      .order("scheduled_at", { ascending: true });
+
+    let list = (appts ?? []) as any[];
+
+    // Pull contact -> assigned agent map for both filtering (agents) and labels (managers).
+    const contactIds = Array.from(new Set(list.map((a) => a.contact_id).filter(Boolean)));
+    let assignedByContact: Record<string, string | null> = {};
+    if (contactIds.length > 0) {
+      const { data: cs } = await supabaseAdmin
+        .from("contacts")
+        .select("id, assigned_agent")
+        .in("id", contactIds);
+      for (const c of (cs ?? []) as any[]) assignedByContact[c.id] = c.assigned_agent ?? null;
+    }
+
+    if (!isManager) {
+      list = list.filter((a) => !a.contact_id || assignedByContact[a.contact_id] === me);
+    }
+
+    const agentIds = Array.from(new Set(Object.values(assignedByContact).filter(Boolean) as string[]));
+    const names = await agentNameMap(agentIds);
+
+    const items = list.map((a) => ({
+      ...a,
+      assigned_agent_id: a.contact_id ? assignedByContact[a.contact_id] ?? null : null,
+      assigned_agent_name: a.contact_id && assignedByContact[a.contact_id]
+        ? names[assignedByContact[a.contact_id] as string] ?? "Agent"
+        : null,
+    }));
+
+    return { isManager, items, days: data.days };
+  });
