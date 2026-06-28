@@ -445,6 +445,71 @@ function Dashboard() {
           )}
         </Card>
       </div>
+
+      {/* Monitoring & Alerts — delivery failures + missed automated follow-ups */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card className="p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-red-500" /> Delivery failures (24h)
+            </h2>
+            <Badge variant={monitoring.data?.counts.failures24h ? "destructive" : "secondary"} className="text-[10px]">
+              {monitoring.data?.counts.failures24h ?? 0}
+            </Badge>
+          </div>
+          {!monitoring.data || monitoring.data.failures.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No SMS / Email / WhatsApp failures in the last 24h.</p>
+          ) : (
+            <>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {Object.entries(monitoring.data.counts.byChannel).map(([ch, n]) => (
+                  <Badge key={ch} variant="outline" className="text-[10px]">{ch}: {n}</Badge>
+                ))}
+              </div>
+              <ul className="space-y-2 max-h-72 overflow-auto">
+                {monitoring.data.failures.map((f: any) => (
+                  <li key={f.id} className="rounded-md border border-border bg-background p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium">{f.to_address}</span>
+                      <Badge variant="outline" className="text-[10px]">{f.channel}</Badge>
+                    </div>
+                    <div className="text-[11px] text-red-500 truncate">{f.error ?? "Unknown error"}</div>
+                    <div className="text-[10px] text-muted-foreground">{timeAgo(f.created_at)}</div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Card>
+
+        <Card className="p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold flex items-center gap-2">
+              <MailX className="h-4 w-4 text-amber-500" /> Missed follow-ups
+            </h2>
+            <Badge variant={monitoring.data?.counts.missedFollowups ? "destructive" : "secondary"} className="text-[10px]">
+              {monitoring.data?.counts.missedFollowups ?? 0}
+            </Badge>
+          </div>
+          {!monitoring.data || monitoring.data.missed.length === 0 ? (
+            <p className="text-sm text-muted-foreground">All nurture follow-ups are on schedule.</p>
+          ) : (
+            <ul className="space-y-2 max-h-72 overflow-auto">
+              {monitoring.data.missed.map((m: any) => (
+                <li key={m.id} className="rounded-md border border-border bg-background p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link to="/leads/$id" params={{ id: m.id }} className="truncate text-sm font-medium hover:underline">
+                      {m.name ?? m.phone ?? m.email ?? "Lead"}
+                    </Link>
+                    <Badge variant="outline" className="text-[10px]">stage {m.followup_stage}</Badge>
+                  </div>
+                  <div className="text-[11px] text-amber-500">Due {timeAgo(m.next_followup_at)} — not sent yet</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
