@@ -125,7 +125,7 @@ function Login() {
         <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:32px_32px]" />
 
         <div className="relative flex items-center font-display text-lg font-semibold">
-          <img src={smlLogo} alt="SML Solutions" className="h-24 w-auto max-w-[16rem] object-contain brightness-0 invert" />
+          <img src={smlLogo} alt="SML Solutions" className="h-32 w-auto max-w-[18rem] object-contain brightness-0 invert" />
         </div>
 
 
@@ -197,7 +197,7 @@ function Login() {
       {/* Mobile compact stats strip */}
       <div className="lg:hidden bg-gradient-to-br from-[oklch(0.28_0.16_265)] to-[oklch(0.16_0.10_275)] px-6 py-8 text-white">
         <div className="flex items-center font-display text-lg font-semibold">
-          <img src={smlLogo} alt="SML Solutions" className="h-16 w-auto max-w-[13rem] object-contain brightness-0 invert" />
+          <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto max-w-[14rem] object-contain brightness-0 invert" />
         </div>
 
         <h2 className="mt-4 font-display text-2xl font-bold">
