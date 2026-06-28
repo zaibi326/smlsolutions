@@ -192,3 +192,76 @@ export const listWorkspaceAgents = createServerFn({ method: "GET" })
       })),
     };
   });
+
+// "My Work" — per-user team dashboard: assigned tasks, upcoming deadlines,
+// upcoming appointments. Scoped to the calling user across their workspace.
+export const getMyWork = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const owner = await workspaceOwner(context.userId);
+    const supabaseAdmin = await getSupabaseAdmin();
+    const me = context.userId;
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const in7d = new Date(now.getTime() + 7 * 24 * 3600_000).toISOString();
+    const in14dDate = new Date(now.getTime() + 14 * 24 * 3600_000).toISOString().slice(0, 10);
+
+    const [tasksRes, projDueRes, apptRes, remRes] = await Promise.all([
+      supabaseAdmin.from("project_tasks")
+        .select("id, title, status, due_date, project_id, projects(name)")
+        .eq("owner_id", owner)
+        .eq("assignee", me)
+        .neq("status", "done")
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .limit(20),
+      supabaseAdmin.from("projects")
+        .select("id, name, status, due_date, priority")
+        .eq("owner_id", owner)
+        .eq("assigned_to", me)
+        .neq("status", "completed")
+        .not("due_date", "is", null)
+        .lte("due_date", in14dDate)
+        .order("due_date", { ascending: true })
+        .limit(10),
+      supabaseAdmin.from("appointments")
+        .select("id, title, scheduled_at, status, customer_name, external_url, contact_id")
+        .eq("owner_id", owner)
+        .in("status", ["requested", "confirmed"])
+        .gte("scheduled_at", now.toISOString())
+        .lte("scheduled_at", in7d)
+        .order("scheduled_at", { ascending: true })
+        .limit(10),
+      supabaseAdmin.from("lead_reminders")
+        .select("id, title, due_at, status, contact_id")
+        .eq("owner_id", owner)
+        .eq("assigned_agent", me)
+        .eq("status", "pending")
+        .order("due_at", { ascending: true })
+        .limit(15),
+    ]);
+
+    // Filter agent-owned appointments by assigned_agent on their contact.
+    const apptList = (apptRes.data ?? []) as any[];
+    const contactIds = Array.from(new Set(apptList.map((a) => a.contact_id).filter(Boolean)));
+    let mineByContact = new Set<string>();
+    if (contactIds.length > 0) {
+      const { data: cs } = await supabaseAdmin.from("contacts")
+        .select("id, assigned_agent").in("id", contactIds);
+      mineByContact = new Set(((cs ?? []) as any[]).filter((c) => c.assigned_agent === me).map((c) => c.id));
+    }
+    const myAppts = apptList.filter((a) => !a.contact_id || mineByContact.has(a.contact_id));
+
+    const tasks = ((tasksRes.data ?? []) as any[]).map((t) => ({
+      id: t.id, title: t.title, status: t.status, due_date: t.due_date,
+      project_id: t.project_id, project_name: t.projects?.name ?? "Project",
+      overdue: t.due_date && t.due_date < today,
+    }));
+
+    return {
+      tasks,
+      projectDeadlines: (projDueRes.data ?? []) as any[],
+      appointments: myAppts,
+      reminders: (remRes.data ?? []) as any[],
+      today,
+    };
+  });
