@@ -10,6 +10,8 @@ export type NotificationType =
   | "reminder_overdue"
   | "workflow_failed"
   | "escalation"
+  | "delivery_failure"
+  | "followup_missed"
   | "system";
 
 export interface EmitNotification {

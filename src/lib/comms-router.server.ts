@@ -66,6 +66,33 @@ async function log(row: {
       error: row.error ?? null,
       body_preview: row.body.slice(0, 160),
     });
+    // Auto-alert on delivery failure (throttled: max 1 alert per channel per hour per workspace)
+    if (row.status === "failed") {
+      try {
+        const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+        const { data: recent } = await supabaseAdmin
+          .from("notifications")
+          .select("id")
+          .eq("owner_id", row.ownerId)
+          .eq("type", "delivery_failure")
+          .gte("created_at", oneHourAgo)
+          .contains("metadata", { channel: row.channel })
+          .limit(1);
+        if (!recent || recent.length === 0) {
+          const { emitNotification } = await import("./notifications.server");
+          await emitNotification({
+            ownerId: row.ownerId,
+            type: "delivery_failure",
+            title: `Delivery failed: ${row.channel}`,
+            body: `${row.to} — ${(row.error ?? "unknown error").slice(0, 200)}`,
+            link: "/settings",
+            metadata: { channel: row.channel, to: row.to, error: row.error, contact_id: row.contactId ?? null },
+          });
+        }
+      } catch {
+        // best-effort
+      }
+    }
   } catch {
     // Never fail the send because logging failed.
   }
