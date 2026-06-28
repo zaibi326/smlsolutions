@@ -107,10 +107,10 @@ export async function runAppointmentReminders() {
     .lte("scheduled_at", past2h)
     .limit(50);
 
-  let sent24 = 0, sent1 = 0, followups = 0, agentNotified = 0;
+  let sent24 = 0, sent1 = 0, sent0 = 0, followups = 0, agentNotified = 0;
 
   // Helper: find assigned agent for an appointment via its contact.
-  async function notifyAgent(a: any, kind: "24h" | "1h", whenStr: string) {
+  async function notifyAgent(a: any, kind: "24h" | "1h" | "at_time", whenStr: string) {
     if (!a.contact_id) return;
     const { data: c } = await supabaseAdmin.from("contacts")
       .select("assigned_agent").eq("id", a.contact_id).maybeSingle();
@@ -119,18 +119,17 @@ export async function runAppointmentReminders() {
     const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
     const subj = kind === "24h"
       ? `Tomorrow: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`
-      : `Starting soon: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`;
-    const text = `${kind === "24h" ? "Reminder" : "Quick reminder"}: you have ${a.title || "a meeting"} with ${a.customer_name || a.customer_phone || "customer"} ${kind === "24h" ? "tomorrow" : "soon"} at ${whenStr}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}${a.customer_phone ? `\nPhone: ${a.customer_phone}` : ""}${a.customer_email ? `\nEmail: ${a.customer_email}` : ""}`;
-    const agent = await getAgentContact(agentId);
-    if (agent?.email) {
-      await sendOwnerEmail(a.owner_id, agent.email, subj, { text });
-    }
-    if (agent?.phone) {
-      try { await sendOwnerWhatsApp(a.owner_id, agent.phone, text); } catch {}
-    }
+      : kind === "1h"
+        ? `Starting soon: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`
+        : `🔔 Now: ${a.title || "meeting"} with ${a.customer_name || a.customer_phone || "customer"}`;
+    const lead = kind === "24h" ? "Reminder" : kind === "1h" ? "Quick reminder" : "Meeting starting NOW";
+    const whenLabel = kind === "24h" ? "tomorrow" : kind === "1h" ? "soon" : "now";
+    const text = `${lead}: you have ${a.title || "a meeting"} with ${a.customer_name || a.customer_phone || "customer"} ${whenLabel} at ${whenStr}.${meetingLink ? `\n\nJoin link: ${meetingLink}` : ""}${a.customer_phone ? `\nPhone: ${a.customer_phone}` : ""}${a.customer_email ? `\nEmail: ${a.customer_email}` : ""}`;
+    // Route through SMS + WhatsApp + Email in parallel for the agent.
+    await notifyAgentRouted(a.owner_id, agentId, subj, text, a.contact_id);
     await emitNotification({
       ownerId: a.owner_id,
-      type: kind === "1h" ? "appointment_booked" : "appointment_booked",
+      type: "appointment_booked",
       title: subj,
       body: text.slice(0, 500),
       link: `/appointments?focus=${a.id}`,
