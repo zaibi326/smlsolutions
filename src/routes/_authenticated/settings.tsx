@@ -284,6 +284,7 @@ function SettingsPage() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto">
+            <TabsTrigger value="setup"><BookOpen className="mr-2 h-4 w-4" />Setup Guide</TabsTrigger>
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
@@ -296,6 +297,7 @@ function SettingsPage() {
             <TabsTrigger value="logs"><Activity className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
           </TabsList>
 
+          <TabsContent value="setup" className="space-y-4"><SetupGuidePanel onJump={setActiveTab} /></TabsContent>
 
           <TabsContent value="integrations" className="space-y-4">
             <IntegrationsPanel />
@@ -304,6 +306,7 @@ function SettingsPage() {
           <TabsContent value="health" className="space-y-4"><HealthPanel /></TabsContent>
           <TabsContent value="notifications" className="space-y-4"><NotificationsPanel /></TabsContent>
           <TabsContent value="voice" className="space-y-4"><VoiceSettingsPanel /></TabsContent>
+
 
 
 
