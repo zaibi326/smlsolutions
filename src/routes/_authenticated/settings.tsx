@@ -484,19 +484,6 @@ function SettingsPage() {
                   <Badge variant="outline" className="bg-muted text-muted-foreground">Optional</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CredentialsHelpDialog
-                    url="https://console.twilio.com/"
-                    title="Twilio SMS"
-                    label="Open Twilio Console"
-                    steps={[
-                      "Open console.twilio.com (new tab) and sign in",
-                      "Copy your Account SID from the dashboard",
-                      "Create an Auth Token or restricted API Key with Messaging permissions",
-                      "Buy or pick an SMS-capable phone number under Phone Numbers → Active numbers",
-                      "Enable SMS Pumping Protection and review SMS Geo Permissions before going live",
-                      "Paste Account SID, Auth Token and sender number back into SML Solutions",
-                    ]}
-                  />
                   <StatusBadge status={s.twilio_status} />
                 </div>
               </div>
