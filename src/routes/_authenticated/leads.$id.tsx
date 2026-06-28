@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LeadSourceBadge } from "@/components/lead-source-badge";
-import { ArrowLeft, Phone, Mail, Building2, Tag, Calendar, MessageSquare, Bell, Activity, User } from "lucide-react";
+import { ArrowLeft, Phone, Mail, Building2, Tag, Calendar, MessageSquare, Bell, Activity, User, Zap, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { format } from "date-fns";
 
