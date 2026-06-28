@@ -105,6 +105,12 @@ function Dashboard() {
     queryFn: () => slaFn({ data: { days: 14, slaMinutes: 60 } }),
     refetchInterval: 60_000,
   });
+  const monitoringFn = useServerFn(getMonitoringAlerts);
+  const monitoring = useQuery({
+    queryKey: ["monitoring-alerts"],
+    queryFn: () => monitoringFn(),
+    refetchInterval: 60_000,
+  });
 
   if (overview.isLoading || !overview.data) {
     return (
