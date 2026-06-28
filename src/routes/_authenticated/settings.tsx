@@ -430,18 +430,6 @@ function SettingsPage() {
                   <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30">Secondary</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CredentialsHelpDialog
-                    url="https://console.twilio.com/"
-                    title="Twilio WhatsApp"
-                    label="Open Twilio Console"
-                    steps={[
-                      "Sign in to console.twilio.com",
-                      "Go to Messaging → Try it out → Send a WhatsApp message (sandbox) OR provision a WhatsApp-enabled sender",
-                      "Copy the Account SID and an Auth Token (or restricted API Key with Messaging scope)",
-                      "Copy your WhatsApp sender number (e.g. +14155238886 for the sandbox)",
-                      "Paste all three values back into SML Solutions and press Test connection",
-                    ]}
-                  />
                   <StatusBadge status={s.twilio_wa_status} />
                 </div>
               </div>
