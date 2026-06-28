@@ -16,7 +16,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
-import { Route as AuthenticatedSetupWizardRouteImport } from './routes/_authenticated/setup-wizard'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedRemindersRouteImport } from './routes/_authenticated/reminders'
@@ -97,12 +96,6 @@ const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedSetupWizardRoute =
-  AuthenticatedSetupWizardRouteImport.update({
-    id: '/setup-wizard',
-    path: '/setup-wizard',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -369,7 +362,6 @@ export interface FileRoutesByFullPath {
   '/reminders': typeof AuthenticatedRemindersRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
-  '/setup-wizard': typeof AuthenticatedSetupWizardRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
@@ -423,7 +415,6 @@ export interface FileRoutesByTo {
   '/reminders': typeof AuthenticatedRemindersRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
-  '/setup-wizard': typeof AuthenticatedSetupWizardRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
@@ -479,7 +470,6 @@ export interface FileRoutesById {
   '/_authenticated/reminders': typeof AuthenticatedRemindersRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
-  '/_authenticated/setup-wizard': typeof AuthenticatedSetupWizardRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
@@ -535,7 +525,6 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/sequences'
     | '/settings'
-    | '/setup-wizard'
     | '/team'
     | '/workflows'
     | '/portal/$token'
@@ -589,7 +578,6 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/sequences'
     | '/settings'
-    | '/setup-wizard'
     | '/team'
     | '/workflows'
     | '/portal/$token'
@@ -644,7 +632,6 @@ export interface FileRouteTypes {
     | '/_authenticated/reminders'
     | '/_authenticated/sequences'
     | '/_authenticated/settings'
-    | '/_authenticated/setup-wizard'
     | '/_authenticated/team'
     | '/_authenticated/workflows'
     | '/portal/$token'
@@ -764,13 +751,6 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof AuthenticatedTeamRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/setup-wizard': {
-      id: '/_authenticated/setup-wizard'
-      path: '/setup-wizard'
-      fullPath: '/setup-wizard'
-      preLoaderRoute: typeof AuthenticatedSetupWizardRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/settings': {
@@ -1108,7 +1088,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRemindersRoute: typeof AuthenticatedRemindersRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
-  AuthenticatedSetupWizardRoute: typeof AuthenticatedSetupWizardRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
   AuthenticatedLeadsIdRoute: typeof AuthenticatedLeadsIdRoute
@@ -1131,7 +1110,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRemindersRoute: AuthenticatedRemindersRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
-  AuthenticatedSetupWizardRoute: AuthenticatedSetupWizardRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
   AuthenticatedLeadsIdRoute: AuthenticatedLeadsIdRoute,
