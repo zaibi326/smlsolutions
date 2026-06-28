@@ -263,7 +263,10 @@ function Dashboard() {
         </div>
       </div>
 
-
+      {/* Meeting schedule calendar — team-wide for managers, personal for agents */}
+      <div className="mt-6">
+        <TeamScheduleCalendar />
+      </div>
 
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
