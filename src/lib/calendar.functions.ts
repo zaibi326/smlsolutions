@@ -97,26 +97,93 @@ export const saveAppointment = createServerFn({ method: "POST" })
         if (synced) saved = synced;
       }
     }
-    // Auto-confirmation: email + WhatsApp (new appointments only)
+    // Auto-confirmation: email + WhatsApp + SMS + ICS invite (new appointments only)
     if (saved && !id) {
       const when = saved.scheduled_at ? new Date(saved.scheduled_at).toLocaleString() : "TBD";
       const greeting = `Hi ${saved.customer_name || "there"}`;
       const line = `Your ${saved.title || "appointment"} is confirmed for ${when}.`;
       const link = saved.external_url ? `\nJoin link: ${saved.external_url}` : "";
+      const smsBody = `${greeting}! ${line}${link}`;
+
+      // Build ICS calendar invite (only when we have a scheduled time)
+      let ics: string | null = null;
+      if (saved.scheduled_at) {
+        const start = new Date(saved.scheduled_at);
+        const end = new Date(start.getTime() + ((saved.duration_minutes || 30) * 60000));
+        const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+        const uid = `${saved.id}@sml-solutions`;
+        ics = [
+          "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SML Solutions//EN", "METHOD:REQUEST",
+          "BEGIN:VEVENT",
+          `UID:${uid}`,
+          `DTSTAMP:${fmt(new Date())}`,
+          `DTSTART:${fmt(start)}`,
+          `DTEND:${fmt(end)}`,
+          `SUMMARY:${(saved.title || "Appointment").replace(/\n/g, " ")}`,
+          `DESCRIPTION:${(saved.notes || line).replace(/\n/g, "\\n")}`,
+          saved.external_url ? `URL:${saved.external_url}` : "",
+          saved.customer_email ? `ATTENDEE;CN=${saved.customer_name || ""};RSVP=TRUE:mailto:${saved.customer_email}` : "",
+          "END:VEVENT", "END:VCALENDAR",
+        ].filter(Boolean).join("\r\n");
+      }
+
+      // ---- CUSTOMER notifications ----
       if (saved.customer_email) {
         try {
           const { sendOwnerEmail } = await import("@/lib/email-sender.server");
           await sendOwnerEmail(context.userId, saved.customer_email, `Appointment confirmed: ${saved.title || "meeting"}`, {
             text: `${greeting},\n\n${line}${link}\n\nSee you then!`,
+            icalEvent: ics ? { method: "REQUEST", content: ics } : undefined,
+            attachments: ics ? [{ filename: "invite.ics", content: ics, contentType: "text/calendar; method=REQUEST" }] : undefined,
           });
-        } catch (e) { console.error("[appt] confirmation email failed:", e); }
+        } catch (e) { console.error("[appt] customer email failed:", e); }
       }
       if (saved.customer_phone) {
         try {
           const { sendOwnerWhatsApp } = await import("@/lib/whatsapp-sender.server");
-          await sendOwnerWhatsApp(context.userId, saved.customer_phone, `${greeting}! ${line}${link}`);
-        } catch (e) { console.error("[appt] confirmation WhatsApp failed:", e); }
+          await sendOwnerWhatsApp(context.userId, saved.customer_phone, smsBody);
+        } catch (e) { console.error("[appt] customer WhatsApp failed:", e); }
+        try {
+          const { sendOwnerSms, isSmsConfigured } = await import("@/lib/sms-sender.server");
+          if (await isSmsConfigured(context.userId)) {
+            await sendOwnerSms(context.userId, saved.customer_phone, smsBody);
+          }
+        } catch (e) { console.error("[appt] customer SMS failed:", e); }
       }
+
+      // ---- SALESPERSON (owner) notifications ----
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: biz } = await supabaseAdmin.from("business_profiles")
+          .select("support_email, phone").eq("owner_id", context.userId).maybeSingle();
+        let ownerEmail = biz?.support_email || null;
+        if (!ownerEmail) {
+          const { data: u } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+          ownerEmail = u?.user?.email || null;
+        }
+        const ownerPhone = biz?.phone || null;
+        const ownerMsg = `New booking: ${saved.customer_name || saved.customer_phone || saved.customer_email || "customer"} — ${saved.title || "appointment"} at ${when}.${link}`;
+        if (ownerEmail) {
+          const { sendOwnerEmail } = await import("@/lib/email-sender.server");
+          await sendOwnerEmail(context.userId, ownerEmail, `New appointment booked: ${saved.title || "meeting"}`, {
+            text: ownerMsg,
+            icalEvent: ics ? { method: "REQUEST", content: ics } : undefined,
+            attachments: ics ? [{ filename: "invite.ics", content: ics, contentType: "text/calendar; method=REQUEST" }] : undefined,
+          });
+        }
+        if (ownerPhone) {
+          try {
+            const { sendOwnerWhatsApp } = await import("@/lib/whatsapp-sender.server");
+            await sendOwnerWhatsApp(context.userId, ownerPhone, ownerMsg);
+          } catch (e) { console.error("[appt] owner WhatsApp failed:", e); }
+          try {
+            const { sendOwnerSms, isSmsConfigured } = await import("@/lib/sms-sender.server");
+            if (await isSmsConfigured(context.userId)) {
+              await sendOwnerSms(context.userId, ownerPhone, ownerMsg);
+            }
+          } catch (e) { console.error("[appt] owner SMS failed:", e); }
+        }
+      } catch (e) { console.error("[appt] owner notification failed:", e); }
     }
     return { appointment: saved };
   });
