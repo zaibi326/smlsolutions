@@ -33,6 +33,9 @@ import {
   Flame,
   Snowflake,
   CheckCircle2,
+  CalendarDays,
+  ListTodo,
+  Target,
 } from "lucide-react";
 import {
   ResponsiveContainer,
