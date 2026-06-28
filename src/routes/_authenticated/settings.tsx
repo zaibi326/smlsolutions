@@ -342,20 +342,8 @@ function SettingsPage() {
                   <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CredentialsHelpDialog
-                    url="https://developers.facebook.com/apps/"
-                    title="Meta WhatsApp Cloud API"
-                    label="Open Meta for Developers"
-                    steps={[
-                      "Create or open an app at developers.facebook.com/apps (new tab)",
-                      "Add the WhatsApp product to your app",
-                      "In WhatsApp → API Setup, copy the Phone Number ID and WhatsApp Business Account ID",
-                      "Generate a permanent System User Access Token with whatsapp_business_messaging + whatsapp_business_management",
-                      "Set a Webhook Verify Token of your choice and paste the webhook URL shown below into Meta",
-                      "Paste all values back into SML Solutions and press Test connection",
-                    ]}
-                  />
                   <StatusBadge status={s.meta_status} />
+                </div>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
