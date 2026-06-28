@@ -19,8 +19,9 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
-  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell, Mic,
+  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell, Mic, BookOpen, ExternalLink,
 } from "lucide-react";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { VoiceSettingsPanel } from "@/components/voice-settings-panel";
 import { MetaEmbeddedSignupButton } from "@/components/meta-embedded-signup-button";
 import { cn } from "@/lib/utils";
