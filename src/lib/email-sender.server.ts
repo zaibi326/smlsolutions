@@ -5,12 +5,20 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type SmtpConfig = Record<string, any>;
 
+export interface EmailAttachment {
+  filename: string;
+  content: string;
+  contentType?: string;
+}
+
 export interface SendEmailArgs {
   cfg: SmtpConfig;
   to: string;
   subject: string;
   text?: string;
   html?: string;
+  attachments?: EmailAttachment[];
+  icalEvent?: { method?: string; content: string };
 }
 
 function buildTransport(cfg: SmtpConfig) {
@@ -42,7 +50,9 @@ export async function sendEmailWithIntegration(args: SendEmailArgs) {
     subject,
     text,
     html,
-  });
+    attachments: args.attachments,
+    icalEvent: args.icalEvent ? { method: args.icalEvent.method || "REQUEST", content: args.icalEvent.content } : undefined,
+  } as any);
   return { messageId: info.messageId };
 }
 
@@ -55,7 +65,7 @@ export async function sendOwnerEmail(
   ownerId: string,
   to: string,
   subject: string,
-  body: { text?: string; html?: string },
+  body: { text?: string; html?: string; attachments?: EmailAttachment[]; icalEvent?: { method?: string; content: string } },
   opts?: { contactId?: string | null; track?: boolean },
 ) {
   const { data: row } = await supabaseAdmin
@@ -89,6 +99,8 @@ export async function sendOwnerEmail(
       subject,
       text: body.text,
       html,
+      attachments: body.attachments,
+      icalEvent: body.icalEvent,
     });
     return { skipped: false as const, ...res, messageRef };
   } catch (e: any) {
