@@ -19,8 +19,9 @@ import { toast } from "sonner";
 import {
   CheckCircle2, XCircle, AlertCircle, Copy, Loader2, Send, RotateCw,
   Trash2, Plug, PlugZap, Bot, MessageSquare, Webhook, KeyRound, ShieldCheck, ChevronRight, Activity,
-  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell, Mic,
+  Calendar as CalendarIcon, Mail, Instagram, HeartPulse, Bell, Mic, BookOpen, ExternalLink,
 } from "lucide-react";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { VoiceSettingsPanel } from "@/components/voice-settings-panel";
 import { MetaEmbeddedSignupButton } from "@/components/meta-embedded-signup-button";
 import { cn } from "@/lib/utils";
@@ -283,6 +284,7 @@ function SettingsPage() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto">
+            <TabsTrigger value="setup"><BookOpen className="mr-2 h-4 w-4" />Setup Guide</TabsTrigger>
             <TabsTrigger value="providers"><Plug className="mr-2 h-4 w-4" />Communications</TabsTrigger>
             <TabsTrigger value="integrations"><PlugZap className="mr-2 h-4 w-4" />Integrations</TabsTrigger>
             <TabsTrigger value="ai"><Bot className="mr-2 h-4 w-4" />Agent engine</TabsTrigger>
@@ -295,6 +297,7 @@ function SettingsPage() {
             <TabsTrigger value="logs"><Activity className="mr-2 h-4 w-4" />Live logs</TabsTrigger>
           </TabsList>
 
+          <TabsContent value="setup" className="space-y-4"><SetupGuidePanel onJump={setActiveTab} /></TabsContent>
 
           <TabsContent value="integrations" className="space-y-4">
             <IntegrationsPanel />
@@ -303,6 +306,7 @@ function SettingsPage() {
           <TabsContent value="health" className="space-y-4"><HealthPanel /></TabsContent>
           <TabsContent value="notifications" className="space-y-4"><NotificationsPanel /></TabsContent>
           <TabsContent value="voice" className="space-y-4"><VoiceSettingsPanel /></TabsContent>
+
 
 
 
@@ -338,19 +342,6 @@ function SettingsPage() {
                   <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CredentialsHelpDialog
-                    url="https://developers.facebook.com/apps/"
-                    title="Meta WhatsApp Cloud API"
-                    label="Open Meta for Developers"
-                    steps={[
-                      "Create or open an app at developers.facebook.com/apps (new tab)",
-                      "Add the WhatsApp product to your app",
-                      "In WhatsApp → API Setup, copy the Phone Number ID and WhatsApp Business Account ID",
-                      "Generate a permanent System User Access Token with whatsapp_business_messaging + whatsapp_business_management",
-                      "Set a Webhook Verify Token of your choice and paste the webhook URL shown below into Meta",
-                      "Paste all values back into SML Solutions and press Test connection",
-                    ]}
-                  />
                   <StatusBadge status={s.meta_status} />
                 </div>
               </div>
@@ -439,18 +430,6 @@ function SettingsPage() {
                   <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30">Secondary</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CredentialsHelpDialog
-                    url="https://console.twilio.com/"
-                    title="Twilio WhatsApp"
-                    label="Open Twilio Console"
-                    steps={[
-                      "Sign in to console.twilio.com",
-                      "Go to Messaging → Try it out → Send a WhatsApp message (sandbox) OR provision a WhatsApp-enabled sender",
-                      "Copy the Account SID and an Auth Token (or restricted API Key with Messaging scope)",
-                      "Copy your WhatsApp sender number (e.g. +14155238886 for the sandbox)",
-                      "Paste all three values back into SML Solutions and press Test connection",
-                    ]}
-                  />
                   <StatusBadge status={s.twilio_wa_status} />
                 </div>
               </div>
@@ -505,19 +484,6 @@ function SettingsPage() {
                   <Badge variant="outline" className="bg-muted text-muted-foreground">Optional</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CredentialsHelpDialog
-                    url="https://console.twilio.com/"
-                    title="Twilio SMS"
-                    label="Open Twilio Console"
-                    steps={[
-                      "Open console.twilio.com (new tab) and sign in",
-                      "Copy your Account SID from the dashboard",
-                      "Create an Auth Token or restricted API Key with Messaging permissions",
-                      "Buy or pick an SMS-capable phone number under Phone Numbers → Active numbers",
-                      "Enable SMS Pumping Protection and review SMS Geo Permissions before going live",
-                      "Paste Account SID, Auth Token and sender number back into SML Solutions",
-                    ]}
-                  />
                   <StatusBadge status={s.twilio_status} />
                 </div>
               </div>
@@ -1210,14 +1176,6 @@ function IntegrationCard({
             )}
           </div>
         </div>
-        {spec.helpUrl && (
-          <CredentialsHelpDialog
-            url={spec.helpUrl}
-            title={spec.title}
-            label={spec.helpLabel ?? "Get credentials"}
-            steps={spec.helpSteps ?? []}
-          />
-        )}
       </div>
 
       <div className="space-y-4 p-5">
@@ -1925,3 +1883,186 @@ function DeliveryLogsPanel() {
   );
 }
 
+
+// Consolidated step-by-step credential guide for every connectable service.
+// All "Get credentials" walkthroughs that used to live as inline dialogs in
+// the Communications and Integrations cards now live here in one place.
+type SetupGuide = {
+  id: string;
+  title: string;
+  category: "Communications" | "Integrations";
+  tabTarget: "providers" | "integrations";
+  url: string;
+  urlLabel: string;
+  steps: string[];
+};
+
+const SETUP_GUIDES: SetupGuide[] = [
+  {
+    id: "meta_wa",
+    title: "WhatsApp · Meta Cloud API",
+    category: "Communications",
+    tabTarget: "providers",
+    url: "https://developers.facebook.com/apps/",
+    urlLabel: "Open Meta for Developers",
+    steps: [
+      "Create or open an app at developers.facebook.com/apps",
+      "Add the WhatsApp product to your app",
+      "In WhatsApp → API Setup, copy the Phone Number ID and WhatsApp Business Account ID",
+      "Generate a permanent System User Access Token with whatsapp_business_messaging + whatsapp_business_management",
+      "Set a Webhook Verify Token of your choice and paste the webhook URL shown in Communications into Meta",
+      "Paste all values back into Communications → WhatsApp · Meta and press Test connection",
+    ],
+  },
+  {
+    id: "twilio_wa",
+    title: "WhatsApp · Twilio",
+    category: "Communications",
+    tabTarget: "providers",
+    url: "https://console.twilio.com/",
+    urlLabel: "Open Twilio Console",
+    steps: [
+      "Sign in to console.twilio.com",
+      "Go to Messaging → Try it out → Send a WhatsApp message (sandbox) OR provision a WhatsApp-enabled sender",
+      "Copy the Account SID and an Auth Token (or restricted API Key with Messaging scope)",
+      "Copy your WhatsApp sender number (e.g. +14155238886 for the sandbox)",
+      "Paste all three values into Communications → WhatsApp · Twilio and press Test connection",
+    ],
+  },
+  {
+    id: "twilio_sms",
+    title: "SMS · Twilio",
+    category: "Communications",
+    tabTarget: "providers",
+    url: "https://console.twilio.com/",
+    urlLabel: "Open Twilio Console",
+    steps: [
+      "Sign in to console.twilio.com",
+      "Copy your Account SID from the dashboard",
+      "Create an Auth Token or restricted API Key with Messaging permissions",
+      "Buy or pick an SMS-capable phone number under Phone Numbers → Active numbers",
+      "Enable SMS Pumping Protection and review SMS Geo Permissions before going live",
+      "Paste Account SID, Auth Token and sender number into Communications → SMS · Twilio",
+    ],
+  },
+  {
+    id: "google_calendar",
+    title: "Google Calendar",
+    category: "Integrations",
+    tabTarget: "integrations",
+    url: "https://console.cloud.google.com/apis/credentials",
+    urlLabel: "Open Google Cloud Console",
+    steps: [
+      "Open Google Cloud Console and create or select a project",
+      "Enable the Google Calendar API",
+      "Create OAuth 2.0 Client credentials (Web application)",
+      "Add the redirect URI shown in Integrations to Authorized redirect URIs",
+      "Copy the Client ID and Client Secret",
+      "Paste both into Integrations → Google Calendar and complete the OAuth flow",
+    ],
+  },
+  {
+    id: "outlook_calendar",
+    title: "Outlook Calendar",
+    category: "Integrations",
+    tabTarget: "integrations",
+    url: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    urlLabel: "Open Microsoft Entra",
+    steps: [
+      "Open Microsoft Entra → App registrations",
+      "Create a new App registration (single or multi-tenant)",
+      "Add the redirect URI shown in Integrations under Authentication → Web",
+      "Generate a Client Secret under Certificates & secrets",
+      "Grant Calendars.ReadWrite + offline_access API permissions and admin-consent if required",
+      "Paste Application (Client) ID, Tenant ID and Secret Value into Integrations → Outlook Calendar",
+    ],
+  },
+  {
+    id: "meta_messenger",
+    title: "Meta Messenger & Instagram DM",
+    category: "Integrations",
+    tabTarget: "integrations",
+    url: "https://developers.facebook.com/apps",
+    urlLabel: "Open Meta for Developers",
+    steps: [
+      "Create a Meta App at developers.facebook.com/apps",
+      "Add the Messenger and/or Instagram Messaging product",
+      "Connect your Facebook Page and Instagram Business account",
+      "Generate a long-lived Page Access Token",
+      "Set a Webhook Verify Token and paste the webhook URL from Integrations into Meta",
+      "Paste credentials into Integrations → Meta Messenger and press Test",
+    ],
+  },
+  {
+    id: "calendly",
+    title: "Calendly",
+    category: "Integrations",
+    tabTarget: "integrations",
+    url: "https://calendly.com/integrations/api_webhooks",
+    urlLabel: "Open Calendly API page",
+    steps: [
+      "Open Calendly → Integrations → API & Webhooks",
+      "Create a Personal Access Token",
+      "Pick any random string as Webhook Signing Key",
+      "Paste both into Integrations → Calendly, Save, then Test connection",
+      "After it shows Connected, click 'Create webhook' to subscribe Calendly to bookings",
+    ],
+  },
+];
+
+function SetupGuidePanel({ onJump }: { onJump: (tab: string) => void }) {
+  const groups: SetupGuide["category"][] = ["Communications", "Integrations"];
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border bg-card p-5">
+        <div className="flex items-center gap-2">
+          <BookOpen className="h-4 w-4 text-primary" />
+          <h3 className="font-display text-base font-semibold">Setup Guide</h3>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Step-by-step credential walkthroughs for every channel and integration. Open the provider console, follow the steps, then jump to the matching tab to paste your values.
+        </p>
+      </div>
+
+      {groups.map((cat) => (
+        <div key={cat} className="rounded-xl border bg-card p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h4 className="text-sm font-semibold">{cat}</h4>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onJump(cat === "Communications" ? "providers" : "integrations")}
+            >
+              Go to {cat} <ChevronRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <Accordion type="multiple" className="w-full">
+            {SETUP_GUIDES.filter((g) => g.category === cat).map((g) => (
+              <AccordionItem key={g.id} value={g.id}>
+                <AccordionTrigger className="text-sm">{g.title}</AccordionTrigger>
+                <AccordionContent>
+                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground/90">
+                    {g.steps.map((s, i) => <li key={i}>{s}</li>)}
+                  </ol>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => window.open(g.url, "_blank", "noopener,noreferrer")}
+                    >
+                      <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                      {g.urlLabel}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => onJump(g.tabTarget)}>
+                      Paste credentials in {cat} <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
+      ))}
+    </div>
+  );
+}
