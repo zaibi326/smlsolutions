@@ -47,6 +47,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { toast } from "sonner";
+import { TeamScheduleCalendar } from "@/components/team-schedule-calendar";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({ component: Dashboard });
 
