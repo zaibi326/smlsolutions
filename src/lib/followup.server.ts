@@ -38,7 +38,7 @@ export async function runDueFollowups(limit = 20) {
   const nowIso = new Date().toISOString();
   const { data: due } = await supabaseAdmin
     .from("contacts")
-    .select("id, owner_id, phone, name, followup_stage, last_followup_at, lead_source, service_interest")
+    .select("id, owner_id, phone, email, name, followup_stage, last_followup_at, lead_source, service_interest")
     .lte("next_followup_at", nowIso)
     .in("followup_stage", ["1h", "24h", "72h", "7d"])
     .order("next_followup_at", { ascending: true })
@@ -47,13 +47,58 @@ export async function runDueFollowups(limit = 20) {
   const results: any[] = [];
   for (const c of due ?? []) {
     try {
-      // Find the conversation
-      const { data: convo } = await supabaseAdmin.from("conversations").select("*")
-        .eq("owner_id", c.owner_id).eq("contact_id", c.id).maybeSingle();
-      if (!convo || convo.mode !== "ai" || convo.status !== "open") {
+      // Stop nurture if already booked an appointment.
+      const { data: apptEarly } = await supabaseAdmin.from("appointments")
+        .select("id").eq("contact_id", c.id)
+        .in("status", ["requested", "scheduled", "confirmed", "completed"])
+        .limit(1).maybeSingle();
+      if (apptEarly) {
         await supabaseAdmin.from("contacts").update(resetFollowupPatch()).eq("id", c.id);
         continue;
       }
+
+      // Find the conversation (may not exist for web-form / manual leads).
+      const { data: convo } = await supabaseAdmin.from("conversations").select("*")
+        .eq("owner_id", c.owner_id).eq("contact_id", c.id).maybeSingle();
+      const hasActiveConvo = !!(convo && convo.mode === "ai" && convo.status === "open");
+
+      // No active WhatsApp convo → send a templated nurture via the
+      // multi-channel router (email + SMS + WhatsApp if configured).
+      if (!hasActiveConvo) {
+        const stage = c.followup_stage ?? "1h";
+        const stageLabel = STAGE_HUMAN[stage] ?? "a while";
+        const firstName = (c.name || "there").split(" ")[0];
+        const svc = c.service_interest ? ` about ${c.service_interest}` : "";
+        const body = `Hi ${firstName}, just following up on your inquiry${svc}. Would you like to book a quick appointment? Reply here and we'll set it up — takes less than a minute.`;
+        const { sendOwnerMessageRouted: routerSend } = await import("@/lib/comms-router.server");
+        const r = await routerSend({
+          ownerId: c.owner_id, contactId: c.id,
+          to: { phone: c.phone, email: (c as any).email },
+          subject: `Following up on your inquiry`,
+          body,
+        });
+        await supabaseAdmin.from("lead_activities").insert({
+          owner_id: c.owner_id, contact_id: c.id, activity_type: "followup_sent",
+          description: `Nurture follow-up (${stage}, ${stageLabel}) — channel=${r.channel ?? "none"} ok=${r.ok}`,
+          metadata: { stage, ok: r.ok, channel: r.channel, attempts: r.attempts },
+        });
+        await supabaseAdmin.from("provider_logs").insert({
+          owner_id: c.owner_id, level: r.ok ? "info" : "warning", source: "followup",
+          message: `FOLLOWUP_SENT (no-convo) stage=${stage} channel=${r.channel ?? "none"} ok=${r.ok}`,
+          metadata: { contact_id: c.id, stage, attempts: r.attempts },
+        });
+        const flow = STAGE_FLOW[stage];
+        const nextStage = flow?.next ?? "stopped";
+        const nextAt = flow?.delayMs ? new Date(Date.now() + flow.delayMs).toISOString() : null;
+        await supabaseAdmin.from("contacts").update({
+          followup_stage: nextStage,
+          next_followup_at: nextAt,
+          last_followup_at: new Date().toISOString(),
+        }).eq("id", c.id);
+        results.push({ contact_id: c.id, stage, ok: r.ok, mode: "no-convo" });
+        continue;
+      }
+
 
       // If the user replied since the last follow-up was scheduled, skip + reset
       const { data: lastInbound } = await supabaseAdmin.from("messages")
