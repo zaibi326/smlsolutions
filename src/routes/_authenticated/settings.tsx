@@ -1176,14 +1176,6 @@ function IntegrationCard({
             )}
           </div>
         </div>
-        {spec.helpUrl && (
-          <CredentialsHelpDialog
-            url={spec.helpUrl}
-            title={spec.title}
-            label={spec.helpLabel ?? "Get credentials"}
-            steps={spec.helpSteps ?? []}
-          />
-        )}
       </div>
 
       <div className="space-y-4 p-5">
