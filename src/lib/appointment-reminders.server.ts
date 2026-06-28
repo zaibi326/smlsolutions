@@ -198,6 +198,33 @@ export async function runAppointmentReminders() {
     sent1++;
   }
 
+  // --- 0h "at appointment time": send customer the join link and alert the agent.
+  for (const a of due0 ?? []) {
+    if (a.scheduled_at) {
+      const when = new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const meetingLink = a.external_url || (a.metadata as any)?.join_url || "";
+      const enBody = `Hi ${a.customer_name || "there"} 👋 Your ${a.title || "meeting"} is starting now.${meetingLink ? `\nJoin here: ${meetingLink}` : ""}`;
+      const loc = await localizeForContact(a.owner_id, a.contact_id, enBody);
+      await sendOwnerMessageRouted({
+        ownerId: a.owner_id,
+        contactId: a.contact_id,
+        to: { phone: a.customer_phone, email: a.customer_email },
+        subject: `Starting now: ${a.title || "meeting"}`,
+        body: loc.body,
+      });
+      await supabaseAdmin.from("provider_logs").insert({
+        owner_id: a.owner_id, level: "info", source: "appointment-reminders",
+        message: `FOLLOWUP_SENT — kind=at_time lang=${loc.language || "en"} → ${a.customer_phone || a.customer_email}`,
+        metadata: { appointment_id: a.id, preview: loc.body.slice(0, 160) },
+      });
+      await notifyAgent(a, "at_time", when);
+    }
+    await supabaseAdmin.from("appointments")
+      .update({ reminder_sent_at_time_at: nowIso }).eq("id", a.id);
+    sent0++;
+  }
+
+
   for (const a of dueFollowup ?? []) {
     // 1) AI-generated thank-you + summary to customer (best-effort).
     let summary = "Thanks for taking the time to meet with us. Here's a quick recap and next steps.";
