@@ -20,6 +20,9 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — SML Solutions" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    next: typeof s.next === "string" && s.next.startsWith("/") && !s.next.startsWith("//") ? s.next : undefined,
+  }),
   component: Login,
 });
 
@@ -41,6 +44,8 @@ const STATS = [
 
 function Login() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
+  const nextPath = next ?? "/dashboard";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -51,12 +56,12 @@ function Login() {
   useEffect(() => {
     let cancelled = false;
     supabase.auth.getUser().then(({ data }) => {
-      if (!cancelled && data.user) navigate({ to: "/dashboard", replace: true });
+      if (!cancelled && data.user) window.location.href = nextPath;
     });
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [nextPath]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +72,7 @@ function Login() {
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin + "/dashboard",
+            emailRedirectTo: window.location.origin + nextPath,
             data: { display_name: name },
           },
         });
@@ -78,7 +83,7 @@ function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/dashboard", replace: true });
+        window.location.href = nextPath;
         return;
       }
     } catch (err) {
@@ -94,7 +99,7 @@ function Login() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: pendingVerificationEmail,
-      options: { emailRedirectTo: window.location.origin + "/dashboard" },
+      options: { emailRedirectTo: window.location.origin + nextPath },
     });
     setLoading(false);
     if (error) toast.error(error.message);
@@ -104,7 +109,7 @@ function Login() {
   const onGoogle = async () => {
     setLoading(true);
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/dashboard",
+      redirect_uri: window.location.origin + nextPath,
     });
     if (result.error) {
       toast.error(result.error.message);
@@ -112,8 +117,12 @@ function Login() {
       return;
     }
     if (result.redirected) return;
-    navigate({ to: "/dashboard", replace: true });
+    window.location.href = nextPath;
   };
+
+  // silence unused import
+  void navigate;
+
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
