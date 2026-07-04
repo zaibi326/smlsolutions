@@ -378,3 +378,71 @@ export async function runInactiveLeadScan(limit = 100) {
   }
   return { flagged };
 }
+
+// Missed follow-up scan. For each contact whose next_followup_at is >30 min
+// overdue and still in an active sequence stage, create a lead_reminders row
+// (idempotent per contact+day) and emit a `followup_missed` notification, then
+// recompute the lead score. Cron-callable.
+export async function runMissedFollowupScan(limit = 100) {
+  const threshold = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { data: overdue } = await supabaseAdmin
+    .from("contacts")
+    .select("id, owner_id, name, phone, next_followup_at, followup_stage, assigned_agent")
+    .lte("next_followup_at", threshold)
+    .in("followup_stage", ["1h", "24h", "72h", "7d"])
+    .not("lead_stage", "in", "(won,lost)")
+    .order("next_followup_at", { ascending: true })
+    .limit(limit);
+
+  const { emitNotification } = await import("@/lib/notifications.server");
+  const { recomputeLeadScore } = await import("@/lib/lead-scoring.server");
+  let created = 0;
+  const dayKey = new Date().toISOString().slice(0, 10);
+
+  for (const c of overdue ?? []) {
+    try {
+      // Idempotent: skip if a missed-followup reminder was already opened today
+      const { data: existing } = await supabaseAdmin
+        .from("lead_reminders")
+        .select("id")
+        .eq("contact_id", c.id)
+        .eq("reminder_type", "missed_followup")
+        .eq("status", "pending")
+        .gte("created_at", `${dayKey}T00:00:00Z`)
+        .limit(1)
+        .maybeSingle();
+
+      if (!existing) {
+        await supabaseAdmin.from("lead_reminders").insert({
+          owner_id: c.owner_id,
+          contact_id: c.id,
+          assigned_agent: c.assigned_agent ?? c.owner_id,
+          reminder_type: "missed_followup",
+          title: `Missed follow-up: ${c.name || c.phone || "lead"}`,
+          note: `Follow-up was due at ${new Date(c.next_followup_at as string).toLocaleString()} (stage ${c.followup_stage}). Please re-engage.`,
+          due_at: new Date().toISOString(),
+          status: "pending",
+        });
+        await emitNotification({
+          ownerId: c.owner_id,
+          type: "followup_missed",
+          title: `Missed follow-up`,
+          body: `${c.name || c.phone || "Lead"} — stage ${c.followup_stage} overdue.`,
+          link: `/leads/${c.id}`,
+          metadata: { contact_id: c.id, stage: c.followup_stage },
+        });
+        await supabaseAdmin.from("lead_activities").insert({
+          owner_id: c.owner_id, contact_id: c.id, activity_type: "followup_missed",
+          description: `Missed follow-up (${c.followup_stage}) flagged for manual re-engagement`,
+          metadata: { stage: c.followup_stage, due_at: c.next_followup_at },
+        });
+        created++;
+      }
+      await recomputeLeadScore(c.id);
+    } catch (err) {
+      console.error("[missed-followup] scan error:", (err as Error).message);
+    }
+  }
+  return { missed_flagged: created, scanned: overdue?.length ?? 0 };
+}
+
