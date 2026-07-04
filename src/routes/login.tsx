@@ -44,6 +44,8 @@ const STATS = [
 
 function Login() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
+  const nextPath = next ?? "/dashboard";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
