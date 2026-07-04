@@ -625,7 +625,14 @@ function Landing() {
       </section>
 
       <footer className="border-t border-border/60 py-10 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} SML Solutions — Business Agent Operating System for modern service firms.
+        <div>
+          © {new Date().getFullYear()} SML Solutions — Business Agent Operating System for modern service firms.
+        </div>
+        <div className="mt-2">
+          <Link to="/connect" className="text-primary underline underline-offset-4">
+            Connect your AI assistant (ChatGPT, Claude)
+          </Link>
+        </div>
       </footer>
     </div>
   );
