@@ -17,11 +17,11 @@ export default defineTool({
     if (!ctx.isAuthenticated()) return authError;
     const sb = supabaseForUser(ctx);
     let q = sb.from("appointments")
-      .select("id, contact_id, title, starts_at, ends_at, status, notes, meeting_url, created_at")
-      .order("starts_at", { ascending: true })
+      .select("id, contact_id, title, scheduled_at, duration_minutes, status, notes, meeting_url, assigned_to, created_at")
+      .order("scheduled_at", { ascending: true })
       .limit(limit ?? 25);
-    q = q.gte("starts_at", from ?? new Date().toISOString());
-    if (to) q = q.lte("starts_at", to);
+    q = q.gte("scheduled_at", from ?? new Date().toISOString());
+    if (to) q = q.lte("scheduled_at", to);
     if (status) q = q.eq("status", status);
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
