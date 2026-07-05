@@ -15,7 +15,7 @@ export default defineTool({
     if (!ctx.isAuthenticated()) return authError;
     const sb = supabaseForUser(ctx);
     let q = sb.from("projects")
-      .select("id, name, status, contact_id, start_date, due_date, budget, created_at")
+      .select("id, name, status, contact_id, due_date, project_value_cents, assigned_to, description, created_at")
       .order("created_at", { ascending: false })
       .limit(limit ?? 25);
     if (status) q = q.eq("status", status);
