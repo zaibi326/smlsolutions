@@ -83,17 +83,10 @@ export const PROMPT_TEMPLATES = [
 export const listPrompts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    let { data } = await context.supabase.from("ai_prompts").select("*").order("created_at", { ascending: false });
-    if (!data || data.length === 0) {
-      const { data: created } = await context.supabase.from("ai_prompts").insert({
-        owner_id: context.userId, name: "ERP & Tax Consultant (default)",
-        system_prompt: DEFAULT_ERP_TAX_PROMPT, model: "google/gemini-3-flash-preview", is_active: true,
-        category: "general",
-      }).select("*").single();
-      data = created ? [created] : [];
-    }
+    const { data } = await context.supabase.from("ai_prompts").select("*").order("created_at", { ascending: false });
     return { prompts: data ?? [], models: MODELS, categories: PROMPT_CATEGORIES, templates: PROMPT_TEMPLATES };
   });
+
 
 export const savePrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
