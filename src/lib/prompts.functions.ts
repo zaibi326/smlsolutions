@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { DEFAULT_ERP_TAX_PROMPT, callAI } from "./ai.server";
+import { callAI } from "./ai.server";
 
 const MODELS = [
   "google/gemini-3-flash-preview",
