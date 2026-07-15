@@ -1,16 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getContactDetail } from "@/lib/contacts.functions";
+import { getContactDetail, setFollowupsEnabled } from "@/lib/contacts.functions";
 import { getContactTimeline } from "@/lib/timeline.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LeadSourceBadge } from "@/components/lead-source-badge";
-import { ArrowLeft, Phone, Mail, Building2, Tag, Calendar, MessageSquare, Bell, Activity, User, Zap, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { ArrowLeft, Phone, Mail, Building2, Tag, Calendar, MessageSquare, Bell, BellOff, BellRing, Activity, User, Zap, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { format } from "date-fns";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/leads/$id")({
   head: () => ({ meta: [{ title: "Lead Detail — SML Solutions" }] }),
@@ -19,8 +20,10 @@ export const Route = createFileRoute("/_authenticated/leads/$id")({
 
 function LeadDetailPage() {
   const { id } = Route.useParams();
+  const qc = useQueryClient();
   const fetchDetail = useServerFn(getContactDetail);
   const fetchTimeline = useServerFn(getContactTimeline);
+  const toggleFollowups = useServerFn(setFollowupsEnabled);
   const detail = useQuery({ queryKey: ["contact-detail", id], queryFn: () => fetchDetail({ data: { id } }) });
   const timeline = useQuery({ queryKey: ["contact-timeline", id], queryFn: () => fetchTimeline({ data: { contactId: id, limit: 200 } }) });
 
@@ -28,6 +31,15 @@ function LeadDetailPage() {
   if (detail.error || !detail.data) return <div className="p-8 text-center text-sm text-destructive">Lead not found.</div>;
 
   const { contact, activities, conversations, reminders } = detail.data;
+  const followupsOn = contact.followups_enabled !== false;
+  const onToggleFollowups = async () => {
+    try {
+      await toggleFollowups({ data: { contact_ids: [id], enabled: !followupsOn } });
+      qc.invalidateQueries({ queryKey: ["contact-detail", id] });
+      qc.invalidateQueries({ queryKey: ["contacts"] });
+      toast.success(followupsOn ? "Follow-ups paused" : "Follow-ups resumed");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
 
   return (
     <div className="h-full overflow-y-auto">
@@ -54,6 +66,9 @@ function LeadDetailPage() {
               {contact.company_name && <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" />{contact.company_name}</span>}
             </div>
           </div>
+          <Button size="sm" variant={followupsOn ? "outline" : "secondary"} className="gap-1 shrink-0" onClick={onToggleFollowups}>
+            {followupsOn ? <><BellOff className="h-3.5 w-3.5" />Pause follow-ups</> : <><BellRing className="h-3.5 w-3.5" />Resume follow-ups</>}
+          </Button>
         </div>
       </div>
 

@@ -474,6 +474,7 @@ export type Database = {
           email: string | null
           external_id: string | null
           followup_stage: string | null
+          followups_enabled: boolean
           id: string
           inactive_flagged_at: string | null
           last_contacted_at: string | null
@@ -514,6 +515,7 @@ export type Database = {
           email?: string | null
           external_id?: string | null
           followup_stage?: string | null
+          followups_enabled?: boolean
           id?: string
           inactive_flagged_at?: string | null
           last_contacted_at?: string | null
@@ -554,6 +556,7 @@ export type Database = {
           email?: string | null
           external_id?: string | null
           followup_stage?: string | null
+          followups_enabled?: boolean
           id?: string
           inactive_flagged_at?: string | null
           last_contacted_at?: string | null

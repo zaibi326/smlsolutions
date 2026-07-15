@@ -38,9 +38,10 @@ export async function runDueFollowups(limit = 20) {
   const nowIso = new Date().toISOString();
   const { data: due } = await supabaseAdmin
     .from("contacts")
-    .select("id, owner_id, phone, email, name, followup_stage, last_followup_at, lead_source, service_interest")
+    .select("id, owner_id, phone, email, name, followup_stage, last_followup_at, lead_source, service_interest, lead_data, collected_data, followups_enabled")
     .lte("next_followup_at", nowIso)
     .in("followup_stage", ["1h", "24h", "72h", "7d"])
+    .eq("followups_enabled", true)
     .order("next_followup_at", { ascending: true })
     .limit(limit);
 
@@ -185,7 +186,23 @@ export async function runDueFollowups(limit = 20) {
       }
 
       const languageDirective = languageInstruction(langCode, langScript);
-      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}.\n\n${languageDirective}\n\nKeep it 1-3 lines max, no greetings repetition, gently re-engage with one soft question or CTA. Do NOT mention this is a follow-up reminder. Never reveal you are an AI. Preserve the customer's writing style (script + register).`;
+
+      // Build a "known facts" snapshot so the AI never re-asks for info the
+      // lead has already provided (email, phone, budget, address, etc.).
+      const ld = ((c as any).lead_data ?? {}) as Record<string, any>;
+      const cd = ((c as any).collected_data ?? {}) as Record<string, any>;
+      const known = { ...ld, ...cd };
+      const knownLines = [
+        c.name && `Name: ${c.name}`,
+        c.phone && `Phone: ${c.phone}`,
+        (c as any).email && `Email: ${(c as any).email}`,
+        known.address && `Address: ${known.address}`,
+        known.budget && `Budget: ${known.budget}`,
+        (c.service_interest || known.project_type) && `Interest: ${c.service_interest || known.project_type}`,
+        known.preferred_start_date && `Preferred start: ${known.preferred_start_date}`,
+      ].filter(Boolean).join("\n");
+
+      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}.\n\n${languageDirective}\n\nAlready known about this lead — NEVER ask for any of these again:\n${knownLines || "(nothing yet)"}\n\nRead the full conversation above. Reference what was actually discussed. Move the conversation forward with ONE concrete next step (e.g. suggest a time, share a next action). Keep it 1-3 lines max, no greetings repetition. Do NOT mention this is a follow-up reminder. Never reveal you are an AI. Preserve the customer's writing style (script + register).`;
       const convoMsgs: ChatMsg[] = (hist ?? []).map((m) => ({
         role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
         content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),

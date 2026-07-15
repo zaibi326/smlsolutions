@@ -1,0 +1,2 @@
+ALTER TABLE public.contacts ADD COLUMN IF NOT EXISTS followups_enabled boolean NOT NULL DEFAULT true;
+CREATE INDEX IF NOT EXISTS idx_contacts_followups_enabled ON public.contacts(followups_enabled) WHERE followups_enabled = false;

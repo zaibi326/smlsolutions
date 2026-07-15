@@ -45,6 +45,35 @@ export const updateContact = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const setFollowupsEnabled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    contact_ids: z.array(z.string().uuid()).min(1).max(500),
+    enabled: z.boolean(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const patch: Record<string, any> = { followups_enabled: data.enabled };
+    // When pausing, also clear any pending nurture schedule so cron won't
+    // pick it up the moment it's re-enabled with a stale timestamp.
+    if (!data.enabled) {
+      patch.next_followup_at = null;
+      patch.followup_stage = "stopped";
+    }
+    const { error } = await context.supabase
+      .from("contacts").update(patch as any)
+      .in("id", data.contact_ids).eq("owner_id", context.userId);
+    if (error) throw new Error(error.message);
+    for (const id of data.contact_ids) {
+      await context.supabase.from("lead_activities").insert({
+        owner_id: context.userId, contact_id: id,
+        activity_type: data.enabled ? "followups_resumed" : "followups_paused",
+        description: data.enabled ? "Automated follow-ups resumed" : "Automated follow-ups paused",
+        metadata: {},
+      });
+    }
+    return { ok: true, updated: data.contact_ids.length };
+  });
+
 export const getContactDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
