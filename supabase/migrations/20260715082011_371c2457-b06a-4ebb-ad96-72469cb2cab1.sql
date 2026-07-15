@@ -1,0 +1,1 @@
+DELETE FROM public.ai_prompts WHERE name = 'ERP & Tax Consultant (default)';
