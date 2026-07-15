@@ -93,7 +93,7 @@ export const savePrompt = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     id: z.string().uuid().optional(),
     name: z.string().min(1).max(120),
-    system_prompt: z.string().min(10).max(20000),
+    system_prompt: z.string().min(1, "System prompt cannot be empty").max(20000),
     model: z.string().min(2).max(80),
     is_active: z.boolean().optional(),
     category: z.string().min(1).max(40).optional(),
