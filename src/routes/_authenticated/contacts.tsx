@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
-import { listContacts, updateContact, getContactDetail, quickContactAction } from "@/lib/contacts.functions";
+import { listContacts, updateContact, getContactDetail, quickContactAction, setFollowupsEnabled } from "@/lib/contacts.functions";
 import { createLead, getLeadAnalytics, listAssignableAgents } from "@/lib/leads.functions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { RealtimeStatus } from "@/components/realtime-status";
 import { LeadSourceBadge, LEAD_SOURCE_OPTIONS } from "@/components/lead-source-badge";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { toast } from "sonner";
-import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History, Plus, Users as UsersIcon, Target, Calendar as CalendarIcon, TrendingUp } from "lucide-react";
+import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History, Plus, Users as UsersIcon, Target, Calendar as CalendarIcon, TrendingUp, BellOff, BellRing, PauseCircle } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
@@ -227,6 +227,7 @@ function ContactsPage() {
           <Button variant="outline" size="sm" className="gap-2" onClick={onExport} disabled={busy !== null}>
             {busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
           </Button>
+          <BulkFollowupButton filteredIds={filtered.map((c: any) => c.id)} total={data.contacts.length} onDone={() => qc.invalidateQueries({ queryKey: ["contacts"] })} />
           <SavedViewsMenu
             scope="contacts"
             currentFilters={{ q, qualFilter, stageFilter, tagFilter, scoreBucket, sourceFilter, serviceFilter, agentFilter, dateFrom, dateTo }}
@@ -437,7 +438,7 @@ function VirtualContactTable({ rows, hasHiddenRows, onClearFilters, onOpen, onTi
                       <div className="truncate font-mono text-xs text-muted-foreground">{c.phone}</div>
                     </div>
                   </div>
-                  <div><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge></div>
+                  <div className="flex items-center gap-1.5"><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge>{c.followups_enabled === false && <PauseCircle className="h-3 w-3 text-muted-foreground" aria-label="Follow-ups paused" />}</div>
                   <div className={cn("tabular-nums", scoreColor)}>{score >= 70 && <Flame className="mr-1 inline h-3 w-3" />}{score}</div>
                   <div className="truncate text-xs"><LeadSourceBadge source={c.lead_source} /></div>
                   <div className="truncate text-xs">{c.service_interest ?? <span className="text-muted-foreground">—</span>}</div>
@@ -512,7 +513,7 @@ function ContactDetailBody({ contact, activities, conversations, reminders }: an
         </SheetTitle>
       </SheetHeader>
 
-      <QuickActions contactId={contact.id} />
+      <QuickActions contactId={contact.id} followupsEnabled={contact.followups_enabled !== false} />
 
       <Tabs defaultValue="details" className="mt-4">
         <TabsList className="grid w-full grid-cols-4">
@@ -530,8 +531,9 @@ function ContactDetailBody({ contact, activities, conversations, reminders }: an
   );
 }
 
-function QuickActions({ contactId }: { contactId: string }) {
+function QuickActions({ contactId, followupsEnabled }: { contactId: string; followupsEnabled: boolean }) {
   const fn = useServerFn(quickContactAction);
+  const toggleFn = useServerFn(setFollowupsEnabled);
   const qc = useQueryClient();
   const run = async (action: any, followup_hours?: number, label?: string) => {
     try {
@@ -539,6 +541,14 @@ function QuickActions({ contactId }: { contactId: string }) {
       qc.invalidateQueries({ queryKey: ["contact-detail", contactId] });
       qc.invalidateQueries({ queryKey: ["contacts"] });
       toast.success(label || "Updated");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  const toggleFollowups = async () => {
+    try {
+      await toggleFn({ data: { contact_ids: [contactId], enabled: !followupsEnabled } });
+      qc.invalidateQueries({ queryKey: ["contact-detail", contactId] });
+      qc.invalidateQueries({ queryKey: ["contacts"] });
+      toast.success(followupsEnabled ? "Follow-ups paused" : "Follow-ups resumed");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
   return (
@@ -558,8 +568,42 @@ function QuickActions({ contactId }: { contactId: string }) {
           ))}
         </PopoverContent>
       </Popover>
+      <Button size="sm" variant={followupsEnabled ? "outline" : "secondary"} className="gap-1" onClick={toggleFollowups} title={followupsEnabled ? "Pause automated follow-ups for this lead" : "Resume automated follow-ups"}>
+        {followupsEnabled ? <><BellOff className="h-3.5 w-3.5" />Pause follow-ups</> : <><BellRing className="h-3.5 w-3.5" />Resume follow-ups</>}
+      </Button>
       <Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={() => run("mark_lost", undefined, "Marked lost")}>Lost</Button>
     </div>
+  );
+}
+
+function BulkFollowupButton({ filteredIds, total, onDone }: { filteredIds: string[]; total: number; onDone: () => void }) {
+  const fn = useServerFn(setFollowupsEnabled);
+  const [busy, setBusy] = useState(false);
+  const run = async (enabled: boolean) => {
+    if (!filteredIds.length) { toast.info("No leads in current view"); return; }
+    const label = enabled ? "resume" : "pause";
+    if (!confirm(`${enabled ? "Resume" : "Pause"} automated follow-ups for ${filteredIds.length} lead${filteredIds.length > 1 ? "s" : ""} in current view?`)) return;
+    setBusy(true);
+    try {
+      const r = await fn({ data: { contact_ids: filteredIds, enabled } });
+      toast.success(`Follow-ups ${enabled ? "resumed" : "paused"} for ${r.updated} lead${r.updated > 1 ? "s" : ""}`);
+      onDone();
+    } catch (e) { toast.error(e instanceof Error ? e.message : `Failed to ${label}`); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-2" disabled={busy || total === 0}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellOff className="h-4 w-4" />} Bulk follow-ups
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-56 p-2">
+        <div className="mb-2 px-2 pt-1 text-xs text-muted-foreground">Applies to {filteredIds.length} filtered lead{filteredIds.length === 1 ? "" : "s"}</div>
+        <Button size="sm" variant="ghost" className="w-full justify-start gap-2" onClick={() => run(false)}><BellOff className="h-3.5 w-3.5" />Pause follow-ups</Button>
+        <Button size="sm" variant="ghost" className="w-full justify-start gap-2" onClick={() => run(true)}><BellRing className="h-3.5 w-3.5" />Resume follow-ups</Button>
+      </PopoverContent>
+    </Popover>
   );
 }
 
