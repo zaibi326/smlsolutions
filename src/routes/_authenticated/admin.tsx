@@ -166,6 +166,85 @@ function AdminPanel() {
         </Card>
       </div>
 
+      <Card className="mb-6 p-5">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-base font-semibold">WhatsApp Cloud API status</h2>
+            <p className="text-xs text-muted-foreground">
+              Live check against Meta Graph API for the configured phone number & WABA.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <WaStatusPill status={waStatus.status} />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={waBusy}
+              onClick={async () => {
+                setWaBusy(true);
+                try {
+                  await refreshWa();
+                  await qc.invalidateQueries({ queryKey: ["admin-wa-cloud-status"] });
+                  toast.success("Status refreshed");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Refresh failed");
+                } finally {
+                  setWaBusy(false);
+                }
+              }}
+            >
+              <RefreshCw className={`mr-2 h-3.5 w-3.5 ${waBusy ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {waStatus.status === "NOT_CONFIGURED" ? (
+          <p className="text-sm text-muted-foreground">
+            Meta WhatsApp Cloud credentials abhi set nahi hain. Settings → Communication → Meta WhatsApp Cloud mein token,
+            Phone Number ID aur WABA ID daalein.
+          </p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <StatField label="Display phone" value={waStatus.display_phone_number} />
+            <StatField label="Verified name" value={waStatus.verified_name} />
+            <StatField label="Phone Number ID" value={waStatus.phone_number_id} mono />
+            <StatField label="WABA ID" value={waStatus.waba_id} mono />
+            <StatField label="Code verification" value={waStatus.code_verification_status} />
+            <StatField label="Quality rating" value={waStatus.quality_rating} />
+            <StatField label="Platform" value={waStatus.platform_type} />
+            <StatField
+              label="Webhook (messages)"
+              value={
+                waStatus.webhook_subscribed === null
+                  ? "unknown"
+                  : waStatus.webhook_subscribed
+                  ? "subscribed"
+                  : "not subscribed"
+              }
+            />
+            <StatField
+              label="Last tested"
+              value={waStatus.last_tested_at ? new Date(waStatus.last_tested_at).toLocaleString() : "never"}
+            />
+            <StatField
+              label="Last inbound"
+              value={waStatus.last_inbound_at ? new Date(waStatus.last_inbound_at).toLocaleString() : "none"}
+            />
+            {waStatus.last_error && (
+              <div className="md:col-span-2 lg:col-span-3">
+                <p className="text-xs text-muted-foreground">Last error</p>
+                <p className="mt-1 whitespace-pre-wrap break-all rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+                  {waStatus.last_error}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
+
+
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-base font-semibold">Users</h2>
