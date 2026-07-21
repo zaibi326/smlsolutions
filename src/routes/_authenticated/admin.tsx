@@ -2,13 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Edit, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { CheckCircle2, Edit, RefreshCw, ShieldCheck, Trash2, UserPlus, Users, XCircle, AlertCircle } from "lucide-react";
 import {
   createAdminUser,
   deleteAdminUser,
   listAdminUsers,
   updateAdminUser,
 } from "@/lib/admin-users.functions";
+import { getWhatsAppCloudStatus } from "@/lib/whatsapp-status.functions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,10 +27,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 
 const usersOpts = queryOptions({ queryKey: ["admin-users"], queryFn: () => listAdminUsers() });
+const waStatusOpts = queryOptions({
+  queryKey: ["admin-wa-cloud-status"],
+  queryFn: () => getWhatsAppCloudStatus(),
+  staleTime: 30_000,
+});
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin Panel — SML Solutions" }] }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(usersOpts),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(usersOpts),
+      context.queryClient.ensureQueryData(waStatusOpts),
+    ]),
   component: AdminPanel,
 });
 
