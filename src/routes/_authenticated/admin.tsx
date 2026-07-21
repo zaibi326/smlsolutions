@@ -64,6 +64,42 @@ function roleBadge(role: string) {
   return <Badge variant={role === "admin" ? "default" : "outline"}>{role}</Badge>;
 }
 
+function WaStatusPill({ status }: { status: string }) {
+  if (status === "CONNECTED") {
+    return (
+      <Badge className="border-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+        <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> CONNECTED
+      </Badge>
+    );
+  }
+  if (status === "PENDING") {
+    return (
+      <Badge className="border-0 bg-amber-500/15 text-amber-600 dark:text-amber-400">
+        <AlertCircle className="mr-1 h-3.5 w-3.5" /> PENDING
+      </Badge>
+    );
+  }
+  if (status === "NOT_CONFIGURED") {
+    return <Badge variant="outline">Not configured</Badge>;
+  }
+  return (
+    <Badge className="border-0 bg-destructive/15 text-destructive">
+      <XCircle className="mr-1 h-3.5 w-3.5" /> ERROR
+    </Badge>
+  );
+}
+
+function StatField({ label, value, mono }: { label: string; value: string | null; mono?: boolean }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`mt-1 text-sm font-medium break-all ${mono ? "font-mono text-xs" : ""}`}>
+        {value ?? "—"}
+      </p>
+    </div>
+  );
+}
+
 function AdminPanel() {
   const { data } = useSuspenseQuery(usersOpts);
   const { data: waStatus } = useSuspenseQuery(waStatusOpts);
