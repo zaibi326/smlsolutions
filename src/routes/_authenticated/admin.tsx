@@ -66,10 +66,13 @@ function roleBadge(role: string) {
 
 function AdminPanel() {
   const { data } = useSuspenseQuery(usersOpts);
+  const { data: waStatus } = useSuspenseQuery(waStatusOpts);
   const qc = useQueryClient();
   const createUser = useServerFn(createAdminUser);
   const updateUser = useServerFn(updateAdminUser);
   const deleteUser = useServerFn(deleteAdminUser);
+  const refreshWa = useServerFn(getWhatsAppCloudStatus);
+  const [waBusy, setWaBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
