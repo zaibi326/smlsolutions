@@ -658,7 +658,11 @@ export async function processDueJobs(limit = 10) {
       continue;
     }
 
-    const lockOk = await tryAcquireLock(convo.id);
+    let lockOk = await tryAcquireLock(convo.id);
+    if (!lockOk) {
+      await new Promise((r) => setTimeout(r, DEBOUNCE_MS));
+      lockOk = await tryAcquireLock(convo.id);
+    }
     if (!lockOk) {
       await supabaseAdmin.from("ai_jobs").update({
         status: "queued", locked_until: null,
@@ -671,7 +675,7 @@ export async function processDueJobs(limit = 10) {
         convoId: convo.id, contactId: contact.id, ownerId: job.owner_id,
         settings, provider: job.provider as Provider, phone: contact.phone,
       });
-      await supabaseAdmin.from("ai_jobs").update({ status: "done", locked_until: null }).eq("id", job.id);
+      await finalizeJob(job.id, convo.id, job.owner_id);
       results.push({ id: job.id, ok: true });
     } catch (e) {
       const msg = (e as Error).message;
