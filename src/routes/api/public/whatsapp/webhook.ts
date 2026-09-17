@@ -1,0 +1,139 @@
+// Lovable WhatsApp Business connector webhook receiver.
+// Every verified delivery is stored in `whatsapp_webhook_events` first, then
+// processed idempotently into the existing inbox pipeline (contacts,
+// conversations, messages, automations) with provider = "connector".
+import { createFileRoute } from "@tanstack/react-router";
+import { verifyWebhookRequest } from "@lovable.dev/webhooks-js";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { enqueueInbound, log } from "@/lib/whatsapp-pipeline.server";
+
+async function findConnectorSettings(phoneNumberId?: string) {
+  const { data } = await supabaseAdmin
+    .from("whatsapp_settings")
+    .select("*")
+    .eq("connector_enabled", true);
+  const rows = (data ?? []) as any[];
+  if (phoneNumberId) {
+    const exact = rows.find((r) => r.connector_phone_number_id === phoneNumberId);
+    if (exact) return exact;
+  }
+  return rows[0] ?? null;
+}
+
+async function processPayload(body: any, ownerHint: { ownerId?: string }) {
+  const change = body?.entry?.[0]?.changes?.[0];
+  const value = change?.value ?? {};
+  const phoneNumberId = value?.metadata?.phone_number_id as string | undefined;
+  const settings = await findConnectorSettings(phoneNumberId);
+  if (!settings) return; // connector not enabled for any workspace yet
+  ownerHint.ownerId = settings.owner_id;
+
+  // Delivery status callbacks
+  for (const st of value.statuses ?? []) {
+    if (!st?.id) continue;
+    const patch: any = { status: st.status };
+    if (st.status === "delivered" || st.status === "read") patch.delivered_at = new Date().toISOString();
+    if (st.status === "failed") patch.failed_reason = JSON.stringify(st.errors ?? []).slice(0, 500);
+    await supabaseAdmin.from("messages").update(patch).eq("provider_message_id", st.id);
+  }
+
+  if ((value.messages ?? []).length) {
+    await supabaseAdmin
+      .from("whatsapp_settings")
+      .update({ connector_last_inbound_at: new Date().toISOString(), connector_status: "connected" })
+      .eq("owner_id", settings.owner_id);
+  }
+
+  for (const m of value.messages ?? []) {
+    const from = m.from as string;
+    let text = m.text?.body ?? "";
+    if (!text && (m.image || m.audio || m.document || m.video)) {
+      // Connector media download is not exposed through the gateway yet.
+      text = m.image?.caption || m.document?.caption || "[media received]";
+      await log(settings.owner_id, "warn", "connector", "Media message received — processed as text (no media fetch via connector)", {
+        type: m.type,
+      });
+    }
+    await enqueueInbound({
+      provider: "connector",
+      settings,
+      fromPhone: from,
+      body: text,
+      providerMessageId: m.id,
+    });
+  }
+}
+
+export const Route = createFileRoute("/api/public/whatsapp/webhook")({
+  server: {
+    handlers: {
+      GET: async () =>
+        new Response("WhatsApp Business connector webhook endpoint is live.", {
+          status: 200,
+          headers: { "Content-Type": "text/plain" },
+        }),
+
+      POST: async ({ request }) => {
+        const secret = process.env.WHATSAPP_API_KEY;
+        if (!secret) return new Response("Connector not configured", { status: 500 });
+
+        let verified: { body: string } | any;
+        try {
+          verified = await verifyWebhookRequest(request, { secret, maxBodyBytes: 4 * 1024 * 1024 });
+        } catch {
+          return new Response("Unauthorized", { status: 401 });
+        }
+
+        const deliveryId = request.headers.get("X-Lovable-Delivery");
+        const event = request.headers.get("X-Lovable-Event");
+        if (!deliveryId || !event) return new Response("Missing delivery headers", { status: 400 });
+
+        const raw: string = typeof verified === "string" ? verified : (verified?.body ?? verified?.payload ?? "");
+        let payload: any;
+        try {
+          payload = typeof raw === "string" && raw ? JSON.parse(raw) : raw;
+        } catch {
+          payload = { raw: String(raw) };
+        }
+
+        // Durable inbox first
+        const { data: existing } = await supabaseAdmin
+          .from("whatsapp_webhook_events")
+          .select("id, processed_at")
+          .eq("delivery_id", deliveryId)
+          .maybeSingle();
+
+        if (existing?.processed_at) return new Response("ok");
+
+        if (!existing) {
+          const { error: insErr } = await supabaseAdmin.from("whatsapp_webhook_events").insert({
+            delivery_id: deliveryId,
+            event,
+            payload,
+          });
+          if (insErr && !insErr.message.includes("duplicate")) {
+            console.error("whatsapp webhook store failed", insErr);
+            return new Response("Storage failure", { status: 500 });
+          }
+        }
+
+        const ownerHint: { ownerId?: string } = {};
+        try {
+          await processPayload(payload, ownerHint);
+          await supabaseAdmin
+            .from("whatsapp_webhook_events")
+            .update({ processed_at: new Date().toISOString(), processing_error: null, owner_id: ownerHint.ownerId ?? null })
+            .eq("delivery_id", deliveryId);
+          return new Response("ok");
+        } catch (e) {
+          await supabaseAdmin
+            .from("whatsapp_webhook_events")
+            .update({ processing_error: (e as Error).message, owner_id: ownerHint.ownerId ?? null })
+            .eq("delivery_id", deliveryId);
+          console.error("whatsapp webhook processing failed", e);
+          return new Response("Processing failed", { status: 500 });
+        }
+      },
+    },
+  },
+});
