@@ -1907,6 +1907,14 @@ export type Database = {
           ai_voice_replies: boolean | null
           auto_failover: boolean
           channel_priority: string[]
+          connector_display_phone_number: string | null
+          connector_enabled: boolean
+          connector_last_error: string | null
+          connector_last_inbound_at: string | null
+          connector_last_tested_at: string | null
+          connector_phone_number_id: string | null
+          connector_status: string | null
+          connector_waba_id: string | null
           created_at: string
           email_enabled: boolean
           id: string
@@ -1960,6 +1968,14 @@ export type Database = {
           ai_voice_replies?: boolean | null
           auto_failover?: boolean
           channel_priority?: string[]
+          connector_display_phone_number?: string | null
+          connector_enabled?: boolean
+          connector_last_error?: string | null
+          connector_last_inbound_at?: string | null
+          connector_last_tested_at?: string | null
+          connector_phone_number_id?: string | null
+          connector_status?: string | null
+          connector_waba_id?: string | null
           created_at?: string
           email_enabled?: boolean
           id?: string
@@ -2013,6 +2029,14 @@ export type Database = {
           ai_voice_replies?: boolean | null
           auto_failover?: boolean
           channel_priority?: string[]
+          connector_display_phone_number?: string | null
+          connector_enabled?: boolean
+          connector_last_error?: string | null
+          connector_last_inbound_at?: string | null
+          connector_last_tested_at?: string | null
+          connector_phone_number_id?: string | null
+          connector_status?: string | null
+          connector_waba_id?: string | null
           created_at?: string
           email_enabled?: boolean
           id?: string
@@ -2055,6 +2079,39 @@ export type Database = {
           twilio_wa_status?: string | null
           updated_at?: string
           webhook_verify_token?: string | null
+        }
+        Relationships: []
+      }
+      whatsapp_webhook_events: {
+        Row: {
+          delivery_id: string
+          event: string
+          id: string
+          owner_id: string | null
+          payload: Json
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+        }
+        Insert: {
+          delivery_id: string
+          event: string
+          id?: string
+          owner_id?: string | null
+          payload: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Update: {
+          delivery_id?: string
+          event?: string
+          id?: string
+          owner_id?: string | null
+          payload?: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
         }
         Relationships: []
       }
