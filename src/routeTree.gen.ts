@@ -40,6 +40,7 @@ import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token
 import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads.$id'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
@@ -226,6 +227,12 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWhatsappWebhookRoute =
+  ApiPublicWhatsappWebhookRouteImport.update({
+    id: '/api/public/whatsapp/webhook',
+    path: '/api/public/whatsapp/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
   id: '/api/public/webhooks/twilio',
   path: '/api/public/webhooks/twilio',
@@ -430,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
@@ -489,6 +497,7 @@ export interface FileRoutesByTo {
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
@@ -550,6 +559,7 @@ export interface FileRoutesById {
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/twilio': typeof ApiPublicWebhooksTwilioRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/integrations/google/callback': typeof ApiPublicIntegrationsGoogleCallbackRoute
   '/api/public/integrations/meta/webhook': typeof ApiPublicIntegrationsMetaWebhookRoute
   '/api/public/integrations/outlook/callback': typeof ApiPublicIntegrationsOutlookCallbackRoute
@@ -611,6 +621,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
+    | '/api/public/whatsapp/webhook'
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
@@ -670,6 +681,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
+    | '/api/public/whatsapp/webhook'
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
@@ -730,6 +742,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/twilio'
+    | '/api/public/whatsapp/webhook'
     | '/api/public/integrations/google/callback'
     | '/api/public/integrations/meta/webhook'
     | '/api/public/integrations/outlook/callback'
@@ -772,6 +785,7 @@ export interface RootRouteChildren {
   ApiPublicWebhooksCalendlyRoute: typeof ApiPublicWebhooksCalendlyRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksTwilioRoute: typeof ApiPublicWebhooksTwilioRoute
+  ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   ApiPublicIntegrationsGoogleCallbackRoute: typeof ApiPublicIntegrationsGoogleCallbackRoute
   ApiPublicIntegrationsMetaWebhookRoute: typeof ApiPublicIntegrationsMetaWebhookRoute
   ApiPublicIntegrationsOutlookCallbackRoute: typeof ApiPublicIntegrationsOutlookCallbackRoute
@@ -1000,6 +1014,13 @@ declare module '@tanstack/react-router' {
       path: '/.lovable/oauth/consent'
       fullPath: '/.lovable/oauth/consent'
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/whatsapp/webhook': {
+      id: '/api/public/whatsapp/webhook'
+      path: '/api/public/whatsapp/webhook'
+      fullPath: '/api/public/whatsapp/webhook'
+      preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/webhooks/twilio': {
@@ -1276,6 +1297,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebhooksCalendlyRoute: ApiPublicWebhooksCalendlyRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksTwilioRoute: ApiPublicWebhooksTwilioRoute,
+  ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   ApiPublicIntegrationsGoogleCallbackRoute:
     ApiPublicIntegrationsGoogleCallbackRoute,
   ApiPublicIntegrationsMetaWebhookRoute: ApiPublicIntegrationsMetaWebhookRoute,

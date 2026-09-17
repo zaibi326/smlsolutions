@@ -21,7 +21,7 @@ const MAX_DRAIN_LOOPS = 6;         // safety cap to avoid runaway loops
 // instead of leaking another tenant's link.
 const DEFAULT_BOOKING_URL = "";
 
-type Provider = "twilio" | "meta";
+type Provider = "twilio" | "meta" | "connector";
 
 export async function log(ownerId: string, level: string, source: string, message: string, metadata: any = {}) {
   try {
@@ -297,7 +297,14 @@ async function sendAndPersistReply(opts: {
   }).eq("id", contactId);
   try { await onContactedFirstReply(contactId); } catch {}
 
-  if (provider === "twilio") {
+  if (provider === "connector") {
+    const { sendConnectorWhatsApp, sendConnectorWhatsAppAudio } = await import("./whatsapp-connector.server");
+    const r = voiceReply
+      ? await sendConnectorWhatsAppAudio({ to: phone, audioUrl: voiceReply.url })
+      : await sendConnectorWhatsApp({ to: phone, body: replyText });
+    if (!r.ok) await log(ownerId, "error", "connector", `Send failed: ${r.error}`, { to: phone });
+    else await log(ownerId, "info", "connector", `📤 Sent reply (${r.id})`, { to: phone, voice: !!voiceReply });
+  } else if (provider === "twilio") {
     const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
     const token = settings.twilio_wa_auth_token || settings.twilio_auth_token;
     const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;
@@ -978,7 +985,14 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
     try { await onContactedFirstReply(contactId); } catch {}
 
     // 7. Send via provider (audio when voiceReply is set, otherwise text)
-    if (provider === "twilio") {
+    if (provider === "connector") {
+      const { sendConnectorWhatsApp, sendConnectorWhatsAppAudio } = await import("./whatsapp-connector.server");
+      const r = voiceReply
+        ? await sendConnectorWhatsAppAudio({ to: phone, audioUrl: voiceReply.url })
+        : await sendConnectorWhatsApp({ to: phone, body: replyText });
+      if (!r.ok) await log(ownerId, "error", "connector", `Send failed: ${r.error}`, { to: phone });
+      else await log(ownerId, "info", "connector", `📤 Sent reply (${r.id})`, { to: phone, voice: !!voiceReply });
+    } else if (provider === "twilio") {
       const sid = settings.twilio_wa_account_sid || settings.twilio_account_sid;
       const token = settings.twilio_wa_auth_token || settings.twilio_auth_token;
       const fromRaw = settings.twilio_wa_phone_number || settings.twilio_phone_number;

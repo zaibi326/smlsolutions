@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsAppConnectorCard } from "@/components/whatsapp-connector-card";
 import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -420,6 +421,9 @@ function SettingsPage() {
                 connected={s.meta_status === "connected"}
               />
             </div>
+
+            {/* 1b. Lovable WhatsApp Business connector */}
+            <WhatsAppConnectorCard onCopy={copy} />
 
             {/* 2. Twilio WhatsApp — SECONDARY */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
