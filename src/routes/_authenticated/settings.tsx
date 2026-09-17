@@ -421,6 +421,9 @@ function SettingsPage() {
               />
             </div>
 
+            {/* 1b. Lovable WhatsApp Business connector */}
+            <WhatsAppConnectorCard onCopy={copy} />
+
             {/* 2. Twilio WhatsApp — SECONDARY */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
