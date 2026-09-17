@@ -516,25 +516,45 @@ export async function enqueueInbound(args: EnqueueArgs) {
     provider_message_id: providerMessageId ?? null,
     transcription: type === "audio" ? content : null,
   } as any);
+  let duplicateInbound = false;
   if (insertErr) {
     if ((insertErr as any).code === "23505") {
-      await log(ownerId, "info", provider, `↩️ Duplicate webhook ignored`, { providerMessageId });
-      return;
+      duplicateInbound = true;
+      // A retried delivery must NOT be dropped blindly: if the original delivery
+      // died before the AI answered, this retry is the recovery chance.
+      const { data: c0 } = await supabaseAdmin.from("conversations")
+        .select("last_ai_processed_at").eq("id", convo.id).maybeSingle();
+      const since = (c0 as any)?.last_ai_processed_at ?? "1970-01-01T00:00:00Z";
+      const { count: unanswered } = await supabaseAdmin.from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("conversation_id", convo.id).eq("direction", "inbound").gt("created_at", since);
+      if (!unanswered) {
+        await log(ownerId, "info", provider, `↩️ Duplicate webhook ignored (already answered)`, { providerMessageId });
+        return;
+      }
+      await log(ownerId, "warn", provider, `↩️ Duplicate webhook — ${unanswered} unanswered inbound, re-queueing AI reply`, { providerMessageId });
+    } else {
+      throw insertErr;
     }
-    throw insertErr;
   }
 
-  await supabaseAdmin.from("conversations").update({
-    last_message_at: new Date().toISOString(),
-    last_message_preview: content.slice(0, 120),
-    unread_count: (convo.unread_count ?? 0) + 1,
-    ai_debounce_until: new Date(Date.now() + DEBOUNCE_MS).toISOString(),
-  }).eq("id", convo.id);
-  // Pause follow-up automation as soon as the lead replies
-  await supabaseAdmin.from("contacts")
-    .update({ followup_stage: "none", next_followup_at: null })
-    .eq("id", contact.id);
-  await log(ownerId, "info", provider, `📥 Inbound from ${phone}`, { preview: content.slice(0, 120), queued: true });
+  if (duplicateInbound) {
+    await supabaseAdmin.from("conversations")
+      .update({ ai_debounce_until: new Date(Date.now() + DEBOUNCE_MS).toISOString() })
+      .eq("id", convo.id);
+  } else {
+    await supabaseAdmin.from("conversations").update({
+      last_message_at: new Date().toISOString(),
+      last_message_preview: content.slice(0, 120),
+      unread_count: (convo.unread_count ?? 0) + 1,
+      ai_debounce_until: new Date(Date.now() + DEBOUNCE_MS).toISOString(),
+    }).eq("id", convo.id);
+    // Pause follow-up automation as soon as the lead replies
+    await supabaseAdmin.from("contacts")
+      .update({ followup_stage: "none", next_followup_at: null })
+      .eq("id", contact.id);
+    await log(ownerId, "info", provider, `📥 Inbound from ${phone}`, { preview: content.slice(0, 120), queued: true });
+  }
 
   if (convo.mode !== "ai") {
     await log(ownerId, "info", "queue", `Conversation in ${convo.mode} mode — not invoking AI`);
@@ -546,15 +566,23 @@ export async function enqueueInbound(args: EnqueueArgs) {
     .select("id").eq("conversation_id", convo.id)
     .in("status", ["queued", "processing"]).maybeSingle();
   const nextRun = new Date(Date.now() + DEBOUNCE_MS).toISOString();
-  if (!existingJob) {
-    await supabaseAdmin.from("ai_jobs").insert({
+  let jobId = existingJob?.id as string | undefined;
+  if (!jobId) {
+    const { data: inserted } = await supabaseAdmin.from("ai_jobs").insert({
       owner_id: ownerId, conversation_id: convo.id, provider, next_run_at: nextRun,
-    });
+    }).select("id").maybeSingle();
+    jobId = inserted?.id;
   } else {
-    await supabaseAdmin.from("ai_jobs").update({ next_run_at: nextRun }).eq("id", existingJob.id);
+    await supabaseAdmin.from("ai_jobs")
+      .update({ status: "queued", next_run_at: nextRun }).eq("id", jobId);
   }
 
-  const acquired = await tryAcquireLock(convo.id);
+  // Short retry on a busy lock so a burst doesn't wait for the next cron tick.
+  let acquired = await tryAcquireLock(convo.id);
+  if (!acquired) {
+    await new Promise((r) => setTimeout(r, DEBOUNCE_MS));
+    acquired = await tryAcquireLock(convo.id);
+  }
   if (!acquired) {
     await log(ownerId, "info", "queue", `🔒 Locked — message queued (job persisted)`, { phone });
     return;
@@ -562,9 +590,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
 
   try {
     await drainConversation({ convoId: convo.id, contactId: contact.id, ownerId, settings, provider, phone });
-    await supabaseAdmin.from("ai_jobs")
-      .update({ status: "done", locked_until: null })
-      .eq("conversation_id", convo.id).in("status", ["queued", "processing"]);
+    await finalizeJob(jobId, convo.id, ownerId);
   } catch (e) {
     const msg = (e as Error).message;
     await log(ownerId, "error", "queue", `Drain error: ${msg}`);
@@ -574,6 +600,31 @@ export async function enqueueInbound(args: EnqueueArgs) {
   } finally {
     await releaseLock(convo.id);
   }
+}
+
+/**
+ * Close a job only when nothing is left unanswered. If new inbound arrived while
+ * the drain was running, keep the job queued so the next tick picks it up.
+ */
+async function finalizeJob(jobId: string | undefined, convoId: string, ownerId: string) {
+  const { data: c } = await supabaseAdmin.from("conversations")
+    .select("last_ai_processed_at, mode").eq("id", convoId).maybeSingle();
+  const since = (c as any)?.last_ai_processed_at ?? "1970-01-01T00:00:00Z";
+  const { count } = await supabaseAdmin.from("messages")
+    .select("id", { count: "exact", head: true })
+    .eq("conversation_id", convoId).eq("direction", "inbound").gt("created_at", since);
+
+  if (count && (c as any)?.mode === "ai") {
+    await log(ownerId, "info", "queue", `↻ ${count} message(s) arrived during drain — job stays queued`);
+    await supabaseAdmin.from("ai_jobs").update({
+      status: "queued", locked_until: null,
+      next_run_at: new Date(Date.now() + DEBOUNCE_MS).toISOString(),
+    }).eq("conversation_id", convoId).in("status", ["queued", "processing"]);
+    return;
+  }
+  const q = supabaseAdmin.from("ai_jobs").update({ status: "done", locked_until: null, last_error: null });
+  if (jobId) await q.eq("id", jobId);
+  else await q.eq("conversation_id", convoId).in("status", ["queued", "processing"]);
 }
 
 /** Recovery loop — picks up stuck/failed jobs (called by cron). */
