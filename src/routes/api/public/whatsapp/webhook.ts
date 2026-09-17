@@ -77,9 +77,9 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
         const secret = process.env.WHATSAPP_API_KEY;
         if (!secret) return new Response("Connector not configured", { status: 500 });
 
-        let verified: { body: string } | any;
+        let verified: { body: string; payload: any };
         try {
-          verified = await verifyWebhookRequest(request, { secret, maxBodyBytes: 4 * 1024 * 1024 });
+          verified = await verifyWebhookRequest<any>({ req: request, secret, maxBodyBytes: 4 * 1024 * 1024 });
         } catch {
           return new Response("Unauthorized", { status: 401 });
         }
@@ -88,12 +88,13 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
         const event = request.headers.get("X-Lovable-Event");
         if (!deliveryId || !event) return new Response("Missing delivery headers", { status: 400 });
 
-        const raw: string = typeof verified === "string" ? verified : (verified?.body ?? verified?.payload ?? "");
-        let payload: any;
-        try {
-          payload = typeof raw === "string" && raw ? JSON.parse(raw) : raw;
-        } catch {
-          payload = { raw: String(raw) };
+        let payload: any = verified.payload;
+        if (payload == null) {
+          try {
+            payload = JSON.parse(verified.body);
+          } catch {
+            payload = { raw: verified.body };
+          }
         }
 
         // Durable inbox first
