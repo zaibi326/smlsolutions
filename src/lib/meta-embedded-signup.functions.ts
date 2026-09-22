@@ -33,25 +33,10 @@ async function loadMetaApp(supabase: SupabaseClient<Database>, userId: string) {
     }
   }
 
-  // 3. Third priority: Platform Admin fallback across the SaaS.
-  // In a multi-tenant setup, clients do not configure technical Meta App credentials.
-  // SML Solutions platform-level Meta App credentials saved by the administrator
-  // are loaded securely here for Embedded Signup across all tenant workspaces.
-  if (!appId || !appSecret || !configId) {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: platformRow } = await supabaseAdmin
-      .from("whatsapp_settings")
-      .select("meta_app_id, meta_app_secret, meta_config_id")
-      .not("meta_app_id", "is", null)
-      .limit(1)
-      .maybeSingle();
+  // NOTE: no cross-tenant fallback. Reading another workspace's Meta App
+  // credentials would leak one client's secrets into another client's flow.
+  // Platform-level credentials belong in server env vars only.
 
-    if (platformRow) {
-      if (!appId) appId = (platformRow.meta_app_id as string | undefined) || null;
-      if (!appSecret) appSecret = (platformRow.meta_app_secret as string | undefined) || null;
-      if (!configId) configId = (platformRow.meta_config_id as string | undefined) || null;
-    }
-  }
 
   return { appId, appSecret, configId };
 }
