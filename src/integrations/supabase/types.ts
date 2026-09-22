@@ -1925,6 +1925,9 @@ export type Database = {
           meta_app_secret: string | null
           meta_business_account_id: string | null
           meta_business_name: string | null
+          meta_verified_name: string | null
+          meta_quality_rating: string | null
+          meta_code_verification_status: string | null
           meta_config_id: string | null
           meta_connection_type: string | null
           meta_display_phone_number: string | null
@@ -1986,6 +1989,9 @@ export type Database = {
           meta_app_secret?: string | null
           meta_business_account_id?: string | null
           meta_business_name?: string | null
+          meta_verified_name?: string | null
+          meta_quality_rating?: string | null
+          meta_code_verification_status?: string | null
           meta_config_id?: string | null
           meta_connection_type?: string | null
           meta_display_phone_number?: string | null
@@ -2047,6 +2053,9 @@ export type Database = {
           meta_app_secret?: string | null
           meta_business_account_id?: string | null
           meta_business_name?: string | null
+          meta_verified_name?: string | null
+          meta_quality_rating?: string | null
+          meta_code_verification_status?: string | null
           meta_config_id?: string | null
           meta_connection_type?: string | null
           meta_display_phone_number?: string | null

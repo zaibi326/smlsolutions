@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WhatsAppConnectorCard } from "@/components/whatsapp-connector-card";
+import { WhatsAppBusinessCard } from "@/components/whatsapp-business-card";
 import { queryOptions, useQueryClient, useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { VoiceSettingsPanel } from "@/components/voice-settings-panel";
-import { MetaEmbeddedSignupButton } from "@/components/meta-embedded-signup-button";
 import { cn } from "@/lib/utils";
 import { listIntegrations, saveIntegration, testIntegration, disconnectIntegration } from "@/lib/integrations.functions";
 import { startOAuth } from "@/lib/integrations-oauth.functions";
@@ -334,96 +333,8 @@ function SettingsPage() {
               </Button>
             </div>
 
-            {/* 1. Meta WhatsApp Cloud API */}
-            <div className="rounded-xl border bg-card p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-primary" />
-                  <h3 className="font-display text-base font-semibold">WhatsApp · Meta Cloud API</h3>
-                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={s.meta_status} />
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Primary channel for AI conversations, appointment reminders, follow-ups, lead nurturing, booking confirmations, onboarding and project notifications.
-              </p>
-              <ProviderHeader title="" status={s.meta_status} lastError={s.meta_last_error} lastTestedAt={s.meta_last_tested_at} />
-
-              {/* Connection method 1: Embedded Signup (recommended) */}
-              <div className="rounded-lg border border-dashed bg-background/40 p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="bg-primary/15 text-primary border-primary/30">Recommended</Badge>
-                  <h4 className="text-sm font-semibold">Connect via Meta Embedded Signup</h4>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  One-click flow: pick your Business Manager, WhatsApp Business Account and phone number on Meta — we auto-save credentials, verify the webhook and subscribe your WABA.
-                </p>
-
-                {/* Per-workspace Meta App credentials */}
-                <div className="rounded-md border bg-card/50 p-3 space-y-3">
-                  <div className="text-xs font-medium">Meta App credentials (one-time setup)</div>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <Field label="Meta App ID">
-                      <Input value={metaAppId} onChange={(e) => setMetaAppId(e.target.value)} placeholder="123456789012345" />
-                    </Field>
-                    <Field label="Meta App Secret" hint={s.meta_app_secret_set ? "Saved — leave blank to keep" : "Required"}>
-                      <Input type="password" value={metaAppSecret} onChange={(e) => setMetaAppSecret(e.target.value)} placeholder={s.meta_app_secret_set ? "••••" : "App secret"} />
-                    </Field>
-                    <Field label="Embedded Signup Config ID">
-                      <Input value={metaConfigId} onChange={(e) => setMetaConfigId(e.target.value)} placeholder="987654321098765" />
-                    </Field>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={handleSaveMetaApp} disabled={busy === "meta-app"}>
-                    {busy === "meta-app" ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
-                    Save Meta App credentials
-                  </Button>
-                  <p className="text-[11px] text-muted-foreground">
-                    Get these from developers.facebook.com → your App → Settings → Basic (App ID & Secret) and WhatsApp → Configuration → Embedded Signup (Config ID).
-                  </p>
-                </div>
-
-                {s.meta_connection_type === "embedded_signup" && s.meta_status === "connected" ? (
-                  <div className="text-xs space-y-0.5">
-                    <div>✅ <span className="font-medium">{s.meta_business_name ?? "Connected"}</span></div>
-                    <div className="text-muted-foreground">Phone: {s.meta_display_phone_number ?? s.meta_phone_number_id}</div>
-                    <div className="text-muted-foreground">Connection type: Embedded Signup</div>
-                  </div>
-                ) : null}
-                <MetaEmbeddedSignupButton onConnected={refresh} />
-              </div>
-
-              {/* Connection method 2: Manual setup (always available) */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-px flex-1 bg-border" />
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">or manual setup</span>
-                  <span className="h-px flex-1 bg-border" />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Paste credentials from developers.facebook.com if you already manage your own Meta app.
-                </p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Phone Number ID"><Input value={mPhoneId} onChange={(e) => setMPhoneId(e.target.value)} placeholder="123456789012345" /></Field>
-                  <Field label="Business Account ID"><Input value={mBaId} onChange={(e) => setMBaId(e.target.value)} /></Field>
-                  <Field label="Access Token" hint={s.meta_access_token_set ? "Saved — leave blank to keep" : "Required"}>
-                    <Input type="password" value={mToken} onChange={(e) => setMToken(e.target.value)} placeholder={s.meta_access_token_set ? s.meta_access_token ?? "••••" : "EAAG..."} />
-                  </Field>
-                  <Field label="Webhook verify token"><Input value={mVerify} onChange={(e) => setMVerify(e.target.value)} placeholder="my-secret-token" /></Field>
-                </div>
-              </div>
-              <WebhookPanel url={typeof window !== "undefined" ? `${window.location.origin}/api/public/webhooks/meta` : ""} onCopy={copy} />
-              <ActionsRow
-                onTest={() => { setProvider("meta"); runTest("meta"); }} testing={busy === "meta"}
-                onSave={() => { setProvider("meta"); handleSave({ provider: "meta" }); }} saving={busy === "save"}
-                onDisconnect={() => handleDisconnect("meta")} disconnecting={busy === "dc-meta"}
-                connected={s.meta_status === "connected"}
-              />
-            </div>
-
-            {/* 1b. Lovable WhatsApp Business connector */}
-            <WhatsAppConnectorCard onCopy={copy} />
+            {/* 1. WhatsApp Business — Lovable-style Multi-Tenant Connector */}
+            <WhatsAppBusinessCard settings={s} onRefresh={refresh} onCopy={copy} />
 
             {/* 2. Twilio WhatsApp — SECONDARY */}
             <div className="rounded-xl border bg-card p-5 space-y-4">
