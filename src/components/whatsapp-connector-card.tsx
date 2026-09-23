@@ -30,7 +30,9 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
   const toggle = useServerFn(setConnectorEnabled);
   const test = useServerFn(testConnector);
   const sendTest = useServerFn(sendConnectorTestMessage);
+  const saveKey = useServerFn(saveConnectorApiKey);
   const [to, setTo] = useState("");
+  const [apiKey, setApiKey] = useState("");
 
   const q = useQuery({ queryKey: ["wa-connector-status"], queryFn: () => status({} as any), staleTime: 30_000 });
   const d: any = q.data;
