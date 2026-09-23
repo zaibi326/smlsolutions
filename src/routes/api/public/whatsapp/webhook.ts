@@ -7,6 +7,11 @@ import { verifyWebhookRequest } from "@lovable.dev/webhooks-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueInbound, log } from "@/lib/whatsapp-pipeline.server";
 
+/**
+ * Multi-tenant routing: match the workspace that owns this phone number id.
+ * Only if no workspace claims it do we fall back to a workspace running on the
+ * shared project-level connector key (the original connection).
+ */
 async function findConnectorSettings(phoneNumberId?: string) {
   const { data } = await supabaseAdmin
     .from("whatsapp_settings")
@@ -17,7 +22,8 @@ async function findConnectorSettings(phoneNumberId?: string) {
     const exact = rows.find((r) => r.connector_phone_number_id === phoneNumberId);
     if (exact) return exact;
   }
-  return rows[0] ?? null;
+  const shared = rows.filter((r) => !r.connector_api_key);
+  return shared.length === 1 ? shared[0] : null;
 }
 
 async function processPayload(body: any, ownerHint: { ownerId?: string }) {

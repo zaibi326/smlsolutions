@@ -12,6 +12,7 @@ import {
   setConnectorEnabled,
   testConnector,
   sendConnectorTestMessage,
+  saveConnectorApiKey,
 } from "@/lib/whatsapp-connector.functions";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -29,7 +30,9 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
   const toggle = useServerFn(setConnectorEnabled);
   const test = useServerFn(testConnector);
   const sendTest = useServerFn(sendConnectorTestMessage);
+  const saveKey = useServerFn(saveConnectorApiKey);
   const [to, setTo] = useState("");
+  const [apiKey, setApiKey] = useState("");
 
   const q = useQuery({ queryKey: ["wa-connector-status"], queryFn: () => status({} as any), staleTime: 30_000 });
   const d: any = q.data;
@@ -51,6 +54,16 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
   const mSend = useMutation({
     mutationFn: () => sendTest({ data: { to, body: "Test message from SML Solutions ✅" } }),
     onSuccess: (r: any) => (r.ok ? toast.success("Test message sent") : toast.error(r.error)),
+  });
+
+  const mSaveKey = useMutation({
+    mutationFn: (value: string) => saveKey({ data: { apiKey: value } }),
+    onSuccess: (r: any) => {
+      setApiKey("");
+      qc.invalidateQueries({ queryKey: ["wa-connector-status"] });
+      toast.success(r?.cleared ? "Using the shared connection again" : "Your WhatsApp connection key saved");
+    },
+    onError: (e: any) => toast.error(e.message),
   });
 
   const webhookUrl = typeof window !== "undefined" ? `${window.location.origin}/api/public/whatsapp/webhook` : "";
@@ -78,7 +91,11 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
         <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Loading…</div>
       ) : (
         <div className="rounded-lg border bg-secondary/30 px-3 py-2">
-          <Row label="Connector linked" value={d?.linked ? "Yes" : "No — link it in Lovable connectors"} />
+          <Row label="Connector linked" value={d?.linked ? "Yes" : "No — add your own connection key below"} />
+          <Row
+            label="Account used"
+            value={d?.usingOwnKey ? `Your own account (${cfg.connector_api_key})` : "Shared workspace account"}
+          />
           <Row label="Business number" value={phone.display_phone_number ?? cfg.connector_display_phone_number} />
           <Row label="Verified name" value={phone.verified_name} />
           <Row label="Number status" value={phone.status} />
@@ -98,6 +115,32 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
           <Button size="sm" variant="ghost" onClick={() => onCopy(webhookUrl)}>Copy</Button>
         </div>
         <div>Deliveries are routed automatically by the connector — no setup needed in Meta.</div>
+      </div>
+
+      <div className="rounded-md border bg-background px-3 py-2 space-y-2">
+        <div className="text-xs font-medium">Your own WhatsApp account</div>
+        <p className="text-[11px] text-muted-foreground">
+          Paste your own WhatsApp Business connection key to use your own number. Leave empty to keep using the shared
+          account already set up here.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            className="h-8 flex-1 min-w-48"
+            type="password"
+            placeholder={d?.usingOwnKey ? "Replace saved key…" : "Connection key"}
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+          />
+          <Button size="sm" onClick={() => mSaveKey.mutate(apiKey)} disabled={!apiKey || mSaveKey.isPending}>
+            {mSaveKey.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+            Save
+          </Button>
+          {d?.usingOwnKey && (
+            <Button size="sm" variant="ghost" onClick={() => mSaveKey.mutate("")} disabled={mSaveKey.isPending}>
+              Remove
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
