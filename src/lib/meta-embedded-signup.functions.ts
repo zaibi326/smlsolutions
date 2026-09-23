@@ -13,31 +13,14 @@ const GRAPH = "https://graph.facebook.com/v20.0";
 type WhatsAppSettingsUpdate = Database["public"]["Tables"]["whatsapp_settings"]["Update"];
 
 async function loadMetaApp(supabase: SupabaseClient<Database>, userId: string) {
-  // 1. First priority: Server environment variables (production secrets)
-  let appId = process.env.META_APP_ID || null;
-  let appSecret = process.env.META_APP_SECRET || null;
-  let configId = process.env.META_CONFIG_ID || null;
-
-  // 2. Second priority: Current workspace's explicit override
-  if (!appId || !appSecret || !configId) {
-    const { data: userRow } = await supabase
-      .from("whatsapp_settings")
-      .select("meta_app_id, meta_app_secret, meta_config_id")
-      .eq("owner_id", userId)
-      .maybeSingle();
-
-    if (userRow) {
-      if (!appId) appId = (userRow.meta_app_id as string | undefined) || null;
-      if (!appSecret) appSecret = (userRow.meta_app_secret as string | undefined) || null;
-      if (!configId) configId = (userRow.meta_config_id as string | undefined) || null;
-    }
-  }
-
-  // NOTE: no cross-tenant fallback. Reading another workspace's Meta App
-  // credentials would leak one client's secrets into another client's flow.
-  // Platform-level credentials belong in server env vars only.
-
-
+  const { data } = await supabase
+    .from("whatsapp_settings")
+    .select("meta_app_id, meta_app_secret, meta_config_id")
+    .eq("owner_id", userId)
+    .maybeSingle();
+  const appId = (data?.meta_app_id as string | undefined) || process.env.META_APP_ID || null;
+  const appSecret = (data?.meta_app_secret as string | undefined) || process.env.META_APP_SECRET || null;
+  const configId = (data?.meta_config_id as string | undefined) || process.env.META_CONFIG_ID || null;
   return { appId, appSecret, configId };
 }
 
@@ -183,9 +166,7 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
       meta_wa_enabled: true,
       is_connected: true,
     };
-    const { error: upErr } = await supabase
-      .from("whatsapp_settings")
-      .upsert({ owner_id: userId, ...patch }, { onConflict: "owner_id" });
+    const { error: upErr } = await supabase.from("whatsapp_settings").update(patch).eq("owner_id", userId);
     if (upErr) throw new Error(upErr.message);
 
     await supabase.from("provider_logs").insert({
@@ -228,7 +209,8 @@ export const saveMetaAppCredentials = createServerFn({ method: "POST" })
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await context.supabase
       .from("whatsapp_settings")
-      .upsert({ owner_id: context.userId, ...patch }, { onConflict: "owner_id" });
+      .update(patch)
+      .eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

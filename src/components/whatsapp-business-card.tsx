@@ -531,32 +531,33 @@ export function WhatsAppBusinessCard({
                 </div>
               </div>
 
-              {/* Platform Meta App Configuration */}
+              {/* Optional custom Meta App override */}
               <div className="rounded-lg border bg-secondary/30 p-3 space-y-2 text-xs">
                 <div className="font-medium text-foreground">
-                  Platform Meta App Configuration (Tech Provider)
+                  Custom Meta App Override (Optional)
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  By default, SML Solutions reads platform credentials from server environment variables (<code>META_APP_ID</code>, <code>META_APP_SECRET</code>, <code>META_CONFIG_ID</code>). You can also configure them here to enable Embedded Signup across the platform.
+                  By default, SML Solutions uses platform environment variables. Only enter
+                  these if you need this workspace to use a completely separate Meta App.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-3 pt-1">
                   <Input
                     value={manualAppId}
                     onChange={(e) => setManualAppId(e.target.value)}
-                    placeholder="Meta App ID"
+                    placeholder="Custom App ID"
                     className="h-8 text-xs bg-background"
                   />
                   <Input
                     type="password"
                     value={manualAppSecret}
                     onChange={(e) => setManualAppSecret(e.target.value)}
-                    placeholder={s.meta_app_secret_set ? "••••••••" : "Meta App Secret"}
+                    placeholder={s.meta_app_secret_set ? "••••••••" : "Custom App Secret"}
                     className="h-8 text-xs bg-background"
                   />
                   <Input
                     value={manualConfigId}
                     onChange={(e) => setManualConfigId(e.target.value)}
-                    placeholder="Embedded Signup Config ID"
+                    placeholder="Custom Config ID"
                     className="h-8 text-xs bg-background"
                   />
                 </div>
