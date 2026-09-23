@@ -12,6 +12,7 @@ import {
   setConnectorEnabled,
   testConnector,
   sendConnectorTestMessage,
+  saveConnectorApiKey,
 } from "@/lib/whatsapp-connector.functions";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
