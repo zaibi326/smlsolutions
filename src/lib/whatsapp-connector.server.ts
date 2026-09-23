@@ -66,10 +66,11 @@ export async function sendConnectorWhatsApp(opts: { to: string; body: string; co
   }
 }
 
-export async function sendConnectorWhatsAppAudio(opts: { to: string; audioUrl: string }) {
+export async function sendConnectorWhatsAppAudio(opts: { to: string; audioUrl: string; connKey?: string | null }) {
   try {
     const j = await gateway("/messages", {
       method: "POST",
+      connKey: opts.connKey,
       body: {
         messaging_product: "whatsapp",
         to: digits(opts.to),
