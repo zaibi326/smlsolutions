@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1790149873795,
+      "tag": "0000_add_tenant_connector_api_key",
+      "breakpoints": true
+    }
+  ]
+}

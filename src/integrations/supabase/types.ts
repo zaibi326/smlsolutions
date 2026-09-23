@@ -1907,6 +1907,7 @@ export type Database = {
           ai_voice_replies: boolean | null
           auto_failover: boolean
           channel_priority: string[]
+          connector_api_key: string | null
           connector_display_phone_number: string | null
           connector_enabled: boolean
           connector_last_error: string | null
@@ -1972,6 +1973,7 @@ export type Database = {
           ai_voice_replies?: boolean | null
           auto_failover?: boolean
           channel_priority?: string[]
+          connector_api_key?: string | null
           connector_display_phone_number?: string | null
           connector_enabled?: boolean
           connector_last_error?: string | null
@@ -2037,6 +2039,7 @@ export type Database = {
           ai_voice_replies?: boolean | null
           auto_failover?: boolean
           channel_priority?: string[]
+          connector_api_key?: string | null
           connector_display_phone_number?: string | null
           connector_enabled?: boolean
           connector_last_error?: string | null
