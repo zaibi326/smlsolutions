@@ -56,6 +56,16 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
     onSuccess: (r: any) => (r.ok ? toast.success("Test message sent") : toast.error(r.error)),
   });
 
+  const mSaveKey = useMutation({
+    mutationFn: (value: string) => saveKey({ data: { apiKey: value } }),
+    onSuccess: (r: any) => {
+      setApiKey("");
+      qc.invalidateQueries({ queryKey: ["wa-connector-status"] });
+      toast.success(r?.cleared ? "Using the shared connection again" : "Your WhatsApp connection key saved");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
   const webhookUrl = typeof window !== "undefined" ? `${window.location.origin}/api/public/whatsapp/webhook` : "";
 
   return (
