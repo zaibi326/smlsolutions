@@ -1925,6 +1925,8 @@ export type Database = {
           meta_app_secret: string | null
           meta_business_account_id: string | null
           meta_business_name: string | null
+          meta_business_portfolio_id: string | null
+          meta_code_verification_status: string | null
           meta_config_id: string | null
           meta_connection_type: string | null
           meta_display_phone_number: string | null
@@ -1932,7 +1934,9 @@ export type Database = {
           meta_last_inbound_at: string | null
           meta_last_tested_at: string | null
           meta_phone_number_id: string | null
+          meta_quality_rating: string | null
           meta_status: string | null
+          meta_verified_name: string | null
           meta_wa_enabled: boolean
           meta_waba_subscribed_at: string | null
           meta_webhook_verified_at: string | null
@@ -1986,6 +1990,8 @@ export type Database = {
           meta_app_secret?: string | null
           meta_business_account_id?: string | null
           meta_business_name?: string | null
+          meta_business_portfolio_id?: string | null
+          meta_code_verification_status?: string | null
           meta_config_id?: string | null
           meta_connection_type?: string | null
           meta_display_phone_number?: string | null
@@ -1993,7 +1999,9 @@ export type Database = {
           meta_last_inbound_at?: string | null
           meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
+          meta_quality_rating?: string | null
           meta_status?: string | null
+          meta_verified_name?: string | null
           meta_wa_enabled?: boolean
           meta_waba_subscribed_at?: string | null
           meta_webhook_verified_at?: string | null
@@ -2047,6 +2055,8 @@ export type Database = {
           meta_app_secret?: string | null
           meta_business_account_id?: string | null
           meta_business_name?: string | null
+          meta_business_portfolio_id?: string | null
+          meta_code_verification_status?: string | null
           meta_config_id?: string | null
           meta_connection_type?: string | null
           meta_display_phone_number?: string | null
@@ -2054,7 +2064,9 @@ export type Database = {
           meta_last_inbound_at?: string | null
           meta_last_tested_at?: string | null
           meta_phone_number_id?: string | null
+          meta_quality_rating?: string | null
           meta_status?: string | null
+          meta_verified_name?: string | null
           meta_wa_enabled?: boolean
           meta_waba_subscribed_at?: string | null
           meta_webhook_verified_at?: string | null
