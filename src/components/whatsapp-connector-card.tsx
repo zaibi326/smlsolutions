@@ -91,7 +91,11 @@ export function WhatsAppConnectorCard({ onCopy }: { onCopy: (s: string) => void 
         <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Loading…</div>
       ) : (
         <div className="rounded-lg border bg-secondary/30 px-3 py-2">
-          <Row label="Connector linked" value={d?.linked ? "Yes" : "No — link it in Lovable connectors"} />
+          <Row label="Connector linked" value={d?.linked ? "Yes" : "No — add your own connection key below"} />
+          <Row
+            label="Account used"
+            value={d?.usingOwnKey ? `Your own account (${cfg.connector_api_key})` : "Shared workspace account"}
+          />
           <Row label="Business number" value={phone.display_phone_number ?? cfg.connector_display_phone_number} />
           <Row label="Verified name" value={phone.verified_name} />
           <Row label="Number status" value={phone.status} />
