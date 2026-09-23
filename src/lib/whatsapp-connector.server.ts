@@ -41,16 +41,18 @@ async function gateway(
 const digits = (p: string) => p.replace(/^whatsapp:/, "").replace(/\D/g, "");
 
 /** Read the connected business number / status from Meta through the gateway. */
-export async function getConnectorPhoneNumber() {
+export async function getConnectorPhoneNumber(connKey?: string | null) {
   return await gateway(
     "/phone_number?fields=display_phone_number,verified_name,quality_rating,platform_type,is_on_biz_app,status,code_verification_status",
+    { method: "GET", connKey },
   );
 }
 
-export async function sendConnectorWhatsApp(opts: { to: string; body: string }) {
+export async function sendConnectorWhatsApp(opts: { to: string; body: string; connKey?: string | null }) {
   try {
     const j = await gateway("/messages", {
       method: "POST",
+      connKey: opts.connKey,
       body: {
         messaging_product: "whatsapp",
         to: digits(opts.to),
