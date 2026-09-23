@@ -1,23 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-type WhatsAppSettingsUpdate = Database["public"]["Tables"]["whatsapp_settings"]["Update"];
 
 const mask = (v: string | null | undefined) =>
   !v ? null : v.length <= 6 ? "••••" : `${v.slice(0, 3)}••••${v.slice(-3)}`;
 
-function sanitize(s: Record<string, unknown> | null | undefined) {
+function sanitize(s: any) {
   if (!s) return s;
   return {
     ...s,
-    twilio_auth_token: mask(s.twilio_auth_token as string | null),
-    twilio_wa_auth_token: mask(s.twilio_wa_auth_token as string | null),
-    meta_access_token: mask(s.meta_access_token as string | null),
-    meta_app_secret: mask(s.meta_app_secret as string | null),
-    ai_api_key: mask(s.ai_api_key as string | null),
+    twilio_auth_token: mask(s.twilio_auth_token),
+    twilio_wa_auth_token: mask(s.twilio_wa_auth_token),
+    meta_access_token: mask(s.meta_access_token),
+    meta_app_secret: mask(s.meta_app_secret),
+    ai_api_key: mask(s.ai_api_key),
     twilio_auth_token_set: !!s.twilio_auth_token,
     twilio_wa_auth_token_set: !!s.twilio_wa_auth_token,
     meta_access_token_set: !!s.meta_access_token,
@@ -26,7 +22,7 @@ function sanitize(s: Record<string, unknown> | null | undefined) {
   };
 }
 
-async function log(supabase: SupabaseClient, userId: string, source: string, level: string, message: string, metadata: Record<string, unknown> = {}) {
+async function log(supabase: any, userId: string, source: string, level: string, message: string, metadata: any = {}) {
   await supabase.from("provider_logs").insert({ owner_id: userId, source, level, message, metadata });
 }
 
@@ -83,13 +79,12 @@ export const saveSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     // Drop empty-string secrets so we don't overwrite existing values with blanks
-    const patch: WhatsAppSettingsUpdate = { ...data };
-    const patchObj = patch as Record<string, unknown>;
-    for (const k of Object.keys(patchObj)) {
-      if (patchObj[k] === undefined) delete patchObj[k];
+    const patch: any = { ...data };
+    for (const k of Object.keys(patch)) {
+      if (patch[k] === undefined) delete patch[k];
     }
     for (const k of ["twilio_auth_token", "twilio_wa_auth_token", "meta_access_token", "ai_api_key"]) {
-      if (patchObj[k] === "" || patchObj[k] == null) delete patchObj[k];
+      if (patch[k] === "" || patch[k] == null) delete patch[k];
     }
     const { error } = await supabase.from("whatsapp_settings").update(patch).eq("owner_id", userId);
     if (error) throw new Error(error.message);
@@ -102,7 +97,7 @@ export const disconnectProvider = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ provider: z.enum(["twilio", "twilio_wa", "meta", "ai"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const patch: WhatsAppSettingsUpdate = { is_connected: false };
+    const patch: any = { is_connected: false };
     if (data.provider === "twilio") Object.assign(patch, {
       twilio_account_sid: null, twilio_auth_token: null, twilio_phone_number: null,
       twilio_status: "pending", twilio_last_error: null,
@@ -112,20 +107,8 @@ export const disconnectProvider = createServerFn({ method: "POST" })
       twilio_wa_status: "pending", twilio_wa_last_error: null,
     });
     if (data.provider === "meta") Object.assign(patch, {
-      meta_access_token: null,
-      meta_phone_number_id: null,
-      meta_business_account_id: null,
-      meta_business_name: null,
-      meta_verified_name: null,
-      meta_display_phone_number: null,
-      meta_quality_rating: null,
-      meta_code_verification_status: null,
-      meta_connection_type: null,
-      meta_waba_subscribed_at: null,
-      meta_webhook_verified_at: null,
-      meta_status: "pending",
-      meta_last_error: null,
-      connector_enabled: false,
+      meta_access_token: null, meta_phone_number_id: null, meta_business_account_id: null,
+      meta_status: "pending", meta_last_error: null,
     });
     if (data.provider === "ai") Object.assign(patch, {
       ai_api_key: null, ai_status: "pending", ai_last_error: null,
@@ -137,7 +120,7 @@ export const disconnectProvider = createServerFn({ method: "POST" })
 
 // ---------- Connection tests ----------
 
-async function getRow(supabase: SupabaseClient, userId: string) {
+async function getRow(supabase: any, userId: string) {
   const { data } = await supabase.from("whatsapp_settings").select("*").eq("owner_id", userId).maybeSingle();
   if (!data) throw new Error("Settings not found");
   return data;
@@ -168,10 +151,9 @@ export const testTwilio = createServerFn({ method: "POST" })
       }).eq("owner_id", userId);
       await log(supabase, userId, "twilio", ok ? "info" : "error", ok ? "Twilio connection OK" : `Twilio failed: ${res.status}`, { body: body?.slice(0, 200) });
       return { ok, error: ok ? null : `HTTP ${res.status}` };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      await supabase.from("whatsapp_settings").update({ twilio_status: "invalid", twilio_last_error: msg, twilio_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
-      return { ok: false, error: msg };
+    } catch (e: any) {
+      await supabase.from("whatsapp_settings").update({ twilio_status: "invalid", twilio_last_error: e.message, twilio_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
+      return { ok: false, error: e.message };
     }
   });
 
@@ -183,61 +165,26 @@ export const testMeta = createServerFn({ method: "POST" })
     const token = s.meta_access_token;
     const phoneId = s.meta_phone_number_id;
     if (!token || !phoneId) {
-      await supabase.from("whatsapp_settings").update({
-        meta_status: "invalid",
-        meta_last_error: "Missing WhatsApp credentials. Connect your WhatsApp Business account first.",
-        meta_last_tested_at: new Date().toISOString(),
-      }).eq("owner_id", userId);
-      return { ok: false, error: "Connect your WhatsApp Business account first" };
+      await supabase.from("whatsapp_settings").update({ meta_status: "invalid", meta_last_error: "Missing credentials", meta_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
+      return { ok: false, error: "Add Access Token and Phone Number ID first" };
     }
     try {
-      const res = await fetch(
-        `https://graph.facebook.com/v20.0/${phoneId}?fields=display_phone_number,verified_name,status,quality_rating,code_verification_status`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      const ok = res.ok;
-      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!ok) {
-        const errorObj = body?.error as { message?: string } | undefined;
-        const errMsg = errorObj?.message ?? `HTTP ${res.status}`;
-        await supabase.from("whatsapp_settings").update({
-          meta_status: "invalid",
-          meta_last_error: errMsg,
-          meta_last_tested_at: new Date().toISOString(),
-        }).eq("owner_id", userId);
-        await log(supabase, userId, "meta", "error", `Meta test failed: ${errMsg}`);
-        return { ok: false, error: errMsg };
-      }
-
-      await supabase.from("whatsapp_settings").update({
-        meta_status: "connected",
-        meta_last_error: null,
-        meta_last_tested_at: new Date().toISOString(),
-        meta_display_phone_number: (body.display_phone_number as string | undefined) ?? s.meta_display_phone_number,
-        meta_verified_name: (body.verified_name as string | undefined) ?? s.meta_verified_name,
-        meta_quality_rating: (body.quality_rating as string | undefined) ?? s.meta_quality_rating,
-        meta_code_verification_status: (body.code_verification_status as string | undefined) ?? s.meta_code_verification_status,
-        is_connected: true,
-      }).eq("owner_id", userId);
-      await log(supabase, userId, "meta", "info", "Meta WhatsApp connection verified OK", {
-        phone: body.display_phone_number,
-        verified_name: body.verified_name,
+      const res = await fetch(`https://graph.facebook.com/v20.0/${phoneId}?fields=display_phone_number,verified_name`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
-      return {
-        ok: true,
-        phone: body.display_phone_number as string | undefined,
-        verified_name: body.verified_name as string | undefined,
-        quality_rating: body.quality_rating as string | undefined,
-        code_verification_status: body.code_verification_status as string | undefined,
-      };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const ok = res.ok;
+      const body = await res.text();
       await supabase.from("whatsapp_settings").update({
-        meta_status: "invalid",
-        meta_last_error: msg,
+        meta_status: ok ? "connected" : "invalid",
+        meta_last_error: ok ? null : body.slice(0, 200),
         meta_last_tested_at: new Date().toISOString(),
+        is_connected: ok || s.is_connected,
       }).eq("owner_id", userId);
-      return { ok: false, error: msg };
+      await log(supabase, userId, "meta", ok ? "info" : "error", ok ? "Meta connection OK" : `Meta failed: ${res.status}`, { body: body.slice(0, 200) });
+      return { ok, error: ok ? null : body.slice(0, 200) };
+    } catch (e: any) {
+      await supabase.from("whatsapp_settings").update({ meta_status: "invalid", meta_last_error: e.message, meta_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
+      return { ok: false, error: e.message };
     }
   });
 
@@ -250,7 +197,7 @@ export const testAI = createServerFn({ method: "POST" })
     try {
       let url = "https://ai.gateway.lovable.dev/v1/chat/completions";
       let key = process.env.LOVABLE_API_KEY!;
-      const model = s.ai_model || "google/gemini-3-flash-preview";
+      let model = s.ai_model || "google/gemini-3-flash-preview";
       if (provider === "openai") { url = "https://api.openai.com/v1/chat/completions"; key = s.ai_api_key; }
       else if (provider === "openrouter") { url = "https://openrouter.ai/api/v1/chat/completions"; key = s.ai_api_key; }
       else if (provider === "anthropic") { url = "https://api.anthropic.com/v1/messages"; key = s.ai_api_key; }
@@ -282,11 +229,10 @@ export const testAI = createServerFn({ method: "POST" })
       }).eq("owner_id", userId);
       await log(supabase, userId, "ai", "info", `AI (${provider}) OK`);
       return { ok: true };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      await supabase.from("whatsapp_settings").update({ ai_status: "invalid", ai_last_error: msg, ai_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
-      await log(supabase, userId, "ai", "error", `AI test failed: ${msg}`);
-      return { ok: false, error: msg };
+    } catch (e: any) {
+      await supabase.from("whatsapp_settings").update({ ai_status: "invalid", ai_last_error: e.message, ai_last_tested_at: new Date().toISOString() }).eq("owner_id", userId);
+      await log(supabase, userId, "ai", "error", `AI test failed: ${e.message}`);
+      return { ok: false, error: e.message };
     }
   });
 
@@ -329,10 +275,9 @@ export const sendTestMessage = createServerFn({ method: "POST" })
       }).eq("owner_id", userId);
       await log(supabase, userId, s.provider, "info", `Test message sent to ${data.to}`);
       return { ok: true };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      await log(supabase, userId, s.provider, "error", `Test send failed: ${msg}`);
-      throw new Error(msg);
+    } catch (e: any) {
+      await log(supabase, userId, s.provider, "error", `Test send failed: ${e.message}`);
+      throw new Error(e.message);
     }
   });
 
@@ -357,9 +302,9 @@ export const testTwilioWhatsApp = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const s = await getRow(supabase, userId);
-    const sid = s.twilio_wa_account_sid;
-    const token = s.twilio_wa_auth_token;
-    const phone = s.twilio_wa_phone_number;
+    const sid = (s as any).twilio_wa_account_sid;
+    const token = (s as any).twilio_wa_auth_token;
+    const phone = (s as any).twilio_wa_phone_number;
     if (!sid || !token || !phone) {
       await supabase.from("whatsapp_settings").update({
         twilio_wa_status: "invalid",
@@ -383,14 +328,13 @@ export const testTwilioWhatsApp = createServerFn({ method: "POST" })
       await log(supabase, userId, "twilio_wa", ok ? "info" : "error",
         ok ? "Twilio WhatsApp OK" : `Twilio WhatsApp failed: ${res.status}`);
       return { ok, error: ok ? null : `HTTP ${res.status}` };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
+    } catch (e: any) {
       await supabase.from("whatsapp_settings").update({
         twilio_wa_status: "invalid",
-        twilio_wa_last_error: msg,
+        twilio_wa_last_error: e.message,
         twilio_wa_last_tested_at: new Date().toISOString(),
       }).eq("owner_id", userId);
-      return { ok: false, error: msg };
+      return { ok: false, error: e.message };
     }
   });
 

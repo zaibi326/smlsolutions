@@ -1,13 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { callAI, analyzeImage, DEFAULT_ERP_TAX_PROMPT, type ChatMsg } from "./ai.server";
 
 // Memory window
 const MEMORY_WINDOW = 10;
 
-async function getOrCreateContact(supabase: SupabaseClient, ownerId: string, phone: string, name?: string) {
+async function getOrCreateContact(supabase: any, ownerId: string, phone: string, name?: string) {
   const { data: existing } = await supabase.from("contacts").select("*").eq("owner_id", ownerId).eq("phone", phone).maybeSingle();
   if (existing) return existing;
   const { data, error } = await supabase.from("contacts").insert({ owner_id: ownerId, phone, name: name ?? null }).select("*").single();
@@ -15,7 +14,7 @@ async function getOrCreateContact(supabase: SupabaseClient, ownerId: string, pho
   return data;
 }
 
-async function getOrCreateConversation(supabase: SupabaseClient, ownerId: string, contactId: string) {
+async function getOrCreateConversation(supabase: any, ownerId: string, contactId: string) {
   const { data: existing } = await supabase.from("conversations").select("*").eq("owner_id", ownerId).eq("contact_id", contactId).maybeSingle();
   if (existing) return existing;
   const { data, error } = await supabase.from("conversations").insert({ owner_id: ownerId, contact_id: contactId }).select("*").single();
@@ -65,25 +64,7 @@ export const sendOutboundMessage = createServerFn({ method: "POST" })
       last_message_at: new Date().toISOString(), last_message_preview: data.content.slice(0, 120), unread_count: 0,
     }).eq("id", data.conversation_id);
 
-    // Push to WhatsApp provider (Meta or Twilio) if the contact has a phone number
-    if (convo.contact_id) {
-      const { data: contact } = await supabase
-        .from("contacts")
-        .select("phone")
-        .eq("id", convo.contact_id)
-        .maybeSingle();
-
-      if (contact?.phone) {
-        try {
-          const { sendOwnerWhatsApp } = await import("./whatsapp-sender.server");
-          await sendOwnerWhatsApp(userId, contact.phone, data.content);
-        } catch (e: unknown) {
-          const msg = e instanceof Error ? e.message : String(e);
-          console.warn("[inbox] Outbound WhatsApp push notice:", msg);
-        }
-      }
-    }
-
+    // TODO: also push to provider (Twilio/Meta) if connected
     return { ok: true };
   });
 
@@ -109,7 +90,7 @@ export const markConversationRead = createServerFn({ method: "POST" })
   });
 
 // Internal helper to generate AI reply
-async function generateAIReplyInternal(supabase: SupabaseClient, userId: string, conversationId: string) {
+async function generateAIReplyInternal(supabase: any, userId: string, conversationId: string) {
   const { data: convo } = await supabase.from("conversations").select("*, contacts(*)").eq("id", conversationId).single();
   if (!convo) return;
 
@@ -123,7 +104,7 @@ async function generateAIReplyInternal(supabase: SupabaseClient, userId: string,
 
   const msgs: ChatMsg[] = [
     { role: "system", content: `${systemPrompt}\n\nContact info — name: ${convo.contacts?.name ?? "Unknown"}, phone: ${convo.contacts?.phone}, qualification: ${convo.contacts?.qualification}.` },
-    ...(history ?? []).reverse().map((m: { direction: string; transcription: string | null; content: string | null }) => ({
+    ...(history ?? []).reverse().map((m: any) => ({
       role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
       content: m.transcription ? `[voice transcript] ${m.transcription}` : (m.content ?? "[non-text message]"),
     })),
@@ -184,7 +165,7 @@ export const summarizeConversation = createServerFn({ method: "POST" })
       .order("created_at", { ascending: true })
       .limit(60);
     if (!msgs || msgs.length === 0) throw new Error("No messages to analyze");
-    const history: ChatMsg[] = msgs.map((m: { sender: string; type: string; content: string | null }) => ({
+    const history: ChatMsg[] = msgs.map((m: any) => ({
       role: m.sender === "contact" ? "user" : "assistant",
       content: m.type === "text" ? (m.content ?? "") : `[${m.type}] ${m.content ?? ""}`,
     }));
@@ -201,6 +182,6 @@ export const summarizeConversation = createServerFn({ method: "POST" })
       buying_intent: q.intent ?? null,
       ai_priority: priority,
       ai_analyzed_at: new Date().toISOString(),
-    }).eq("id", data.conversation_id).eq("owner_id", userId);
+    } as any).eq("id", data.conversation_id).eq("owner_id", userId);
     return { ok: true, summary: q.summary, urgency: q.urgency, intent: q.intent, priority };
   });

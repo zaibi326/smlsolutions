@@ -4,23 +4,19 @@
 // workspace hasn't entered their own.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const GRAPH = "https://graph.facebook.com/v20.0";
 
-type WhatsAppSettingsUpdate = Database["public"]["Tables"]["whatsapp_settings"]["Update"];
-
-async function loadMetaApp(supabase: SupabaseClient<Database>, userId: string) {
+async function loadMetaApp(supabase: any, userId: string) {
   const { data } = await supabase
     .from("whatsapp_settings")
     .select("meta_app_id, meta_app_secret, meta_config_id")
     .eq("owner_id", userId)
     .maybeSingle();
-  const appId = (data?.meta_app_id as string | undefined) || process.env.META_APP_ID || null;
-  const appSecret = (data?.meta_app_secret as string | undefined) || process.env.META_APP_SECRET || null;
-  const configId = (data?.meta_config_id as string | undefined) || process.env.META_CONFIG_ID || null;
+  const appId = data?.meta_app_id || process.env.META_APP_ID || null;
+  const appSecret = data?.meta_app_secret || process.env.META_APP_SECRET || null;
+  const configId = data?.meta_config_id || process.env.META_CONFIG_ID || null;
   return { appId, appSecret, configId };
 }
 
@@ -57,78 +53,40 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
       `${GRAPH}/oauth/access_token?` +
         new URLSearchParams({ client_id: appId, client_secret: appSecret, code: data.code }).toString(),
     );
-    const tokenJson = (await tokenRes.json()) as { access_token?: string; error?: { message?: string } };
+    const tokenJson: any = await tokenRes.json();
     if (!tokenRes.ok || !tokenJson.access_token) {
       throw new Error(`Token exchange failed: ${tokenJson.error?.message ?? tokenRes.status}`);
     }
-    const shortToken: string = tokenJson.access_token;
-
-    // 1b. Exchange for long-lived access token (60-day or permanent System User token)
-    let accessToken: string = shortToken;
-    try {
-      const longRes = await fetch(
-        `${GRAPH}/oauth/access_token?` +
-          new URLSearchParams({
-            grant_type: "fb_exchange_token",
-            client_id: appId,
-            client_secret: appSecret,
-            fb_exchange_token: shortToken,
-          }).toString(),
-      );
-      const longJson = (await longRes.json()) as { access_token?: string };
-      if (longRes.ok && longJson.access_token) {
-        accessToken = longJson.access_token;
-      }
-    } catch (e) {
-      console.warn("[meta-es] Long-lived token exchange note:", e);
-    }
+    const accessToken: string = tokenJson.access_token;
 
     // 2. Discover WABA from grant if missing
     let wabaId = data.waba_id ?? null;
     let phoneNumberId = data.phone_number_id ?? null;
     let businessName: string | null = null;
-    let verifiedName: string | null = null;
     let displayPhone: string | null = null;
-    let qualityRating: string | null = null;
-    let codeVerificationStatus: string | null = null;
 
     if (!wabaId) {
       const r = await fetch(`${GRAPH}/debug_token?input_token=${accessToken}&access_token=${appId}|${appSecret}`);
-      const j = (await r.json()) as { data?: { granular_scopes?: Array<{ scope: string; target_ids?: string[] }> } };
+      const j: any = await r.json();
       const granular = j?.data?.granular_scopes ?? [];
-      const wabaScope = granular.find((g) => g.scope === "whatsapp_business_management");
+      const wabaScope = granular.find((g: any) => g.scope === "whatsapp_business_management");
       wabaId = wabaScope?.target_ids?.[0] ?? null;
     }
     if (!wabaId) throw new Error("Could not determine WhatsApp Business Account from grant.");
 
     // 3. Business + phone metadata
     const wabaInfoRes = await fetch(
-      `${GRAPH}/${wabaId}?fields=id,name,owner_business_info{id,name},phone_numbers{id,display_phone_number,verified_name,code_verification_status,quality_rating}`,
+      `${GRAPH}/${wabaId}?fields=name,owner_business_info{name},phone_numbers{id,display_phone_number,verified_name}`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
-    const wabaInfo = (await wabaInfoRes.json()) as {
-      name?: string;
-      owner_business_info?: { name?: string };
-      phone_numbers?: {
-        data?: Array<{
-          id: string;
-          display_phone_number?: string;
-          verified_name?: string;
-          code_verification_status?: string;
-          quality_rating?: string;
-        }>;
-      };
-    };
+    const wabaInfo: any = await wabaInfoRes.json();
     if (wabaInfoRes.ok) {
       businessName = wabaInfo.owner_business_info?.name ?? wabaInfo.name ?? null;
       const phones = wabaInfo.phone_numbers?.data ?? [];
-      const chosen = phoneNumberId ? phones.find((p) => p.id === phoneNumberId) : phones[0];
+      const chosen = phoneNumberId ? phones.find((p: any) => p.id === phoneNumberId) : phones[0];
       if (chosen) {
         phoneNumberId = chosen.id;
         displayPhone = chosen.display_phone_number ?? null;
-        verifiedName = chosen.verified_name ?? null;
-        qualityRating = chosen.quality_rating ?? null;
-        codeVerificationStatus = chosen.code_verification_status ?? null;
       }
     }
     if (!phoneNumberId) throw new Error("No phone number found on the selected WhatsApp Business Account.");
@@ -146,24 +104,20 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
       console.warn("[meta-es] subscribe error", e);
     }
 
-    // 5. Persist per-workspace into whatsapp_settings
-    const patch: WhatsAppSettingsUpdate = {
+    // 5. Persist per-workspace
+    const patch = {
       provider: "meta",
       meta_phone_number_id: phoneNumberId,
       meta_business_account_id: wabaId,
       meta_access_token: accessToken,
       meta_connection_type: "embedded_signup",
       meta_business_name: businessName,
-      meta_verified_name: verifiedName,
       meta_display_phone_number: displayPhone,
-      meta_quality_rating: qualityRating,
-      meta_code_verification_status: codeVerificationStatus,
       meta_status: "connected",
       meta_last_error: null,
       meta_last_tested_at: new Date().toISOString(),
       meta_webhook_verified_at: new Date().toISOString(),
       meta_waba_subscribed_at: subscribedAt,
-      meta_wa_enabled: true,
       is_connected: true,
     };
     const { error: upErr } = await supabase.from("whatsapp_settings").update(patch).eq("owner_id", userId);
@@ -173,19 +127,16 @@ export const exchangeEmbeddedSignup = createServerFn({ method: "POST" })
       owner_id: userId,
       source: "meta",
       level: "info",
-      message: `✅ Meta WhatsApp Connected: ${businessName ?? "Business"} (${displayPhone ?? phoneNumberId})`,
-      metadata: { wabaId, phoneNumberId, verifiedName, qualityRating, subscribed: !!subscribedAt },
+      message: `✅ Meta Embedded Signup connected: ${businessName ?? "business"} / ${displayPhone ?? phoneNumberId}`,
+      metadata: { wabaId, phoneNumberId, subscribed: !!subscribedAt },
     });
 
     return {
       ok: true,
       business_name: businessName,
-      verified_name: verifiedName,
       display_phone_number: displayPhone,
       phone_number_id: phoneNumberId,
       waba_id: wabaId,
-      quality_rating: qualityRating,
-      code_verification_status: codeVerificationStatus,
       subscribed: !!subscribedAt,
     };
   });
@@ -201,7 +152,7 @@ export const saveMetaAppCredentials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => saveAppSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const patch: WhatsAppSettingsUpdate = {};
+    const patch: any = {};
     if (data.meta_app_id !== undefined) patch.meta_app_id = data.meta_app_id || null;
     if (data.meta_config_id !== undefined) patch.meta_config_id = data.meta_config_id || null;
     // Don't overwrite saved secret with blank
