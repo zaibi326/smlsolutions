@@ -1043,8 +1043,8 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
     if (provider === "connector") {
       const { sendConnectorWhatsApp, sendConnectorWhatsAppAudio } = await import("./whatsapp-connector.server");
       const r = voiceReply
-        ? await sendConnectorWhatsAppAudio({ to: phone, audioUrl: voiceReply.url })
-        : await sendConnectorWhatsApp({ to: phone, body: replyText });
+        ? await sendConnectorWhatsAppAudio({ to: phone, audioUrl: voiceReply.url, connKey: settings.connector_api_key })
+        : await sendConnectorWhatsApp({ to: phone, body: replyText, connKey: settings.connector_api_key });
       if (!r.ok) await log(ownerId, "error", "connector", `Send failed: ${r.error}`, { to: phone });
       else await log(ownerId, "info", "connector", `📤 Sent reply (${r.id})`, { to: phone, voice: !!voiceReply });
     } else if (provider === "twilio") {
