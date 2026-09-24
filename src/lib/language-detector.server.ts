@@ -41,6 +41,22 @@ const STOPWORDS: Record<Exclude<LangCode, "und">, string[]> = {
   ur: [], ar: [], fa: [], ru: [], uk: [], he: [], th: [], zh: [], ja: [], ko: [], en_dup: [] as any,
 } as any;
 
+const ROMAN_URDU = new Set([
+  "hai","hain","kya","kia","aap","ap","mein","main","mujhe","muje","hum","ham","kar","karo","kro","krna","karna",
+  "raha","rahi","rha","rhi","theek","thik","acha","achha","nahi","nai","ni","haan","han","kaise","kese","kaisa",
+  "ka","ki","ke","ko","se","sy","par","py","yeh","ye","woh","wo","bhai","janab","shukriya","mera","meri","mere",
+  "tum","apka","apki","chahiye","chahye","batao","btao","bata","kab","kahan","kitna","kitne","sakta","sakte","hoon","hon",
+  "assalam","salam","walaikum","ji","jee","abhi","phir","bhi","lekin","magar","aur","or","wala","wali",
+]);
+
+/** Count of distinctive Roman Urdu tokens in text. */
+export function romanUrduScore(text: string): number {
+  const tokens = (text || "").toLowerCase().replace(/[^\p{L}\s']/gu, " ").split(/\s+/).filter(Boolean);
+  let n = 0;
+  for (const t of tokens) if (ROMAN_URDU.has(t)) n++;
+  return n;
+}
+
 function hasRange(s: string, lo: number, hi: number): number {
   let n = 0;
   for (const ch of s) {
