@@ -391,14 +391,7 @@ export async function enqueueInbound(args: EnqueueArgs) {
         } else {
           let sttLang: string | undefined =
             v?.voice_language && v.voice_language !== "auto" ? v.voice_language : undefined;
-          if (!sttLang) {
-            const { data: convoLang } = await supabaseAdmin.from("conversations")
-              .select("language, language_confidence").eq("id", convo.id).maybeSingle();
-            const cl: any = convoLang;
-            if (cl?.language && cl.language !== "und" && Number(cl.language_confidence ?? 0) >= 0.7) {
-              sttLang = cl.language;
-            }
-          }
+          // Smart bilingual: no sticky hint — let STT auto-detect the voice language first.
 
           // ---- Twilio media auth: prefer WA-prefixed creds (the account that owns the WA sender),
           //      then fall back to plain creds. Empty creds → 401 from Twilio media URL.
@@ -444,9 +437,21 @@ export async function enqueueInbound(args: EnqueueArgs) {
           // ---- Transcribe
           const { transcribeAudio } = await import("./voice-ai.server");
           try {
-            const tr = await transcribeAudio({
+            let tr = await transcribeAudio({
               bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: sttLang,
             });
+            // Smart bilingual pass 2: Urdu speech often comes back in Hindi/Devanagari —
+            // re-transcribe with an explicit Urdu hint so transcript + reply stay Urdu.
+            if (!sttLang && tr.text) {
+              const { detectLanguage: dl1 } = await import("@/lib/language-detector.server");
+              const first = dl1(tr.text);
+              if (first.code === "hi" || first.script === "devanagari") {
+                try {
+                  const tr2 = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: "ur" });
+                  if (tr2.text) { tr = tr2; await log(ownerId, "info", provider, "🌐 Re-transcribed as Urdu (Devanagari output detected)"); }
+                } catch {}
+              }
+            }
             await log(ownerId, "info", provider, "TRANSCRIPT_CREATED — 📝 Transcript generated", {
               chars: (tr.text || "").length, preview: (tr.text || "").slice(0, 160),
             });
@@ -457,7 +462,9 @@ export async function enqueueInbound(args: EnqueueArgs) {
                 const lr = detectLanguage(tr.text);
                 const { data: c2 } = await supabaseAdmin.from("conversations")
                   .select("language, language_confidence").eq("id", convo.id).maybeSingle();
-                if (shouldUpdateConversationLanguage(
+                // Voice note language always wins for ur/en (bilingual switch).
+                const voiceSwitch = (lr.code === "ur" || lr.code === "en") && lr.confidence >= 0.5;
+                if (voiceSwitch || shouldUpdateConversationLanguage(
                   { language: (c2 as any)?.language, language_confidence: (c2 as any)?.language_confidence },
                   lr, tr.text.length,
                 )) {
