@@ -445,10 +445,20 @@ export async function enqueueInbound(args: EnqueueArgs) {
             if (!sttLang && tr.text) {
               const { detectLanguage: dl1 } = await import("@/lib/language-detector.server");
               const first = dl1(tr.text);
-              if (first.code === "hi" || first.script === "devanagari") {
+              // Urdu speech can also come back as Latin text (Roman Urdu or garbled
+              // "English"). Re-check with an Urdu hint unless English is clear-cut.
+              const { romanUrduScore } = await import("@/lib/language-detector.server");
+              const latinSuspect = first.script === "latin" &&
+                (first.code === "ur" || romanUrduScore(tr.text) > 0 || first.confidence < 0.75);
+              if (first.code === "hi" || first.script === "devanagari" || latinSuspect) {
                 try {
                   const tr2 = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: "ur" });
-                  if (tr2.text) { tr = tr2; await log(ownerId, "info", provider, "🌐 Re-transcribed as Urdu (Devanagari output detected)"); }
+                  const second = tr2.text ? dl1(tr2.text) : null;
+                  // Accept only if the Urdu pass produced real Urdu script (English speech stays English).
+                  if (second && second.script === "arabic" && second.code === "ur") {
+                    tr = tr2;
+                    await log(ownerId, "info", provider, `🌐 Re-transcribed as Urdu (first pass: ${first.code}/${first.script}, conf=${first.confidence.toFixed(2)})`);
+                  }
                 } catch {}
               }
             }

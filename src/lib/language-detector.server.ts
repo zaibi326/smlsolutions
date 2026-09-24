@@ -41,6 +41,22 @@ const STOPWORDS: Record<Exclude<LangCode, "und">, string[]> = {
   ur: [], ar: [], fa: [], ru: [], uk: [], he: [], th: [], zh: [], ja: [], ko: [], en_dup: [] as any,
 } as any;
 
+const ROMAN_URDU = new Set([
+  "hai","hain","kya","kia","aap","ap","mein","main","mujhe","muje","hum","ham","kar","karo","kro","krna","karna",
+  "raha","rahi","rha","rhi","theek","thik","acha","achha","nahi","nai","ni","haan","han","kaise","kese","kaisa",
+  "ka","ki","ke","ko","se","sy","par","py","yeh","ye","woh","wo","bhai","janab","shukriya","mera","meri","mere",
+  "tum","apka","apki","chahiye","chahye","batao","btao","bata","kab","kahan","kitna","kitne","sakta","sakte","hoon","hon",
+  "assalam","salam","walaikum","ji","jee","abhi","phir","bhi","lekin","magar","aur","or","wala","wali",
+]);
+
+/** Count of distinctive Roman Urdu tokens in text. */
+export function romanUrduScore(text: string): number {
+  const tokens = (text || "").toLowerCase().replace(/[^\p{L}\s']/gu, " ").split(/\s+/).filter(Boolean);
+  let n = 0;
+  for (const t of tokens) if (ROMAN_URDU.has(t)) n++;
+  return n;
+}
+
 function hasRange(s: string, lo: number, hi: number): number {
   let n = 0;
   for (const ch of s) {
@@ -124,6 +140,11 @@ export function detectLanguage(rawText: string): LangResult {
   // the safer default for our user base. True Hindi is only returned when
   // Devanagari script is detected above.
   const r = scoreLatinLanguage(text);
+  const ru = romanUrduScore(text);
+  const tokenCount = text.split(/\s+/).filter(Boolean).length;
+  if (ru >= 2 || (ru >= 1 && tokenCount <= 3 && r.confidence < 0.6)) {
+    return { code: "ur", confidence: Math.max(0.6, Math.min(0.95, ru / Math.max(3, Math.min(tokenCount, 8)))), name: LANG_NAMES.ur, script: "latin" };
+  }
   const code: LangCode = r.code === "hi" ? "ur" : r.code;
   return { code, confidence: r.confidence, name: LANG_NAMES[code], script: "latin" };
 }
