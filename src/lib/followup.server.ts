@@ -202,11 +202,31 @@ export async function runDueFollowups(limit = 20) {
         known.preferred_start_date && `Preferred start: ${known.preferred_start_date}`,
       ].filter(Boolean).join("\n");
 
-      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}.\n\n${languageDirective}\n\nAlready known about this lead — NEVER ask for any of these again:\n${knownLines || "(nothing yet)"}\n\nRead the full conversation above. Reference what was actually discussed. Move the conversation forward with ONE concrete next step (e.g. suggest a time, share a next action). Keep it 1-3 lines max, no greetings repetition. Do NOT mention this is a follow-up reminder. Never reveal you are an AI. Preserve the customer's writing style (script + register).`;
       const convoMsgs: ChatMsg[] = (hist ?? []).map((m) => ({
         role: (m.direction === "inbound" ? "user" : "assistant") as "user" | "assistant",
         content: m.transcription ? `[voice] ${m.transcription}` : (m.content ?? ""),
       }));
+
+      // Trained agent prompt + knowledge base — follow-up questions must follow them.
+      let agentPrompt = "";
+      let kbBlock = "";
+      try {
+        const { data: prompts } = await supabaseAdmin.from("ai_prompts")
+          .select("system_prompt, category, is_active").eq("owner_id", c.owner_id);
+        const p = (prompts ?? []).find((x: any) => x.is_active && (x.category === "general" || !x.category))
+          ?? (prompts ?? []).find((x: any) => x.is_active);
+        agentPrompt = (p?.system_prompt ?? "").slice(0, 6000);
+        const recent = convoMsgs.slice(-6).map((m) => m.content).join("\n").slice(0, 1500);
+        if (recent.trim()) {
+          const { searchKb } = await import("@/lib/kb.functions");
+          const hits = await searchKb(c.owner_id, recent, 5);
+          kbBlock = hits.map((h: any, i: number) => `[${i + 1}] ${h.content}`).join("\n\n").slice(0, 5000);
+        }
+      } catch (e) {
+        console.warn("[followup] prompt/kb load failed", (e as Error).message);
+      }
+
+      const sys = `You are writing a SHORT polite WhatsApp follow-up on behalf of ${biz?.business_name ?? "the business"} because the lead has not replied in about ${stageLabel}. Tone: ${biz?.ai_tone ?? "friendly"}.\n\n${languageDirective}\nReply ONLY in the customer's latest language (Urdu or English) — if their last message was a voice note, use the language of that voice transcript.\n\n${agentPrompt ? `# AGENT PROMPT (trained instructions — follow its qualification questions and flow)\n${agentPrompt}\n\n` : ""}${kbBlock ? `# KNOWLEDGE BASE (authoritative — use for services/details; never invent)\n${kbBlock}\n\n` : ""}Already known about this lead — NEVER ask for any of these again:\n${knownLines || "(nothing yet)"}\n\nRead the full conversation above. Reference what was actually discussed. Ask the NEXT unanswered qualification question from the agent prompt, or move forward with ONE concrete next step. Keep it 1-3 lines max, no greetings repetition. Do NOT mention this is a follow-up reminder. Never reveal you are an AI. Preserve the customer's writing style (script + register).`;
       const reply = await generateAIResponse(
         [{ role: "system", content: sys }, ...convoMsgs, { role: "user", content: "[SYSTEM: silence — write the follow-up now]" }],
         { ai_provider: settings.ai_provider, ai_api_key: settings.ai_api_key, ai_model: settings.ai_model },
