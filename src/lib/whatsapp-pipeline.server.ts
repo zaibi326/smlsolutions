@@ -749,7 +749,7 @@ async function drainConversation(ctx: {
     // ---- Language detection (sticky per-conversation) ----
     const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
     const langResult = detectLanguage(cleanedForLang);
-    if (shouldUpdateConversationLanguage(
+    if ((lastInboundWasAudio && (langResult.code === "ur" || langResult.code === "en") && langResult.confidence >= 0.5) || shouldUpdateConversationLanguage(
       { language: (convo as any).language, language_confidence: (convo as any).language_confidence },
       langResult,
       cleanedForLang.length,
