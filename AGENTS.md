@@ -1,0 +1,1 @@
+- Customer language/dialect is classified by `src/lib/dialect-classifier.server.ts` (pure, per-conversation state passed in) and stored on conversations.dialect* / contacts.customer_language*; never output Gujarati — Gujarati-script STT from Pakistani customers is Memoni. Why: STT wrote Karachi Memoni in Gujarati script, causing Gujarati replies.

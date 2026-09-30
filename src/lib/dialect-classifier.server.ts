@@ -39,7 +39,7 @@ const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean));
 
 // Distinctive Roman-script vocabulary. Words shared with Urdu are deliberately excluded.
 const LEX: Record<"memoni" | "sindhi" | "punjabi" | "pashto" | "balochi" | "urdu" | "english", Set<string>> = {
-  memoni: set(`chhe che chhu chho chhiye chhe? aayo ayo aayi kem kemcho tame tamaaro tamaro tamari tamne tane tanne
+  memoni: set(`chhe che chhu chho cho leshe lese chhiye chhe? aayo ayo aayi kem kemcho tame tamaaro tamaro tamari tamne tane tanne
     maaro maro mari mane amaaro amaro aame ame hun hu su shu nathi nathu thiyo thayo thai thase kero keri kari
     kariye karjo deesu desu disu aavo aavjo jaavo jaajo saaru saru hato hati hoy pan etlo ketlo ketla ketli kyare
     aaje kaale kale joiye joie joye apjo aapjo aapo ghanu bov bau moklo mokli moklu samjhayo samjhay barabar
