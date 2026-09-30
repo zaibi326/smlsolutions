@@ -470,6 +470,10 @@ export type Database = {
           conversation_language_script: string | null
           created_at: string
           currency: string | null
+          customer_language: string | null
+          customer_language_confidence: number | null
+          customer_language_detected_at: string | null
+          customer_language_source: string | null
           deal_value: number | null
           email: string | null
           external_id: string | null
@@ -511,6 +515,10 @@ export type Database = {
           conversation_language_script?: string | null
           created_at?: string
           currency?: string | null
+          customer_language?: string | null
+          customer_language_confidence?: number | null
+          customer_language_detected_at?: string | null
+          customer_language_source?: string | null
           deal_value?: number | null
           email?: string | null
           external_id?: string | null
@@ -552,6 +560,10 @@ export type Database = {
           conversation_language_script?: string | null
           created_at?: string
           currency?: string | null
+          customer_language?: string | null
+          customer_language_confidence?: number | null
+          customer_language_detected_at?: string | null
+          customer_language_source?: string | null
           deal_value?: number | null
           email?: string | null
           external_id?: string | null
@@ -594,6 +606,11 @@ export type Database = {
           channel: string
           contact_id: string
           created_at: string
+          dialect: string | null
+          dialect_confidence: number | null
+          dialect_debug: Json | null
+          dialect_detected_at: string | null
+          dialect_source: string | null
           id: string
           language: string | null
           language_confidence: number | null
@@ -618,6 +635,11 @@ export type Database = {
           channel?: string
           contact_id: string
           created_at?: string
+          dialect?: string | null
+          dialect_confidence?: number | null
+          dialect_debug?: Json | null
+          dialect_detected_at?: string | null
+          dialect_source?: string | null
           id?: string
           language?: string | null
           language_confidence?: number | null
@@ -642,6 +664,11 @@ export type Database = {
           channel?: string
           contact_id?: string
           created_at?: string
+          dialect?: string | null
+          dialect_confidence?: number | null
+          dialect_debug?: Json | null
+          dialect_detected_at?: string | null
+          dialect_source?: string | null
           id?: string
           language?: string | null
           language_confidence?: number | null

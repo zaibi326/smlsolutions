@@ -440,26 +440,41 @@ export async function enqueueInbound(args: EnqueueArgs) {
             let tr = await transcribeAudio({
               bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: sttLang,
             });
-            // Smart bilingual pass 2: Urdu speech often comes back in Hindi/Devanagari —
-            // re-transcribe with an explicit Urdu hint so transcript + reply stay Urdu.
+            // ROOT CAUSE FIX: auto-detect STT writes Karachi Memoni in GUJARATI script
+            // (it sounds Gujarati to the model). The Gujarati transcript was then passed to the
+            // AI, which replied in Gujarati. Re-transcribe such audio in Roman letters with a
+            // Pakistani/Memoni hint; if STT still insists on Gujarati script, the dialect
+            // classifier maps it to Memoni (never Gujarati) for Pakistani customers.
             if (!sttLang && tr.text) {
-              const { detectLanguage: dl1 } = await import("@/lib/language-detector.server");
+              const { detectLanguage: dl1, romanUrduScore } = await import("@/lib/language-detector.server");
+              const { scoreText, STT_ROMAN_PROMPT } = await import("@/lib/dialect-classifier.server");
               const first = dl1(tr.text);
-              // Urdu speech can also come back as Latin text (Roman Urdu or garbled
-              // "English"). Re-check with an Urdu hint unless English is clear-cut.
-              const { romanUrduScore } = await import("@/lib/language-detector.server");
-              const latinSuspect = first.script === "latin" &&
-                (first.code === "ur" || romanUrduScore(tr.text) > 0 || first.confidence < 0.75);
-              if (first.code === "hi" || first.script === "devanagari" || latinSuspect) {
+              const firstDialect = scoreText(tr.text, { phone, prior: ((convo as any).dialect as any) ?? null });
+              const regionalLatin = first.script === "latin" && !!firstDialect &&
+                ["memoni", "mixed_memoni_urdu", "mixed_memoni_english", "sindhi", "punjabi", "pashto", "balochi"].includes(firstDialect.dialect) && firstDialect.strong;
+              if (first.script === "gujarati") {
                 try {
-                  const tr2 = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: "ur" });
-                  const second = tr2.text ? dl1(tr2.text) : null;
-                  // Accept only if the Urdu pass produced real Urdu script (English speech stays English).
-                  if (second && second.script === "arabic" && second.code === "ur") {
-                    tr = tr2;
-                    await log(ownerId, "info", provider, `🌐 Re-transcribed as Urdu (first pass: ${first.code}/${first.script}, conf=${first.confidence.toFixed(2)})`);
+                  const trR = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, prompt: STT_ROMAN_PROMPT });
+                  if (trR.text && dl1(trR.text).script === "latin") {
+                    tr = trR;
+                    await log(ownerId, "info", provider, "🌐 Gujarati-script transcript re-transcribed in Roman letters (Memoni context)");
                   }
                 } catch {}
+              } else if (!regionalLatin) {
+                // Urdu speech often comes back in Devanagari or garbled Latin — retry with an Urdu hint.
+                // Skipped for Roman Memoni/Sindhi/Punjabi etc. so dialects are not flattened into Urdu.
+                const latinSuspect = first.script === "latin" &&
+                  (first.code === "ur" || romanUrduScore(tr.text) > 0 || first.confidence < 0.75);
+                if (first.code === "hi" || first.script === "devanagari" || latinSuspect) {
+                  try {
+                    const tr2 = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: "ur" });
+                    const second = tr2.text ? dl1(tr2.text) : null;
+                    if (second && second.script === "arabic" && second.code === "ur") {
+                      tr = tr2;
+                      await log(ownerId, "info", provider, `🌐 Re-transcribed as Urdu (first pass: ${first.code}/${first.script}, conf=${first.confidence.toFixed(2)})`);
+                    }
+                  } catch {}
+                }
               }
             }
             await log(ownerId, "info", provider, "TRANSCRIPT_CREATED — 📝 Transcript generated", {
@@ -800,6 +815,54 @@ async function drainConversation(ctx: {
 
     const convoMsgs = toChatHistory(hist);
 
+    // ---- Pakistani language/dialect classification (per conversation, per tenant) ----
+    const STT_FAILED = "[voice note received — transcription unavailable]";
+    const { classifyDialect, shouldStoreDialect, dialectInstruction, resendVoiceMessage, DIALECT_LABELS } =
+      await import("@/lib/dialect-classifier.server");
+    const voiceParts = pending.filter((m) => m.type === "audio" && m.transcription && m.transcription !== STT_FAILED).map((m) => m.transcription as string);
+    const textParts = pending.filter((m) => m.type !== "audio" && m.content).map((m) => m.content as string);
+    const inboundHist = hist.filter((h: any) => h.direction === "inbound").map((h: any) => (h.transcription || h.content || "").toString())
+      .filter((s: string) => s && s !== STT_FAILED);
+    const earlierInbound = inboundHist.slice(0, Math.max(0, inboundHist.length - pending.length));
+    const prevDialect = (convo as any).dialect as string | null;
+    const dialectResult = classifyDialect({
+      voiceText: voiceParts.join(" "), text: textParts.join(" "), history: earlierInbound,
+      prior: { dialect: prevDialect, confidence: Number((convo as any).dialect_confidence) || 0 }, phone,
+    });
+    try {
+      const store = shouldStoreDialect({ dialect: prevDialect, confidence: (convo as any).dialect_confidence }, dialectResult);
+      const now = new Date().toISOString();
+      await supabaseAdmin.from("conversations").update({
+        ...(store ? { dialect: dialectResult.dialect, dialect_confidence: dialectResult.confidence, dialect_source: dialectResult.source, dialect_detected_at: now } : {}),
+        dialect_debug: {
+          detected: dialectResult.dialect, confidence: dialectResult.confidence, source: dialectResult.source,
+          script: dialectResult.script, reason: dialectResult.reason, needs_clarification: dialectResult.needsClarification,
+          transcription: voiceParts.join(" | ").slice(0, 1000) || null, previous: prevDialect,
+          response_language: store ? dialectResult.dialect : (prevDialect || dialectResult.dialect), at: now,
+        },
+      } as any).eq("id", convoId).eq("owner_id", ownerId);
+      if (store && contactId) {
+        await supabaseAdmin.from("contacts").update({
+          customer_language: dialectResult.dialect, customer_language_confidence: dialectResult.confidence,
+          customer_language_source: dialectResult.source, customer_language_detected_at: now,
+        } as any).eq("id", contactId).eq("owner_id", ownerId);
+      }
+      await log(ownerId, "info", "ai", `DIALECT_DETECTED — 🗣️ ${DIALECT_LABELS[dialectResult.dialect]} (${Math.round(dialectResult.confidence * 100)}%, ${dialectResult.source})`, { reason: dialectResult.reason, stored: store, previous: prevDialect });
+    } catch (e) {
+      await log(ownerId, "warn", "ai", `Dialect save failed: ${(e as Error).message}`);
+    }
+    const replyDialect = shouldStoreDialect({ dialect: prevDialect, confidence: (convo as any).dialect_confidence }, dialectResult) || !prevDialect
+      ? dialectResult : { ...dialectResult, dialect: prevDialect as any };
+
+    // Voice note(s) could not be transcribed and nothing else was said → never guess; ask to resend.
+    const onlyFailedVoice = pending.every((m) => m.type === "audio" && (!m.transcription || m.transcription === STT_FAILED || m.content === STT_FAILED));
+    if (onlyFailedVoice) {
+      const replyText = resendVoiceMessage(prevDialect);
+      await log(ownerId, "info", "ai", "🎤 Transcription failed — asking customer to resend voice note", { dialect: prevDialect });
+      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio: false });
+      continue;
+    }
+
     // Extract and persist lead memory BEFORE generating the next reply.
     let { data: contactNow } = await supabaseAdmin.from("contacts")
       .select("*").eq("id", contactId).maybeSingle();
@@ -964,7 +1027,10 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       : `# KNOWLEDGE BASE\n(no matching snippets — rely on AGENT PROMPT)`;
 
     const { languageInstruction } = await import("@/lib/language-detector.server");
-    const LANGUAGE_LOCK = languageInstruction((convo as any).language, (convo as any).language_script);
+    const LANGUAGE_LOCK = [
+      dialectInstruction(replyDialect),
+      languageInstruction((convo as any).language, (convo as any).language_script),
+    ].filter(Boolean).join("\n\n");
 
     const sys = [SYSTEM_RULES, LANGUAGE_LOCK, "# AGENT PROMPT", AGENT_PROMPT, BOOKING_BLOCK, CONTACT_RECORD, CONVERSATION_SUMMARY, KNOWLEDGE_BASE]
       .filter((s) => s && s.trim())

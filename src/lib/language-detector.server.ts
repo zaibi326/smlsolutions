@@ -10,7 +10,7 @@ export type LangCode =
   | "en" | "ur" | "ar" | "fa" | "hi" | "fr" | "de" | "es" | "it" | "pt"
   | "nl" | "tr" | "id" | "ru" | "uk" | "he" | "th" | "zh" | "ja" | "ko" | "und";
 
-export type ScriptCode = "arabic" | "latin" | "devanagari" | "cyrillic" | "hebrew" | "thai" | "cjk" | "hangul" | "und";
+export type ScriptCode = "arabic" | "latin" | "devanagari" | "gujarati" | "gurmukhi" | "cyrillic" | "hebrew" | "thai" | "cjk" | "hangul" | "und";
 
 export type LangResult = {
   code: LangCode;
@@ -115,6 +115,12 @@ export function detectLanguage(rawText: string): LangResult {
     const v = arabicScriptVariant(text);
     return { code: v.code, confidence: v.confidence, name: LANG_NAMES[v.code], script: "arabic" };
   }
+  // Gujarati / Gurmukhi script: STT writes Karachi Memoni / Punjabi this way. Never map to
+  // Gujarati — return "und" so the stored language is untouched; the dialect classifier decides.
+  const guj = hasRange(text, 0x0A80, 0x0AFF);
+  if (guj / len > 0.2) return { code: "und", confidence: 0, name: LANG_NAMES.und, script: "gujarati" };
+  const gur = hasRange(text, 0x0A00, 0x0A7F);
+  if (gur / len > 0.2) return { code: "und", confidence: 0, name: LANG_NAMES.und, script: "gurmukhi" };
   const deva = hasRange(text, 0x0900, 0x097F);
   if (deva / len > 0.3) return { code: "hi", confidence: 0.95, name: LANG_NAMES.hi, script: "devanagari" };
   const hebr = hasRange(text, 0x0590, 0x05FF);

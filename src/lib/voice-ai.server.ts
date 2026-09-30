@@ -16,6 +16,7 @@ export async function transcribeAudio(args: {
   filename?: string;
   model?: string;
   language?: string;
+  prompt?: string;
 }): Promise<{ text: string }> {
   const mime = args.mime || "audio/webm";
   const ext = mime.includes("mp4") ? "mp4"
@@ -28,9 +29,9 @@ export async function transcribeAudio(args: {
   fd.append("model", args.model || "openai/gpt-4o-mini-transcribe");
   fd.append("file", blob, args.filename || `audio.${ext}`);
   if (args.language && args.language !== "auto") fd.append("language", args.language);
-  // Keep regional dialects verbatim (Memoni, Sindhi, Kutchi, Gujarati…) — never normalise to Urdu/Hindi.
-  const DIALECT_PROMPT = "Transcribe exactly as spoken, word for word, in the speaker's own language or dialect (it may be Memoni, Kutchi, Sindhi, Gujarati, Punjabi, Urdu or English). Do not translate or convert it into standard Urdu or Hindi. Keep dialect words as spoken.";
-  fd.append("prompt", DIALECT_PROMPT);
+  // Pakistani context, source-language transcription (no Gujarati bias, no translation).
+  const { STT_CONTEXT_PROMPT } = await import("./dialect-classifier.server");
+  fd.append("prompt", args.prompt || STT_CONTEXT_PROMPT);
 
   let res = await fetch(`${GATEWAY}/audio/transcriptions`, {
     method: "POST",
