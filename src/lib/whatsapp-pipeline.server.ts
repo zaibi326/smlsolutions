@@ -440,26 +440,41 @@ export async function enqueueInbound(args: EnqueueArgs) {
             let tr = await transcribeAudio({
               bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: sttLang,
             });
-            // Smart bilingual pass 2: Urdu speech often comes back in Hindi/Devanagari —
-            // re-transcribe with an explicit Urdu hint so transcript + reply stay Urdu.
+            // ROOT CAUSE FIX: auto-detect STT writes Karachi Memoni in GUJARATI script
+            // (it sounds Gujarati to the model). The Gujarati transcript was then passed to the
+            // AI, which replied in Gujarati. Re-transcribe such audio in Roman letters with a
+            // Pakistani/Memoni hint; if STT still insists on Gujarati script, the dialect
+            // classifier maps it to Memoni (never Gujarati) for Pakistani customers.
             if (!sttLang && tr.text) {
-              const { detectLanguage: dl1 } = await import("@/lib/language-detector.server");
+              const { detectLanguage: dl1, romanUrduScore } = await import("@/lib/language-detector.server");
+              const { scoreText, STT_ROMAN_PROMPT } = await import("@/lib/dialect-classifier.server");
               const first = dl1(tr.text);
-              // Urdu speech can also come back as Latin text (Roman Urdu or garbled
-              // "English"). Re-check with an Urdu hint unless English is clear-cut.
-              const { romanUrduScore } = await import("@/lib/language-detector.server");
-              const latinSuspect = first.script === "latin" &&
-                (first.code === "ur" || romanUrduScore(tr.text) > 0 || first.confidence < 0.75);
-              if (first.code === "hi" || first.script === "devanagari" || latinSuspect) {
+              const firstDialect = scoreText(tr.text, { phone, prior: ((convo as any).dialect as any) ?? null });
+              const regionalLatin = first.script === "latin" && !!firstDialect &&
+                ["memoni", "mixed_memoni_urdu", "mixed_memoni_english", "sindhi", "punjabi", "pashto", "balochi"].includes(firstDialect.dialect) && firstDialect.strong;
+              if (first.script === "gujarati") {
                 try {
-                  const tr2 = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: "ur" });
-                  const second = tr2.text ? dl1(tr2.text) : null;
-                  // Accept only if the Urdu pass produced real Urdu script (English speech stays English).
-                  if (second && second.script === "arabic" && second.code === "ur") {
-                    tr = tr2;
-                    await log(ownerId, "info", provider, `🌐 Re-transcribed as Urdu (first pass: ${first.code}/${first.script}, conf=${first.confidence.toFixed(2)})`);
+                  const trR = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, prompt: STT_ROMAN_PROMPT });
+                  if (trR.text && dl1(trR.text).script === "latin") {
+                    tr = trR;
+                    await log(ownerId, "info", provider, "🌐 Gujarati-script transcript re-transcribed in Roman letters (Memoni context)");
                   }
                 } catch {}
+              } else if (!regionalLatin) {
+                // Urdu speech often comes back in Devanagari or garbled Latin — retry with an Urdu hint.
+                // Skipped for Roman Memoni/Sindhi/Punjabi etc. so dialects are not flattened into Urdu.
+                const latinSuspect = first.script === "latin" &&
+                  (first.code === "ur" || romanUrduScore(tr.text) > 0 || first.confidence < 0.75);
+                if (first.code === "hi" || first.script === "devanagari" || latinSuspect) {
+                  try {
+                    const tr2 = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, language: "ur" });
+                    const second = tr2.text ? dl1(tr2.text) : null;
+                    if (second && second.script === "arabic" && second.code === "ur") {
+                      tr = tr2;
+                      await log(ownerId, "info", provider, `🌐 Re-transcribed as Urdu (first pass: ${first.code}/${first.script}, conf=${first.confidence.toFixed(2)})`);
+                    }
+                  } catch {}
+                }
               }
             }
             await log(ownerId, "info", provider, "TRANSCRIPT_CREATED — 📝 Transcript generated", {
