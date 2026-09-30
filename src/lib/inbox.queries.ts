@@ -8,7 +8,7 @@ export const listConversations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("conversations")
-      .select("id, mode, status, channel, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, language, language_confidence, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent, lead_priority, lead_stage)")
+      .select("id, mode, status, channel, last_message_at, last_message_preview, unread_count, contact_id, ai_summary, urgency, buying_intent, ai_priority, ai_analyzed_at, language, language_confidence, dialect, dialect_confidence, dialect_source, dialect_debug, contacts(name, phone, avatar_url, lead_score, qualification, lead_source, followup_stage, service_interest, assigned_agent, lead_priority, lead_stage)")
       .order("ai_priority", { ascending: false, nullsFirst: false })
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(200);
