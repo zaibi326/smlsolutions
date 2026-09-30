@@ -28,12 +28,22 @@ export async function transcribeAudio(args: {
   fd.append("model", args.model || "openai/gpt-4o-mini-transcribe");
   fd.append("file", blob, args.filename || `audio.${ext}`);
   if (args.language && args.language !== "auto") fd.append("language", args.language);
+  // Keep regional dialects verbatim (Memoni, Sindhi, Kutchi, Gujarati…) — never normalise to Urdu/Hindi.
+  const DIALECT_PROMPT = "Transcribe exactly as spoken, word for word, in the speaker's own language or dialect (it may be Memoni, Kutchi, Sindhi, Gujarati, Punjabi, Urdu or English). Do not translate or convert it into standard Urdu or Hindi. Keep dialect words as spoken.";
+  fd.append("prompt", DIALECT_PROMPT);
 
-  const res = await fetch(`${GATEWAY}/audio/transcriptions`, {
+  let res = await fetch(`${GATEWAY}/audio/transcriptions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${requireKey()}` },
     body: fd,
   });
+  if (res.status === 400) {
+    // Model may reject `prompt` — retry once without it.
+    fd.delete("prompt");
+    res = await fetch(`${GATEWAY}/audio/transcriptions`, {
+      method: "POST", headers: { Authorization: `Bearer ${requireKey()}` }, body: fd,
+    });
+  }
   if (!res.ok) throw new Error(`STT failed ${res.status}: ${await res.text().catch(() => "")}`);
   const j = await res.json().catch(() => ({} as any));
   return { text: (j.text || "").trim() };
