@@ -815,6 +815,54 @@ async function drainConversation(ctx: {
 
     const convoMsgs = toChatHistory(hist);
 
+    // ---- Pakistani language/dialect classification (per conversation, per tenant) ----
+    const STT_FAILED = "[voice note received — transcription unavailable]";
+    const { classifyDialect, shouldStoreDialect, dialectInstruction, resendVoiceMessage, DIALECT_LABELS } =
+      await import("@/lib/dialect-classifier.server");
+    const voiceParts = pending.filter((m) => m.type === "audio" && m.transcription && m.transcription !== STT_FAILED).map((m) => m.transcription as string);
+    const textParts = pending.filter((m) => m.type !== "audio" && m.content).map((m) => m.content as string);
+    const inboundHist = hist.filter((h: any) => h.direction === "inbound").map((h: any) => (h.transcription || h.content || "").toString())
+      .filter((s: string) => s && s !== STT_FAILED);
+    const earlierInbound = inboundHist.slice(0, Math.max(0, inboundHist.length - pending.length));
+    const prevDialect = (convo as any).dialect as string | null;
+    const dialectResult = classifyDialect({
+      voiceText: voiceParts.join(" "), text: textParts.join(" "), history: earlierInbound,
+      prior: { dialect: prevDialect, confidence: Number((convo as any).dialect_confidence) || 0 }, phone,
+    });
+    try {
+      const store = shouldStoreDialect({ dialect: prevDialect, confidence: (convo as any).dialect_confidence }, dialectResult);
+      const now = new Date().toISOString();
+      await supabaseAdmin.from("conversations").update({
+        ...(store ? { dialect: dialectResult.dialect, dialect_confidence: dialectResult.confidence, dialect_source: dialectResult.source, dialect_detected_at: now } : {}),
+        dialect_debug: {
+          detected: dialectResult.dialect, confidence: dialectResult.confidence, source: dialectResult.source,
+          script: dialectResult.script, reason: dialectResult.reason, needs_clarification: dialectResult.needsClarification,
+          transcription: voiceParts.join(" | ").slice(0, 1000) || null, previous: prevDialect,
+          response_language: store ? dialectResult.dialect : (prevDialect || dialectResult.dialect), at: now,
+        },
+      } as any).eq("id", convoId).eq("owner_id", ownerId);
+      if (store && contactId) {
+        await supabaseAdmin.from("contacts").update({
+          customer_language: dialectResult.dialect, customer_language_confidence: dialectResult.confidence,
+          customer_language_source: dialectResult.source, customer_language_detected_at: now,
+        } as any).eq("id", contactId).eq("owner_id", ownerId);
+      }
+      await log(ownerId, "info", "ai", `DIALECT_DETECTED — 🗣️ ${DIALECT_LABELS[dialectResult.dialect]} (${Math.round(dialectResult.confidence * 100)}%, ${dialectResult.source})`, { reason: dialectResult.reason, stored: store, previous: prevDialect });
+    } catch (e) {
+      await log(ownerId, "warn", "ai", `Dialect save failed: ${(e as Error).message}`);
+    }
+    const replyDialect = shouldStoreDialect({ dialect: prevDialect, confidence: (convo as any).dialect_confidence }, dialectResult) || !prevDialect
+      ? dialectResult : { ...dialectResult, dialect: prevDialect as any };
+
+    // Voice note(s) could not be transcribed and nothing else was said → never guess; ask to resend.
+    const onlyFailedVoice = pending.every((m) => m.type === "audio" && (!m.transcription || m.transcription === STT_FAILED || m.content === STT_FAILED));
+    if (onlyFailedVoice) {
+      const replyText = resendVoiceMessage(prevDialect);
+      await log(ownerId, "info", "ai", "🎤 Transcription failed — asking customer to resend voice note", { dialect: prevDialect });
+      await sendAndPersistReply({ replyText, convoId, ownerId, contactId, provider, phone, settings, lastInboundWasAudio: false });
+      continue;
+    }
+
     // Extract and persist lead memory BEFORE generating the next reply.
     let { data: contactNow } = await supabaseAdmin.from("contacts")
       .select("*").eq("id", contactId).maybeSingle();
