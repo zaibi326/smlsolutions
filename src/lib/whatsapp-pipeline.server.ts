@@ -1027,7 +1027,10 @@ Still missing: ${missingKeys.join(", ") || "none"}`;
       : `# KNOWLEDGE BASE\n(no matching snippets — rely on AGENT PROMPT)`;
 
     const { languageInstruction } = await import("@/lib/language-detector.server");
-    const LANGUAGE_LOCK = languageInstruction((convo as any).language, (convo as any).language_script);
+    const LANGUAGE_LOCK = [
+      dialectInstruction(replyDialect),
+      languageInstruction((convo as any).language, (convo as any).language_script),
+    ].filter(Boolean).join("\n\n");
 
     const sys = [SYSTEM_RULES, LANGUAGE_LOCK, "# AGENT PROMPT", AGENT_PROMPT, BOOKING_BLOCK, CONTACT_RECORD, CONVERSATION_SUMMARY, KNOWLEDGE_BASE]
       .filter((s) => s && s.trim())
