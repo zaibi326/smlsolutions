@@ -8,6 +8,13 @@
       "when": 1790149873795,
       "tag": "0000_add_tenant_connector_api_key",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790764446172,
+      "tag": "0001_add_dialect_memory",
+      "breakpoints": true
     }
   ]
 }
