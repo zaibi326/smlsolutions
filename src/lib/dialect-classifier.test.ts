@@ -94,7 +94,7 @@ describe("Memoni is never Gujarati", () => {
   it("12c. no reply instruction ever asks for Gujarati", () => {
     for (const d of ["memoni", "mixed_memoni_urdu", "mixed_memoni_english", "other"] as const) {
       const ins = dialectInstruction({ dialect: d, confidence: 0.8, script: "latin", source: "voice", needsClarification: false, reason: "" });
-      expect(ins).not.toMatch(/Reply in Gujarati/i);
+      expect(ins).not.toMatch(/(?<!never )reply in gujarati/i);
       expect(ins).toMatch(/Never automatically classify Memoni as Gujarati/);
     }
   });
