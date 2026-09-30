@@ -24,6 +24,7 @@ import { SavedViewsMenu } from "@/components/saved-views-menu";
 import { useThrottledInvalidate } from "@/lib/use-throttled-invalidate";
 import { formatRelativeTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useRole } from "@/hooks/use-role";
 import { toast } from "sonner";
 
 const convosOpts = queryOptions({ queryKey: ["conversations"], queryFn: () => listConversations() });
@@ -686,6 +687,7 @@ function ConversationInsights({ conv, show, onToggle, onSummarize, summarizing }
           ) : (
             <p className="italic">No AI summary yet. Click <span className="font-semibold">Analyze</span> to generate one from the latest messages.</p>
           )}
+          <LanguageDebugPanel conv={conv} />
           {tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1">
               {tags.slice(0, 8).map((t) => (
@@ -704,6 +706,29 @@ function ConversationInsights({ conv, show, onToggle, onSummarize, summarizing }
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Admin/developer-only language diagnostics — never shown to customers or non-admin staff.
+function LanguageDebugPanel({ conv }: { conv: any }) {
+  const { isAdmin } = useRole();
+  if (!isAdmin) return null;
+  const d = conv.dialect_debug || {};
+  const label = (v?: string | null) => (v ? String(v).replace(/_/g, " ") : "—");
+  const pct = (n: any) => (n == null ? "—" : `${Math.round(Number(n) * 100)}%`);
+  return (
+    <div className="mt-2 rounded-md border border-dashed border-border bg-muted/40 p-2 text-[11px]">
+      <div className="mb-1 font-semibold text-foreground">Language debug (admin only)</div>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+        <span>Language detected:</span><span className="capitalize text-foreground">{label(d.detected ?? conv.dialect)}</span>
+        <span>Confidence:</span><span className="text-foreground">{pct(d.confidence ?? conv.dialect_confidence)}</span>
+        <span>Detection source:</span><span className="capitalize text-foreground">{label(d.source ?? conv.dialect_source)}</span>
+        <span>Previous language:</span><span className="capitalize text-foreground">{label(d.previous)}</span>
+        <span>Response language:</span><span className="capitalize text-foreground">{label(d.response_language ?? conv.dialect)}</span>
+      </div>
+      {d.transcription && <p className="mt-1 break-words"><span className="font-medium">Transcription:</span> {d.transcription}</p>}
+      {d.reason && <p className="mt-0.5 break-words opacity-70">Reason: {d.reason}{d.needs_clarification ? " (asked to clarify)" : ""}</p>}
     </div>
   );
 }
