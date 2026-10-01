@@ -53,18 +53,35 @@ async function processPayload(body: any, ownerHint: { ownerId?: string }) {
   for (const m of value.messages ?? []) {
     const from = m.from as string;
     let text = m.text?.body ?? "";
-    if (!text && (m.image || m.audio || m.document || m.video)) {
-      // Connector media download is not exposed through the gateway yet.
+    let mediaUrl: string | undefined;
+    let mediaType: string | undefined;
+    if (m.audio?.id) {
+      // Voice note: download via gateway, archive privately, hand a signed URL to the pipeline
+      // so it is transcribed and answered as voice in the customer's language.
+      // A failure throws → event stays pending and the gateway retries.
+      const { downloadConnectorMedia } = await import("@/lib/whatsapp-connector.server");
+      const dl = await downloadConnectorMedia(m.audio.id, settings.connector_api_key);
+      const mime = (dl.mime || m.audio.mime_type || "audio/ogg").split(";")[0];
+      const ext = mime.includes("mpeg") ? "mp3" : mime.includes("mp4") ? "mp4" : mime.includes("wav") ? "wav" : "ogg";
+      const path = `${settings.owner_id}/inbound/${m.id}.${ext}`;
+      const up = await supabaseAdmin.storage.from("voice-notes").upload(path, dl.bytes, { contentType: mime, upsert: true });
+      if (up.error) throw new Error(`voice upload failed: ${up.error.message}`);
+      const signed = await supabaseAdmin.storage.from("voice-notes").createSignedUrl(path, 60 * 60 * 24 * 30);
+      if (!signed.data?.signedUrl) throw new Error("voice signed url failed");
+      mediaUrl = signed.data.signedUrl;
+      mediaType = mime.startsWith("audio") ? mime : "audio/ogg";
+      text = "";
+    } else if (!text && (m.image || m.document || m.video)) {
       text = m.image?.caption || m.document?.caption || "[media received]";
-      await log(settings.owner_id, "warn", "connector", "Media message received — processed as text (no media fetch via connector)", {
-        type: m.type,
-      });
+      await log(settings.owner_id, "warn", "connector", "Media message received — processed as text", { type: m.type });
     }
     await enqueueInbound({
       provider: "connector",
       settings,
       fromPhone: from,
       body: text,
+      mediaUrl,
+      mediaType,
       providerMessageId: m.id,
     });
   }
