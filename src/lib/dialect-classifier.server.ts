@@ -39,21 +39,21 @@ const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean));
 
 // Distinctive Roman-script vocabulary. Words shared with Urdu are deliberately excluded.
 const LEX: Record<"memoni" | "sindhi" | "punjabi" | "pashto" | "balochi" | "urdu" | "english", Set<string>> = {
-  memoni: set(`chhe che chhu chho cho leshe lese chhiye chhe? aayo ayo aayi kem kemcho tame tamaaro tamaro tamari tamne tane tanne
-    maaro maro mari mane amaaro amaro aame ame hun hu su shu nathi nathu thiyo thayo thai thase kero keri kari
-    kariye karjo deesu desu disu aavo aavjo jaavo jaajo saaru saru hato hati hoy pan etlo ketlo ketla ketli kyare
-    aaje kaale kale joiye joie joye apjo aapjo aapo ghanu bov bau moklo mokli moklu samjhayo samjhay barabar
-    kidhu kidho levu devu gamse gamshe chalse chalshe bhaijaan vaat vaato`),
-  sindhi: set(`aahe aahyo aahiyan aahin aahyan aaun aaon maan toon tawhan tahan tunhinjo muhinjo kehro kahiro
+  memoni: set(`chhe che chhu chho cho leshe lese chhiye  aayo ayo aayi kem kemcho tame tamaaro tamaro tamari tamne tane tanne
+    maaro maro mari mane amaaro amaro aame ame    shu nathi nathu thiyo thayo thai thase kero keri kari
+    kariye karjo deesu desu disu aavo aavjo jaavo jaajo saaru saru     etlo ketlo ketla ketli kyare
+    aaje kaale  joiye joie joye apjo aapjo aapo ghanu bov  moklo mokli moklu samjhayo samjhay barabar
+    kidhu kidho   gamse gamshe chalse chalshe bhaijaan vaat vaato`),
+  sindhi: set(`aahe aahyo aahiyan aahin aahyan aaun aaon   tawhan tahan tunhinjo muhinjo kehro kahiro
     hitey hite huty hute sutho saain sain kayo kando kandas thindo thindi aahiyo ahyo ahe wari chhaa chha
-    kujh kujhu achhe achho paisa? maalum`),
-  punjabi: set(`tussi tusi kithe kidda kiddan menu mainu tenu tainu sanu saanu changa changi kareya gal gallan
-    sadda sada tuhada twada kinna kinne ithe othe vekh dasso daso paaji paji oye haige hunda hundi karda kardi
+    kujh kujhu achhe achho  maalum`),
+  punjabi: set(`tussi tusi kithe kidda kiddan menu mainu tenu tainu sanu saanu changa changi kareya  gallan
+    sadda  tuhada twada kinna kinne ithe othe vekh dasso daso paaji paji  haige hunda hundi karda kardi
     jaanda aanda kiven kive nai`),
-  pashto: set(`sanga tsanga sta za zma zama dera manana khair sha shta nishta kawam kom raza larsha yam yee tsa
-    ghwaram wror pakhair pukhair staray starey mehrabani wakra tha tah kho khu da che? ao wo`),
-  balochi: set(`chon chone shuma gushtag kanag washen washe jawan jwan hawar tao mani mana kanan kanyn bayad
-    wati guda pakir`),
+  pashto: set(`sanga tsanga sta  zma zama dera manana    nishta kawam   larsha   
+    ghwaram wror pakhair pukhair staray starey  wakra        wo`),
+  balochi: set(`chon chone shuma gushtag kanag washen washe  jwan hawar    kanan kanyn 
+    wati  pakir`),
   urdu: set(`hai hain kya kia aap ap mein mujhe muje hum ham karo karna raha rahi theek thik acha achha nahi nahin
     haan kaise kaisa ka ki ke ko se par yeh ye woh wo shukriya mera meri mere tum apka apki chahiye batao bata
     kab kahan kitna kitne sakta sakte hoon assalam salam walaikum ji jee abhi phir bhi lekin magar aur wala wali

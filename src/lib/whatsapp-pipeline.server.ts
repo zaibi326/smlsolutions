@@ -451,7 +451,8 @@ export async function enqueueInbound(args: EnqueueArgs) {
               const first = dl1(tr.text);
               const firstDialect = scoreText(tr.text, { phone, prior: ((convo as any).dialect as any) ?? null });
               const regionalLatin = first.script === "latin" && !!firstDialect &&
-                ["memoni", "mixed_memoni_urdu", "mixed_memoni_english", "sindhi", "punjabi", "pashto", "balochi"].includes(firstDialect.dialect) && firstDialect.strong;
+                ["english", "mixed_urdu_english", "memoni", "mixed_memoni_urdu", "mixed_memoni_english", "sindhi", "punjabi", "pashto", "balochi"].includes(firstDialect.dialect) && firstDialect.strong;
+              // ^ English speech is never forced through the Urdu re-transcription (it got translated into Urdu).
               if (first.script === "gujarati") {
                 try {
                   const trR = await transcribeAudio({ bytes: audioBytes, mime: dlMime, model: v?.stt_model, prompt: STT_ROMAN_PROMPT });
