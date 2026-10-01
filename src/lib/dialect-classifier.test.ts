@@ -143,3 +143,15 @@ describe("regressions from live chats", () => {
     expect(r.dialect).toBe("english");
   });
 });
+
+describe("Karachi Memoni support", () => {
+  it("recognises Roman Memoni voice note as Memoni, not Sindhi/Gujarati", () => {
+    const r = classifyDialect({ voiceText: "haji saab tame kem chho, amaaro kaam hamna karvanu chhe, ketla paisa thase", phone: PK });
+    expect(r.dialect.startsWith("memoni") || r.dialect.startsWith("mixed_memoni")).toBe(true);
+  });
+  it("Gujarati-script Memoni transcript is Memoni, never Gujarati", () => {
+    const r = classifyDialect({ voiceText: "તમે કેમ છો, આમારો કામ કરી દેસુ", phone: PK });
+    expect(r.dialect).toMatch(/memoni/);
+    expect(dialectInstruction(r)).toMatch(/NEVER reply in Gujarati/);
+  });
+});
