@@ -9,83 +9,69 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
-import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
-import { Route as ConnectRouteImport } from './routes/connect'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
-import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
-import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
-import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
-import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
-import { Route as AuthenticatedContactsRouteImport } from './routes/_authenticated/contacts'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
-import { Route as AuthenticatedInvoicesRouteImport } from './routes/_authenticated/invoices'
-import { Route as AuthenticatedKnowledgeRouteImport } from './routes/_authenticated/knowledge'
-import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticated/pipeline'
-import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
-import { Route as AuthenticatedPromptsRouteImport } from './routes/_authenticated/prompts'
-import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
-import { Route as AuthenticatedRemindersRouteImport } from './routes/_authenticated/reminders'
-import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
-import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
-import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
-import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ConnectRouteImport } from './routes/connect'
+import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
-import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
-import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
-import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads.$id'
+import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
+import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
+import { Route as AuthenticatedRemindersRouteImport } from './routes/_authenticated/reminders'
+import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
+import { Route as AuthenticatedPromptsRouteImport } from './routes/_authenticated/prompts'
+import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticated/pipeline'
+import { Route as AuthenticatedKnowledgeRouteImport } from './routes/_authenticated/knowledge'
+import { Route as AuthenticatedInvoicesRouteImport } from './routes/_authenticated/invoices'
+import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedContactsRouteImport } from './routes/_authenticated/contacts'
+import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
+import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token'
-import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
-import { Route as ApiPublicHooksEmailEventsRouteImport } from './routes/api/public/hooks/email-events'
-import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
-import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/public/hooks/meta-lead-ads'
-import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
-import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
-import { Route as ApiPublicHooksRunProjectAutomationRouteImport } from './routes/api/public/hooks/run-project-automation'
-import { Route as ApiPublicHooksRunQueueRouteImport } from './routes/api/public/hooks/run-queue'
-import { Route as ApiPublicHooksStripeWebhookRouteImport } from './routes/api/public/hooks/stripe-webhook'
-import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
-import { Route as ApiPublicHooksTwilioStatusRouteImport } from './routes/api/public/hooks/twilio-status'
-import { Route as ApiPublicHooksTwilioVoiceRouteImport } from './routes/api/public/hooks/twilio-voice'
-import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
-import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
-import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
-import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
-import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
-import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
+import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads.$id'
+import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
-import { Route as ApiPublicIntegrationsGoogleCallbackRouteImport } from './routes/api/public/integrations/google/callback'
-import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
-import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
-import { Route as ApiPublicPortalTokenResourceRouteImport } from './routes/api/public/portal/$token.$resource'
-import { Route as ApiPublicTrackClickIdRouteImport } from './routes/api/public/track/click.$id'
-import { Route as ApiPublicTrackOpenIdRouteImport } from './routes/api/public/track/open.$id'
-import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
-import { Route as ApiPublicV1ProposalsTokenRouteImport } from './routes/api/public/v1/proposals.$token'
+import { Route as ApiPublicWebhooksTwilioRouteImport } from './routes/api/public/webhooks/twilio'
+import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
+import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
+import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
+import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
+import { Route as ApiPublicHooksTwilioVoiceRouteImport } from './routes/api/public/hooks/twilio-voice'
+import { Route as ApiPublicHooksTwilioStatusRouteImport } from './routes/api/public/hooks/twilio-status'
+import { Route as ApiPublicHooksSyncIntegrationsRouteImport } from './routes/api/public/hooks/sync-integrations'
+import { Route as ApiPublicHooksStripeWebhookRouteImport } from './routes/api/public/hooks/stripe-webhook'
+import { Route as ApiPublicHooksRunQueueRouteImport } from './routes/api/public/hooks/run-queue'
+import { Route as ApiPublicHooksRunProjectAutomationRouteImport } from './routes/api/public/hooks/run-project-automation'
+import { Route as ApiPublicHooksRunFollowupsRouteImport } from './routes/api/public/hooks/run-followups'
+import { Route as ApiPublicHooksRunAppointmentRemindersRouteImport } from './routes/api/public/hooks/run-appointment-reminders'
+import { Route as ApiPublicHooksMetaLeadAdsRouteImport } from './routes/api/public/hooks/meta-lead-ads'
+import { Route as ApiPublicHooksLinkedinLeadFormsRouteImport } from './routes/api/public/hooks/linkedin-lead-forms'
+import { Route as ApiPublicHooksEmailEventsRouteImport } from './routes/api/public/hooks/email-events'
+import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
 import { Route as ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport } from './routes/api/public/workspaces/$workspaceId/lead-webhook'
+import { Route as ApiPublicV1ProposalsTokenRouteImport } from './routes/api/public/v1/proposals.$token'
+import { Route as ApiPublicV1FormsSlugRouteImport } from './routes/api/public/v1/forms.$slug'
+import { Route as ApiPublicTrackOpenIdRouteImport } from './routes/api/public/track/open.$id'
+import { Route as ApiPublicTrackClickIdRouteImport } from './routes/api/public/track/click.$id'
+import { Route as ApiPublicPortalTokenResourceRouteImport } from './routes/api/public/portal/$token.$resource'
+import { Route as ApiPublicIntegrationsOutlookCallbackRouteImport } from './routes/api/public/integrations/outlook/callback'
+import { Route as ApiPublicIntegrationsMetaWebhookRouteImport } from './routes/api/public/integrations/meta/webhook'
+import { Route as ApiPublicIntegrationsGoogleCallbackRouteImport } from './routes/api/public/integrations/google/callback'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AcceptInviteRoute = AcceptInviteRouteImport.update({
-  id: '/accept-invite',
-  path: '/accept-invite',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConnectRoute = ConnectRouteImport.update({
-  id: '/connect',
-  path: '/connect',
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -93,31 +79,103 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
-const Char91DotmcpChar93ListToolsRoute =
-  Char91DotmcpChar93ListToolsRouteImport.update({
-    id: '/.mcp/list-tools',
-    path: '/.mcp/list-tools',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const Char91DotwellKnownChar93OauthProtectedResourceRoute =
-  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
-    id: '/.well-known/oauth-protected-resource',
-    path: '/.well-known/oauth-protected-resource',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AcceptInviteRoute = AcceptInviteRouteImport.update({
+  id: '/accept-invite',
+  path: '/accept-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalTokenRoute = PortalTokenRouteImport.update({
+  id: '/portal/$token',
+  path: '/portal/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedWorkflowsRoute = AuthenticatedWorkflowsRouteImport.update({
+  id: '/workflows',
+  path: '/workflows',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
+const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSequencesRoute = AuthenticatedSequencesRouteImport.update({
+  id: '/sequences',
+  path: '/sequences',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedRemindersRoute = AuthenticatedRemindersRouteImport.update({
+  id: '/reminders',
+  path: '/reminders',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedProposalsRoute = AuthenticatedProposalsRouteImport.update({
+  id: '/proposals',
+  path: '/proposals',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPromptsRoute = AuthenticatedPromptsRouteImport.update({
+  id: '/prompts',
+  path: '/prompts',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPipelineRoute = AuthenticatedPipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedKnowledgeRoute = AuthenticatedKnowledgeRouteImport.update({
+  id: '/knowledge',
+  path: '/knowledge',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedInvoicesRoute = AuthenticatedInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedContactsRoute = AuthenticatedContactsRouteImport.update({
+  id: '/contacts',
+  path: '/contacts',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedBusinessRoute = AuthenticatedBusinessRouteImport.update({
+  id: '/business',
+  path: '/business',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedAppointmentsRoute =
@@ -126,90 +184,37 @@ const AuthenticatedAppointmentsRoute =
     path: '/appointments',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedBusinessRoute = AuthenticatedBusinessRouteImport.update({
-  id: '/business',
-  path: '/business',
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedContactsRoute = AuthenticatedContactsRouteImport.update({
-  id: '/contacts',
-  path: '/contacts',
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedInvoicesRoute = AuthenticatedInvoicesRouteImport.update({
-  id: '/invoices',
-  path: '/invoices',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedKnowledgeRoute = AuthenticatedKnowledgeRouteImport.update({
-  id: '/knowledge',
-  path: '/knowledge',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedPipelineRoute = AuthenticatedPipelineRouteImport.update({
-  id: '/pipeline',
-  path: '/pipeline',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedPromptsRoute = AuthenticatedPromptsRouteImport.update({
-  id: '/prompts',
-  path: '/prompts',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedProposalsRoute = AuthenticatedProposalsRouteImport.update({
-  id: '/proposals',
-  path: '/proposals',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedRemindersRoute = AuthenticatedRemindersRouteImport.update({
-  id: '/reminders',
-  path: '/reminders',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedSequencesRoute = AuthenticatedSequencesRouteImport.update({
-  id: '/sequences',
-  path: '/sequences',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedWorkflowsRoute = AuthenticatedWorkflowsRouteImport.update({
-  id: '/workflows',
-  path: '/workflows',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const PortalTokenRoute = PortalTokenRouteImport.update({
-  id: '/portal/$token',
-  path: '/portal/$token',
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char91DotmcpChar93ListToolsRoute =
+  Char91DotmcpChar93ListToolsRouteImport.update({
+    id: '/.mcp/list-tools',
+    path: '/.mcp/list-tools',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PProposalsTokenRoute = PProposalsTokenRouteImport.update({
+  id: '/p/proposals/$token',
+  path: '/p/proposals/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
-  id: '/.lovable/oauth/consent',
-  path: '/.lovable/oauth/consent',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedLeadsIdRoute = AuthenticatedLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const Char91DotmcpChar93InvokeToolToolRoute =
   Char91DotmcpChar93InvokeToolToolRouteImport.update({
@@ -217,117 +222,9 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
-const AuthenticatedLeadsIdRoute = AuthenticatedLeadsIdRouteImport.update({
-  id: '/leads/$id',
-  path: '/leads/$id',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const PProposalsTokenRoute = PProposalsTokenRouteImport.update({
-  id: '/p/proposals/$token',
-  path: '/p/proposals/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicHooksDrainAiJobsRoute =
-  ApiPublicHooksDrainAiJobsRouteImport.update({
-    id: '/api/public/hooks/drain-ai-jobs',
-    path: '/api/public/hooks/drain-ai-jobs',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksEmailEventsRoute =
-  ApiPublicHooksEmailEventsRouteImport.update({
-    id: '/api/public/hooks/email-events',
-    path: '/api/public/hooks/email-events',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksLinkedinLeadFormsRoute =
-  ApiPublicHooksLinkedinLeadFormsRouteImport.update({
-    id: '/api/public/hooks/linkedin-lead-forms',
-    path: '/api/public/hooks/linkedin-lead-forms',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksMetaLeadAdsRoute =
-  ApiPublicHooksMetaLeadAdsRouteImport.update({
-    id: '/api/public/hooks/meta-lead-ads',
-    path: '/api/public/hooks/meta-lead-ads',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksRunAppointmentRemindersRoute =
-  ApiPublicHooksRunAppointmentRemindersRouteImport.update({
-    id: '/api/public/hooks/run-appointment-reminders',
-    path: '/api/public/hooks/run-appointment-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksRunFollowupsRoute =
-  ApiPublicHooksRunFollowupsRouteImport.update({
-    id: '/api/public/hooks/run-followups',
-    path: '/api/public/hooks/run-followups',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksRunProjectAutomationRoute =
-  ApiPublicHooksRunProjectAutomationRouteImport.update({
-    id: '/api/public/hooks/run-project-automation',
-    path: '/api/public/hooks/run-project-automation',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksRunQueueRoute = ApiPublicHooksRunQueueRouteImport.update({
-  id: '/api/public/hooks/run-queue',
-  path: '/api/public/hooks/run-queue',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicHooksStripeWebhookRoute =
-  ApiPublicHooksStripeWebhookRouteImport.update({
-    id: '/api/public/hooks/stripe-webhook',
-    path: '/api/public/hooks/stripe-webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSyncIntegrationsRoute =
-  ApiPublicHooksSyncIntegrationsRouteImport.update({
-    id: '/api/public/hooks/sync-integrations',
-    path: '/api/public/hooks/sync-integrations',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksTwilioStatusRoute =
-  ApiPublicHooksTwilioStatusRouteImport.update({
-    id: '/api/public/hooks/twilio-status',
-    path: '/api/public/hooks/twilio-status',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksTwilioVoiceRoute =
-  ApiPublicHooksTwilioVoiceRouteImport.update({
-    id: '/api/public/hooks/twilio-voice',
-    path: '/api/public/hooks/twilio-voice',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksWeeklyDigestRoute =
-  ApiPublicHooksWeeklyDigestRouteImport.update({
-    id: '/api/public/hooks/weekly-digest',
-    path: '/api/public/hooks/weekly-digest',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicV1EventsRoute = ApiPublicV1EventsRouteImport.update({
-  id: '/api/public/v1/events',
-  path: '/api/public/v1/events',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicV1LeadsRoute = ApiPublicV1LeadsRouteImport.update({
-  id: '/api/public/v1/leads',
-  path: '/api/public/v1/leads',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicWebhooksCalendlyRoute =
-  ApiPublicWebhooksCalendlyRouteImport.update({
-    id: '/api/public/webhooks/calendly',
-    path: '/api/public/webhooks/calendly',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
-  id: '/api/public/webhooks/meta',
-  path: '/api/public/webhooks/meta',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
-  id: '/api/public/webhooks/twilio',
-  path: '/api/public/webhooks/twilio',
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicWhatsappWebhookRoute =
@@ -336,16 +233,140 @@ const ApiPublicWhatsappWebhookRoute =
     path: '/api/public/whatsapp/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicIntegrationsGoogleCallbackRoute =
-  ApiPublicIntegrationsGoogleCallbackRouteImport.update({
-    id: '/api/public/integrations/google/callback',
-    path: '/api/public/integrations/google/callback',
+const ApiPublicWebhooksTwilioRoute = ApiPublicWebhooksTwilioRouteImport.update({
+  id: '/api/public/webhooks/twilio',
+  path: '/api/public/webhooks/twilio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
+  id: '/api/public/webhooks/meta',
+  path: '/api/public/webhooks/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWebhooksCalendlyRoute =
+  ApiPublicWebhooksCalendlyRouteImport.update({
+    id: '/api/public/webhooks/calendly',
+    path: '/api/public/webhooks/calendly',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicIntegrationsMetaWebhookRoute =
-  ApiPublicIntegrationsMetaWebhookRouteImport.update({
-    id: '/api/public/integrations/meta/webhook',
-    path: '/api/public/integrations/meta/webhook',
+const ApiPublicV1LeadsRoute = ApiPublicV1LeadsRouteImport.update({
+  id: '/api/public/v1/leads',
+  path: '/api/public/v1/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1EventsRoute = ApiPublicV1EventsRouteImport.update({
+  id: '/api/public/v1/events',
+  path: '/api/public/v1/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksWeeklyDigestRoute =
+  ApiPublicHooksWeeklyDigestRouteImport.update({
+    id: '/api/public/hooks/weekly-digest',
+    path: '/api/public/hooks/weekly-digest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksTwilioVoiceRoute =
+  ApiPublicHooksTwilioVoiceRouteImport.update({
+    id: '/api/public/hooks/twilio-voice',
+    path: '/api/public/hooks/twilio-voice',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksTwilioStatusRoute =
+  ApiPublicHooksTwilioStatusRouteImport.update({
+    id: '/api/public/hooks/twilio-status',
+    path: '/api/public/hooks/twilio-status',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSyncIntegrationsRoute =
+  ApiPublicHooksSyncIntegrationsRouteImport.update({
+    id: '/api/public/hooks/sync-integrations',
+    path: '/api/public/hooks/sync-integrations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksStripeWebhookRoute =
+  ApiPublicHooksStripeWebhookRouteImport.update({
+    id: '/api/public/hooks/stripe-webhook',
+    path: '/api/public/hooks/stripe-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRunQueueRoute = ApiPublicHooksRunQueueRouteImport.update({
+  id: '/api/public/hooks/run-queue',
+  path: '/api/public/hooks/run-queue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksRunProjectAutomationRoute =
+  ApiPublicHooksRunProjectAutomationRouteImport.update({
+    id: '/api/public/hooks/run-project-automation',
+    path: '/api/public/hooks/run-project-automation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRunFollowupsRoute =
+  ApiPublicHooksRunFollowupsRouteImport.update({
+    id: '/api/public/hooks/run-followups',
+    path: '/api/public/hooks/run-followups',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRunAppointmentRemindersRoute =
+  ApiPublicHooksRunAppointmentRemindersRouteImport.update({
+    id: '/api/public/hooks/run-appointment-reminders',
+    path: '/api/public/hooks/run-appointment-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksMetaLeadAdsRoute =
+  ApiPublicHooksMetaLeadAdsRouteImport.update({
+    id: '/api/public/hooks/meta-lead-ads',
+    path: '/api/public/hooks/meta-lead-ads',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksLinkedinLeadFormsRoute =
+  ApiPublicHooksLinkedinLeadFormsRouteImport.update({
+    id: '/api/public/hooks/linkedin-lead-forms',
+    path: '/api/public/hooks/linkedin-lead-forms',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksEmailEventsRoute =
+  ApiPublicHooksEmailEventsRouteImport.update({
+    id: '/api/public/hooks/email-events',
+    path: '/api/public/hooks/email-events',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksDrainAiJobsRoute =
+  ApiPublicHooksDrainAiJobsRouteImport.update({
+    id: '/api/public/hooks/drain-ai-jobs',
+    path: '/api/public/hooks/drain-ai-jobs',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute =
+  ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport.update({
+    id: '/api/public/workspaces/$workspaceId/lead-webhook',
+    path: '/api/public/workspaces/$workspaceId/lead-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicV1ProposalsTokenRoute =
+  ApiPublicV1ProposalsTokenRouteImport.update({
+    id: '/api/public/v1/proposals/$token',
+    path: '/api/public/v1/proposals/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicV1FormsSlugRoute = ApiPublicV1FormsSlugRouteImport.update({
+  id: '/api/public/v1/forms/$slug',
+  path: '/api/public/v1/forms/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTrackOpenIdRoute = ApiPublicTrackOpenIdRouteImport.update({
+  id: '/api/public/track/open/$id',
+  path: '/api/public/track/open/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTrackClickIdRoute = ApiPublicTrackClickIdRouteImport.update({
+  id: '/api/public/track/click/$id',
+  path: '/api/public/track/click/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPortalTokenResourceRoute =
+  ApiPublicPortalTokenResourceRouteImport.update({
+    id: '/api/public/portal/$token/$resource',
+    path: '/api/public/portal/$token/$resource',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicIntegrationsOutlookCallbackRoute =
@@ -354,37 +375,16 @@ const ApiPublicIntegrationsOutlookCallbackRoute =
     path: '/api/public/integrations/outlook/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicPortalTokenResourceRoute =
-  ApiPublicPortalTokenResourceRouteImport.update({
-    id: '/api/public/portal/$token/$resource',
-    path: '/api/public/portal/$token/$resource',
+const ApiPublicIntegrationsMetaWebhookRoute =
+  ApiPublicIntegrationsMetaWebhookRouteImport.update({
+    id: '/api/public/integrations/meta/webhook',
+    path: '/api/public/integrations/meta/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicTrackClickIdRoute = ApiPublicTrackClickIdRouteImport.update({
-  id: '/api/public/track/click/$id',
-  path: '/api/public/track/click/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicTrackOpenIdRoute = ApiPublicTrackOpenIdRouteImport.update({
-  id: '/api/public/track/open/$id',
-  path: '/api/public/track/open/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicV1FormsSlugRoute = ApiPublicV1FormsSlugRouteImport.update({
-  id: '/api/public/v1/forms/$slug',
-  path: '/api/public/v1/forms/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicV1ProposalsTokenRoute =
-  ApiPublicV1ProposalsTokenRouteImport.update({
-    id: '/api/public/v1/proposals/$token',
-    path: '/api/public/v1/proposals/$token',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicWorkspacesWorkspaceIdLeadWebhookRoute =
-  ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport.update({
-    id: '/api/public/workspaces/$workspaceId/lead-webhook',
-    path: '/api/public/workspaces/$workspaceId/lead-webhook',
+const ApiPublicIntegrationsGoogleCallbackRoute =
+  ApiPublicIntegrationsGoogleCallbackRouteImport.update({
+    id: '/api/public/integrations/google/callback',
+    path: '/api/public/integrations/google/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -799,32 +799,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/accept-invite': {
-      id: '/accept-invite'
-      path: '/accept-invite'
-      fullPath: '/accept-invite'
-      preLoaderRoute: typeof AcceptInviteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/connect': {
-      id: '/connect'
-      path: '/connect'
-      fullPath: '/connect'
-      preLoaderRoute: typeof ConnectRouteImport
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -834,137 +813,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.mcp/list-tools': {
-      id: '/.mcp/list-tools'
-      path: '/.mcp/list-tools'
-      fullPath: '/.mcp/list-tools'
-      preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+    '/accept-invite': {
+      id: '/accept-invite'
+      path: '/accept-invite'
+      fullPath: '/accept-invite'
+      preLoaderRoute: typeof AcceptInviteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.well-known/oauth-protected-resource': {
-      id: '/.well-known/oauth-protected-resource'
-      path: '/.well-known/oauth-protected-resource'
-      fullPath: '/.well-known/oauth-protected-resource'
-      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/analytics': {
-      id: '/_authenticated/analytics'
-      path: '/analytics'
-      fullPath: '/analytics'
-      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/portal/$token': {
+      id: '/portal/$token'
+      path: '/portal/$token'
+      fullPath: '/portal/$token'
+      preLoaderRoute: typeof PortalTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/appointments': {
-      id: '/_authenticated/appointments'
-      path: '/appointments'
-      fullPath: '/appointments'
-      preLoaderRoute: typeof AuthenticatedAppointmentsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/business': {
-      id: '/_authenticated/business'
-      path: '/business'
-      fullPath: '/business'
-      preLoaderRoute: typeof AuthenticatedBusinessRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/contacts': {
-      id: '/_authenticated/contacts'
-      path: '/contacts'
-      fullPath: '/contacts'
-      preLoaderRoute: typeof AuthenticatedContactsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/inbox': {
-      id: '/_authenticated/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof AuthenticatedInboxRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/invoices': {
-      id: '/_authenticated/invoices'
-      path: '/invoices'
-      fullPath: '/invoices'
-      preLoaderRoute: typeof AuthenticatedInvoicesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/knowledge': {
-      id: '/_authenticated/knowledge'
-      path: '/knowledge'
-      fullPath: '/knowledge'
-      preLoaderRoute: typeof AuthenticatedKnowledgeRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/pipeline': {
-      id: '/_authenticated/pipeline'
-      path: '/pipeline'
-      fullPath: '/pipeline'
-      preLoaderRoute: typeof AuthenticatedPipelineRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/projects': {
-      id: '/_authenticated/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof AuthenticatedProjectsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/prompts': {
-      id: '/_authenticated/prompts'
-      path: '/prompts'
-      fullPath: '/prompts'
-      preLoaderRoute: typeof AuthenticatedPromptsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/proposals': {
-      id: '/_authenticated/proposals'
-      path: '/proposals'
-      fullPath: '/proposals'
-      preLoaderRoute: typeof AuthenticatedProposalsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/reminders': {
-      id: '/_authenticated/reminders'
-      path: '/reminders'
-      fullPath: '/reminders'
-      preLoaderRoute: typeof AuthenticatedRemindersRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/sequences': {
-      id: '/_authenticated/sequences'
-      path: '/sequences'
-      fullPath: '/sequences'
-      preLoaderRoute: typeof AuthenticatedSequencesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/settings': {
-      id: '/_authenticated/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+    '/_authenticated/workflows': {
+      id: '/_authenticated/workflows'
+      path: '/workflows'
+      fullPath: '/workflows'
+      preLoaderRoute: typeof AuthenticatedWorkflowsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/team': {
@@ -974,32 +862,137 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/workflows': {
-      id: '/_authenticated/workflows'
-      path: '/workflows'
-      fullPath: '/workflows'
-      preLoaderRoute: typeof AuthenticatedWorkflowsRouteImport
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/portal/$token': {
-      id: '/portal/$token'
-      path: '/portal/$token'
-      fullPath: '/portal/$token'
-      preLoaderRoute: typeof PortalTokenRouteImport
+    '/_authenticated/sequences': {
+      id: '/_authenticated/sequences'
+      path: '/sequences'
+      fullPath: '/sequences'
+      preLoaderRoute: typeof AuthenticatedSequencesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/reminders': {
+      id: '/_authenticated/reminders'
+      path: '/reminders'
+      fullPath: '/reminders'
+      preLoaderRoute: typeof AuthenticatedRemindersRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/proposals': {
+      id: '/_authenticated/proposals'
+      path: '/proposals'
+      fullPath: '/proposals'
+      preLoaderRoute: typeof AuthenticatedProposalsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/prompts': {
+      id: '/_authenticated/prompts'
+      path: '/prompts'
+      fullPath: '/prompts'
+      preLoaderRoute: typeof AuthenticatedPromptsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/projects': {
+      id: '/_authenticated/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AuthenticatedProjectsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/pipeline': {
+      id: '/_authenticated/pipeline'
+      path: '/pipeline'
+      fullPath: '/pipeline'
+      preLoaderRoute: typeof AuthenticatedPipelineRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/knowledge': {
+      id: '/_authenticated/knowledge'
+      path: '/knowledge'
+      fullPath: '/knowledge'
+      preLoaderRoute: typeof AuthenticatedKnowledgeRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/invoices': {
+      id: '/_authenticated/invoices'
+      path: '/invoices'
+      fullPath: '/invoices'
+      preLoaderRoute: typeof AuthenticatedInvoicesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/inbox': {
+      id: '/_authenticated/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/contacts': {
+      id: '/_authenticated/contacts'
+      path: '/contacts'
+      fullPath: '/contacts'
+      preLoaderRoute: typeof AuthenticatedContactsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/business': {
+      id: '/_authenticated/business'
+      path: '/business'
+      fullPath: '/business'
+      preLoaderRoute: typeof AuthenticatedBusinessRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/appointments': {
+      id: '/_authenticated/appointments'
+      path: '/appointments'
+      fullPath: '/appointments'
+      preLoaderRoute: typeof AuthenticatedAppointmentsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/analytics': {
+      id: '/_authenticated/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.lovable/oauth/consent': {
-      id: '/.lovable/oauth/consent'
-      path: '/.lovable/oauth/consent'
-      fullPath: '/.lovable/oauth/consent'
-      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+    '/.mcp/list-tools': {
+      id: '/.mcp/list-tools'
+      path: '/.mcp/list-tools'
+      fullPath: '/.mcp/list-tools'
+      preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.mcp/invoke-tool/$tool': {
-      id: '/.mcp/invoke-tool/$tool'
-      path: '/.mcp/invoke-tool/$tool'
-      fullPath: '/.mcp/invoke-tool/$tool'
-      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
+    '/p/proposals/$token': {
+      id: '/p/proposals/$token'
+      path: '/p/proposals/$token'
+      fullPath: '/p/proposals/$token'
+      preLoaderRoute: typeof PProposalsTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/leads/$id': {
@@ -1009,137 +1002,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLeadsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/p/proposals/$token': {
-      id: '/p/proposals/$token'
-      path: '/p/proposals/$token'
-      fullPath: '/p/proposals/$token'
-      preLoaderRoute: typeof PProposalsTokenRouteImport
+    '/.mcp/invoke-tool/$tool': {
+      id: '/.mcp/invoke-tool/$tool'
+      path: '/.mcp/invoke-tool/$tool'
+      fullPath: '/.mcp/invoke-tool/$tool'
+      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/drain-ai-jobs': {
-      id: '/api/public/hooks/drain-ai-jobs'
-      path: '/api/public/hooks/drain-ai-jobs'
-      fullPath: '/api/public/hooks/drain-ai-jobs'
-      preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/email-events': {
-      id: '/api/public/hooks/email-events'
-      path: '/api/public/hooks/email-events'
-      fullPath: '/api/public/hooks/email-events'
-      preLoaderRoute: typeof ApiPublicHooksEmailEventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/linkedin-lead-forms': {
-      id: '/api/public/hooks/linkedin-lead-forms'
-      path: '/api/public/hooks/linkedin-lead-forms'
-      fullPath: '/api/public/hooks/linkedin-lead-forms'
-      preLoaderRoute: typeof ApiPublicHooksLinkedinLeadFormsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/meta-lead-ads': {
-      id: '/api/public/hooks/meta-lead-ads'
-      path: '/api/public/hooks/meta-lead-ads'
-      fullPath: '/api/public/hooks/meta-lead-ads'
-      preLoaderRoute: typeof ApiPublicHooksMetaLeadAdsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/run-appointment-reminders': {
-      id: '/api/public/hooks/run-appointment-reminders'
-      path: '/api/public/hooks/run-appointment-reminders'
-      fullPath: '/api/public/hooks/run-appointment-reminders'
-      preLoaderRoute: typeof ApiPublicHooksRunAppointmentRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/run-followups': {
-      id: '/api/public/hooks/run-followups'
-      path: '/api/public/hooks/run-followups'
-      fullPath: '/api/public/hooks/run-followups'
-      preLoaderRoute: typeof ApiPublicHooksRunFollowupsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/run-project-automation': {
-      id: '/api/public/hooks/run-project-automation'
-      path: '/api/public/hooks/run-project-automation'
-      fullPath: '/api/public/hooks/run-project-automation'
-      preLoaderRoute: typeof ApiPublicHooksRunProjectAutomationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/run-queue': {
-      id: '/api/public/hooks/run-queue'
-      path: '/api/public/hooks/run-queue'
-      fullPath: '/api/public/hooks/run-queue'
-      preLoaderRoute: typeof ApiPublicHooksRunQueueRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/stripe-webhook': {
-      id: '/api/public/hooks/stripe-webhook'
-      path: '/api/public/hooks/stripe-webhook'
-      fullPath: '/api/public/hooks/stripe-webhook'
-      preLoaderRoute: typeof ApiPublicHooksStripeWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/sync-integrations': {
-      id: '/api/public/hooks/sync-integrations'
-      path: '/api/public/hooks/sync-integrations'
-      fullPath: '/api/public/hooks/sync-integrations'
-      preLoaderRoute: typeof ApiPublicHooksSyncIntegrationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/twilio-status': {
-      id: '/api/public/hooks/twilio-status'
-      path: '/api/public/hooks/twilio-status'
-      fullPath: '/api/public/hooks/twilio-status'
-      preLoaderRoute: typeof ApiPublicHooksTwilioStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/twilio-voice': {
-      id: '/api/public/hooks/twilio-voice'
-      path: '/api/public/hooks/twilio-voice'
-      fullPath: '/api/public/hooks/twilio-voice'
-      preLoaderRoute: typeof ApiPublicHooksTwilioVoiceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/weekly-digest': {
-      id: '/api/public/hooks/weekly-digest'
-      path: '/api/public/hooks/weekly-digest'
-      fullPath: '/api/public/hooks/weekly-digest'
-      preLoaderRoute: typeof ApiPublicHooksWeeklyDigestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/v1/events': {
-      id: '/api/public/v1/events'
-      path: '/api/public/v1/events'
-      fullPath: '/api/public/v1/events'
-      preLoaderRoute: typeof ApiPublicV1EventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/v1/leads': {
-      id: '/api/public/v1/leads'
-      path: '/api/public/v1/leads'
-      fullPath: '/api/public/v1/leads'
-      preLoaderRoute: typeof ApiPublicV1LeadsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/webhooks/calendly': {
-      id: '/api/public/webhooks/calendly'
-      path: '/api/public/webhooks/calendly'
-      fullPath: '/api/public/webhooks/calendly'
-      preLoaderRoute: typeof ApiPublicWebhooksCalendlyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/webhooks/meta': {
-      id: '/api/public/webhooks/meta'
-      path: '/api/public/webhooks/meta'
-      fullPath: '/api/public/webhooks/meta'
-      preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/webhooks/twilio': {
-      id: '/api/public/webhooks/twilio'
-      path: '/api/public/webhooks/twilio'
-      fullPath: '/api/public/webhooks/twilio'
-      preLoaderRoute: typeof ApiPublicWebhooksTwilioRouteImport
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/whatsapp/webhook': {
@@ -1149,53 +1023,137 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/integrations/google/callback': {
-      id: '/api/public/integrations/google/callback'
-      path: '/api/public/integrations/google/callback'
-      fullPath: '/api/public/integrations/google/callback'
-      preLoaderRoute: typeof ApiPublicIntegrationsGoogleCallbackRouteImport
+    '/api/public/webhooks/twilio': {
+      id: '/api/public/webhooks/twilio'
+      path: '/api/public/webhooks/twilio'
+      fullPath: '/api/public/webhooks/twilio'
+      preLoaderRoute: typeof ApiPublicWebhooksTwilioRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/integrations/meta/webhook': {
-      id: '/api/public/integrations/meta/webhook'
-      path: '/api/public/integrations/meta/webhook'
-      fullPath: '/api/public/integrations/meta/webhook'
-      preLoaderRoute: typeof ApiPublicIntegrationsMetaWebhookRouteImport
+    '/api/public/webhooks/meta': {
+      id: '/api/public/webhooks/meta'
+      path: '/api/public/webhooks/meta'
+      fullPath: '/api/public/webhooks/meta'
+      preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/integrations/outlook/callback': {
-      id: '/api/public/integrations/outlook/callback'
-      path: '/api/public/integrations/outlook/callback'
-      fullPath: '/api/public/integrations/outlook/callback'
-      preLoaderRoute: typeof ApiPublicIntegrationsOutlookCallbackRouteImport
+    '/api/public/webhooks/calendly': {
+      id: '/api/public/webhooks/calendly'
+      path: '/api/public/webhooks/calendly'
+      fullPath: '/api/public/webhooks/calendly'
+      preLoaderRoute: typeof ApiPublicWebhooksCalendlyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/portal/$token/$resource': {
-      id: '/api/public/portal/$token/$resource'
-      path: '/api/public/portal/$token/$resource'
-      fullPath: '/api/public/portal/$token/$resource'
-      preLoaderRoute: typeof ApiPublicPortalTokenResourceRouteImport
+    '/api/public/v1/leads': {
+      id: '/api/public/v1/leads'
+      path: '/api/public/v1/leads'
+      fullPath: '/api/public/v1/leads'
+      preLoaderRoute: typeof ApiPublicV1LeadsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/track/click/$id': {
-      id: '/api/public/track/click/$id'
-      path: '/api/public/track/click/$id'
-      fullPath: '/api/public/track/click/$id'
-      preLoaderRoute: typeof ApiPublicTrackClickIdRouteImport
+    '/api/public/v1/events': {
+      id: '/api/public/v1/events'
+      path: '/api/public/v1/events'
+      fullPath: '/api/public/v1/events'
+      preLoaderRoute: typeof ApiPublicV1EventsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/track/open/$id': {
-      id: '/api/public/track/open/$id'
-      path: '/api/public/track/open/$id'
-      fullPath: '/api/public/track/open/$id'
-      preLoaderRoute: typeof ApiPublicTrackOpenIdRouteImport
+    '/api/public/hooks/weekly-digest': {
+      id: '/api/public/hooks/weekly-digest'
+      path: '/api/public/hooks/weekly-digest'
+      fullPath: '/api/public/hooks/weekly-digest'
+      preLoaderRoute: typeof ApiPublicHooksWeeklyDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/v1/forms/$slug': {
-      id: '/api/public/v1/forms/$slug'
-      path: '/api/public/v1/forms/$slug'
-      fullPath: '/api/public/v1/forms/$slug'
-      preLoaderRoute: typeof ApiPublicV1FormsSlugRouteImport
+    '/api/public/hooks/twilio-voice': {
+      id: '/api/public/hooks/twilio-voice'
+      path: '/api/public/hooks/twilio-voice'
+      fullPath: '/api/public/hooks/twilio-voice'
+      preLoaderRoute: typeof ApiPublicHooksTwilioVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/twilio-status': {
+      id: '/api/public/hooks/twilio-status'
+      path: '/api/public/hooks/twilio-status'
+      fullPath: '/api/public/hooks/twilio-status'
+      preLoaderRoute: typeof ApiPublicHooksTwilioStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sync-integrations': {
+      id: '/api/public/hooks/sync-integrations'
+      path: '/api/public/hooks/sync-integrations'
+      fullPath: '/api/public/hooks/sync-integrations'
+      preLoaderRoute: typeof ApiPublicHooksSyncIntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/stripe-webhook': {
+      id: '/api/public/hooks/stripe-webhook'
+      path: '/api/public/hooks/stripe-webhook'
+      fullPath: '/api/public/hooks/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicHooksStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/run-queue': {
+      id: '/api/public/hooks/run-queue'
+      path: '/api/public/hooks/run-queue'
+      fullPath: '/api/public/hooks/run-queue'
+      preLoaderRoute: typeof ApiPublicHooksRunQueueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/run-project-automation': {
+      id: '/api/public/hooks/run-project-automation'
+      path: '/api/public/hooks/run-project-automation'
+      fullPath: '/api/public/hooks/run-project-automation'
+      preLoaderRoute: typeof ApiPublicHooksRunProjectAutomationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/run-followups': {
+      id: '/api/public/hooks/run-followups'
+      path: '/api/public/hooks/run-followups'
+      fullPath: '/api/public/hooks/run-followups'
+      preLoaderRoute: typeof ApiPublicHooksRunFollowupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/run-appointment-reminders': {
+      id: '/api/public/hooks/run-appointment-reminders'
+      path: '/api/public/hooks/run-appointment-reminders'
+      fullPath: '/api/public/hooks/run-appointment-reminders'
+      preLoaderRoute: typeof ApiPublicHooksRunAppointmentRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/meta-lead-ads': {
+      id: '/api/public/hooks/meta-lead-ads'
+      path: '/api/public/hooks/meta-lead-ads'
+      fullPath: '/api/public/hooks/meta-lead-ads'
+      preLoaderRoute: typeof ApiPublicHooksMetaLeadAdsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/linkedin-lead-forms': {
+      id: '/api/public/hooks/linkedin-lead-forms'
+      path: '/api/public/hooks/linkedin-lead-forms'
+      fullPath: '/api/public/hooks/linkedin-lead-forms'
+      preLoaderRoute: typeof ApiPublicHooksLinkedinLeadFormsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/email-events': {
+      id: '/api/public/hooks/email-events'
+      path: '/api/public/hooks/email-events'
+      fullPath: '/api/public/hooks/email-events'
+      preLoaderRoute: typeof ApiPublicHooksEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/drain-ai-jobs': {
+      id: '/api/public/hooks/drain-ai-jobs'
+      path: '/api/public/hooks/drain-ai-jobs'
+      fullPath: '/api/public/hooks/drain-ai-jobs'
+      preLoaderRoute: typeof ApiPublicHooksDrainAiJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/workspaces/$workspaceId/lead-webhook': {
+      id: '/api/public/workspaces/$workspaceId/lead-webhook'
+      path: '/api/public/workspaces/$workspaceId/lead-webhook'
+      fullPath: '/api/public/workspaces/$workspaceId/lead-webhook'
+      preLoaderRoute: typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/proposals/$token': {
@@ -1205,11 +1163,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ProposalsTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/workspaces/$workspaceId/lead-webhook': {
-      id: '/api/public/workspaces/$workspaceId/lead-webhook'
-      path: '/api/public/workspaces/$workspaceId/lead-webhook'
-      fullPath: '/api/public/workspaces/$workspaceId/lead-webhook'
-      preLoaderRoute: typeof ApiPublicWorkspacesWorkspaceIdLeadWebhookRouteImport
+    '/api/public/v1/forms/$slug': {
+      id: '/api/public/v1/forms/$slug'
+      path: '/api/public/v1/forms/$slug'
+      fullPath: '/api/public/v1/forms/$slug'
+      preLoaderRoute: typeof ApiPublicV1FormsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/track/open/$id': {
+      id: '/api/public/track/open/$id'
+      path: '/api/public/track/open/$id'
+      fullPath: '/api/public/track/open/$id'
+      preLoaderRoute: typeof ApiPublicTrackOpenIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/track/click/$id': {
+      id: '/api/public/track/click/$id'
+      path: '/api/public/track/click/$id'
+      fullPath: '/api/public/track/click/$id'
+      preLoaderRoute: typeof ApiPublicTrackClickIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/portal/$token/$resource': {
+      id: '/api/public/portal/$token/$resource'
+      path: '/api/public/portal/$token/$resource'
+      fullPath: '/api/public/portal/$token/$resource'
+      preLoaderRoute: typeof ApiPublicPortalTokenResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/integrations/outlook/callback': {
+      id: '/api/public/integrations/outlook/callback'
+      path: '/api/public/integrations/outlook/callback'
+      fullPath: '/api/public/integrations/outlook/callback'
+      preLoaderRoute: typeof ApiPublicIntegrationsOutlookCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/integrations/meta/webhook': {
+      id: '/api/public/integrations/meta/webhook'
+      path: '/api/public/integrations/meta/webhook'
+      fullPath: '/api/public/integrations/meta/webhook'
+      preLoaderRoute: typeof ApiPublicIntegrationsMetaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/integrations/google/callback': {
+      id: '/api/public/integrations/google/callback'
+      path: '/api/public/integrations/google/callback'
+      fullPath: '/api/public/integrations/google/callback'
+      preLoaderRoute: typeof ApiPublicIntegrationsGoogleCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
