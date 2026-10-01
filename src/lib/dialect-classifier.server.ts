@@ -51,7 +51,7 @@ const LEX: Record<"memoni" | "sindhi" | "punjabi" | "pashto" | "balochi" | "urdu
     sadda  tuhada twada kinna kinne ithe othe vekh dasso daso paaji paji  haige hunda hundi karda kardi
     jaanda aanda kiven kive nai`),
   pashto: set(`sanga tsanga sta  zma zama dera manana    nishta kawam   larsha   
-    ghwaram wror pakhair pukhair staray starey  wakra        wo`),
+    ghwaram wror pakhair pukhair staray starey  wakra`),
   balochi: set(`chon chone shuma gushtag kanag washen washe  jwan hawar    kanan kanyn 
     wati  pakir`),
   urdu: set(`hai hain kya kia aap ap mein mujhe muje hum ham karo karna raha rahi theek thik acha achha nahi nahin
