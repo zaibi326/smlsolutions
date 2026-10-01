@@ -132,3 +132,14 @@ describe("fallbacks and isolation", () => {
     expect(ins).toMatch(/Never expose internal language detection/);
   });
 });
+
+describe("regressions from live chats", () => {
+  it("Roman Urdu with common words (tha, wo, khair, za) is not Pashto", () => {
+    const r = classifyDialect({ text: "wo kaam ho gaya tha, khair koi baat nahi, aap batao", phone: PK });
+    expect(r.dialect).toBe("roman_urdu");
+  });
+  it("Plain English voice note stays English", () => {
+    const r = classifyDialect({ voiceText: "Hi, I want to know about your service and the price for my business", phone: PK });
+    expect(r.dialect).toBe("english");
+  });
+});
