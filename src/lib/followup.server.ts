@@ -105,7 +105,9 @@ export async function runDueFollowups(limit = 20) {
       const { data: lastInbound } = await supabaseAdmin.from("messages")
         .select("created_at, type").eq("conversation_id", convo.id).eq("direction", "inbound")
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
-      const lastInboundWasAudio = (lastInbound as any)?.type === "audio";
+      // Reply format is decided per incoming message only. A follow-up answers no new
+      // message, so an earlier voice note must not turn it into voice — text by default.
+      const lastInboundWasAudio = false;
       const lastTouch = c.last_followup_at ?? convo.last_message_at;
       if (lastInbound && lastTouch && new Date(lastInbound.created_at) > new Date(lastTouch)) {
         await supabaseAdmin.from("contacts").update(resetFollowupPatch()).eq("id", c.id);
