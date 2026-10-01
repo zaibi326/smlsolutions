@@ -776,8 +776,13 @@ async function drainConversation(ctx: {
 
     // ---- Language detection (sticky per-conversation) ----
     const { detectLanguage, shouldUpdateConversationLanguage } = await import("@/lib/language-detector.server");
-    const langResult = detectLanguage(cleanedForLang);
-    if ((lastInboundWasAudio && (langResult.code === "ur" || langResult.code === "en") && langResult.confidence >= 0.5) || shouldUpdateConversationLanguage(
+    // Per-message detection: the reply language follows the LATEST message (audio or text),
+    // not the whole merged batch or older history. Fall back to the batch only if it's too short.
+    const latestMsg = pending[pending.length - 1];
+    const latestText = (latestMsg?.transcription || latestMsg?.content || "").toString();
+    const latestLang = detectLanguage(latestText);
+    const langResult = latestLang.code !== "und" && latestLang.confidence >= 0.5 ? latestLang : detectLanguage(cleanedForLang);
+    if (((langResult.code === "ur" || langResult.code === "en") && langResult.confidence >= 0.5) || shouldUpdateConversationLanguage(
       { language: (convo as any).language, language_confidence: (convo as any).language_confidence },
       langResult,
       cleanedForLang.length,
@@ -822,11 +827,13 @@ async function drainConversation(ctx: {
     const STT_FAILED = "[voice note received — transcription unavailable]";
     const { classifyDialect, shouldStoreDialect, dialectInstruction, resendVoiceMessage, DIALECT_LABELS } =
       await import("@/lib/dialect-classifier.server");
-    const voiceParts = pending.filter((m) => m.type === "audio" && m.transcription && m.transcription !== STT_FAILED).map((m) => m.transcription as string);
-    const textParts = pending.filter((m) => m.type !== "audio" && m.content).map((m) => m.content as string);
+    // Classify the LATEST message on its own; earlier batch messages count as history only.
+    const latestOnly = pending.slice(-1);
+    const voiceParts = latestOnly.filter((m) => m.type === "audio" && m.transcription && m.transcription !== STT_FAILED).map((m) => m.transcription as string);
+    const textParts = latestOnly.filter((m) => m.type !== "audio" && m.content).map((m) => m.content as string);
     const inboundHist = hist.filter((h: any) => h.direction === "inbound").map((h: any) => (h.transcription || h.content || "").toString())
       .filter((s: string) => s && s !== STT_FAILED);
-    const earlierInbound = inboundHist.slice(0, Math.max(0, inboundHist.length - pending.length));
+    const earlierInbound = inboundHist.slice(0, Math.max(0, inboundHist.length - 1));
     const prevDialect = (convo as any).dialect as string | null;
     const dialectResult = classifyDialect({
       voiceText: voiceParts.join(" "), text: textParts.join(" "), history: earlierInbound,
