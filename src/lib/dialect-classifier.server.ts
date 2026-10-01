@@ -43,7 +43,8 @@ const LEX: Record<"memoni" | "sindhi" | "punjabi" | "pashto" | "balochi" | "urdu
     maaro maro mari mane amaaro amaro aame ame    shu nathi nathu thiyo thayo thai thase kero keri kari
     kariye karjo deesu desu disu aavo aavjo jaavo jaajo saaru saru     etlo ketlo ketla ketli kyare
     aaje kaale  joiye joie joye apjo aapjo aapo ghanu bov  moklo mokli moklu samjhayo samjhay barabar
-    kidhu kidho   gamse gamshe chalse chalshe bhaijaan vaat vaato`),
+    kidhu kidho   gamse gamshe chalse chalshe bhaijaan vaat vaato
+    hamna hamnaj pachi pacho thayu karvu karvanu javanu aavse jase karse rakhjo rakho kevi kevo kevu chhuu chhije bolo bolje`),
   sindhi: set(`aahe aahyo aahiyan aahin aahyan aaun aaon   tawhan tahan tunhinjo muhinjo kehro kahiro
     hitey hite huty hute sutho saain sain kayo kando kandas thindo thindi aahiyo ahyo ahe wari chhaa chha
     kujh kujhu achhe achho  maalum`),
