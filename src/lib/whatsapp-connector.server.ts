@@ -38,6 +38,34 @@ async function gateway(
   }
 }
 
+const MAX_MEDIA_BYTES = 16 * 1024 * 1024;
+
+/** Download inbound media (voice notes etc.) through the gateway, size-bounded. */
+export async function downloadConnectorMedia(mediaId: string, connKey?: string | null): Promise<{ bytes: Uint8Array; mime: string }> {
+  const meta = await gateway(`/media/${encodeURIComponent(mediaId)}`, { method: "GET", connKey });
+  if (!meta?.url) throw new Error("Media URL not returned");
+  if (Number(meta.file_size) > MAX_MEDIA_BYTES) throw new Error("Media too large");
+  const { lovableKey, connKey: ck } = creds(connKey);
+  const r = await fetch(`${GATEWAY_URL}/media_download`, {
+    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": ck, "X-WhatsApp-Media-URL": meta.url },
+  });
+  if (!r.ok || !r.body) throw new Error(`Media download failed ${r.status}`);
+  const reader = r.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_MEDIA_BYTES) { await reader.cancel(); throw new Error("Media too large"); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
+  return { bytes, mime: r.headers.get("content-type") || meta.mime_type || "application/octet-stream" };
+}
+
 const digits = (p: string) => p.replace(/^whatsapp:/, "").replace(/\D/g, "");
 
 /** Read the connected business number / status from Meta through the gateway. */
