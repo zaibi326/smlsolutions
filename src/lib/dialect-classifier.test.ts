@@ -152,6 +152,6 @@ describe("Karachi Memoni support", () => {
   it("Gujarati-script Memoni transcript is Memoni, never Gujarati", () => {
     const r = classifyDialect({ voiceText: "તમે કેમ છો, આમારો કામ કરી દેસુ", phone: PK });
     expect(r.dialect).toMatch(/memoni/);
-    expect(dialectInstruction(r)).not.toMatch(/reply in Gujarati/i);
+    expect(dialectInstruction(r)).toMatch(/NEVER reply in Gujarati/);
   });
 });
