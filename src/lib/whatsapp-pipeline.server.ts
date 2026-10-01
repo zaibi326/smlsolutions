@@ -395,7 +395,9 @@ export async function enqueueInbound(args: EnqueueArgs) {
 
           // ---- Twilio media auth: prefer WA-prefixed creds (the account that owns the WA sender),
           //      then fall back to plain creds. Empty creds → 401 from Twilio media URL.
-          let authHeader: string | undefined;
+          // Meta Cloud media URLs require the access token too.
+          let authHeader: string | undefined =
+            provider === "meta" && (settings as any).meta_access_token ? `Bearer ${(settings as any).meta_access_token}` : undefined;
           if (provider === "twilio") {
             const sid = (settings as any).twilio_wa_account_sid || (settings as any).twilio_account_sid;
             const tok = (settings as any).twilio_wa_auth_token  || (settings as any).twilio_auth_token;
