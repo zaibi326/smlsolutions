@@ -83,7 +83,7 @@ export const PROMPT_TEMPLATES = [
 export const listPrompts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase.from("ai_prompts").select("*").order("created_at", { ascending: false });
+    const { data } = await context.supabase.from("ai_prompts").select("*").eq("owner_id", context.userId).order("created_at", { ascending: false });
     return { prompts: data ?? [], models: MODELS, categories: PROMPT_CATEGORIES, templates: PROMPT_TEMPLATES };
   });
 

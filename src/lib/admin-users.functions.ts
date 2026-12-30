@@ -15,7 +15,6 @@ async function assertAdmin(context: any) {
     .select("role")
     .eq("user_id", context.userId);
   if (error) throw new Error(error.message);
-  if ((roles ?? []).length === 0) return; // legacy workspace owners default to admin
   if (!(roles ?? []).some((r: any) => r.role === "admin")) {
     throw new Error("Forbidden: admin access required");
   }

@@ -8,7 +8,7 @@ export const listContacts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
-      .from("contacts").select("*").order("updated_at", { ascending: false }).limit(500);
+      .from("contacts").select("*").eq("owner_id", context.userId).order("updated_at", { ascending: false }).limit(500);
     if (error) throw new Error(error.message);
     return { contacts: data ?? [] };
   });
@@ -38,11 +38,12 @@ export const updateContact = createServerFn({ method: "POST" })
     const { id, ...patch } = data;
     const { data: before } = await context.supabase.from("contacts")
       .select("lead_stage").eq("id", id).eq("owner_id", context.userId).maybeSingle();
+    if (!before) throw new Error("Lead not found");
     const { error } = await context.supabase.from("contacts").update(patch).eq("id", id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     if (patch.lead_stage) {
       const { onStageChanged } = await import("./accounting.server");
-      await onStageChanged(context.userId, id, before?.lead_stage ?? null, patch.lead_stage);
+      await onStageChanged(context.userId, id, before.lead_stage ?? null, patch.lead_stage);
     }
     // log activity
     await context.supabase.from("lead_activities").insert({
@@ -109,7 +110,7 @@ export const getContactDetail = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [contactRes, activitiesRes, convosRes, remindersRes] = await Promise.all([
-      context.supabase.from("contacts").select("*").eq("id", data.id).maybeSingle(),
+      context.supabase.from("contacts").select("*").eq("id", data.id).eq("owner_id", context.userId).maybeSingle(),
       context.supabase.from("lead_activities").select("*").eq("contact_id", data.id).order("created_at", { ascending: false }).limit(50),
       context.supabase.from("conversations").select("id, channel, last_message_at, last_message_preview, status, mode").eq("contact_id", data.id).order("last_message_at", { ascending: false }).limit(10),
       context.supabase.from("lead_reminders").select("*").eq("contact_id", data.id).order("due_at", { ascending: true }).limit(20),
@@ -154,11 +155,12 @@ export const quickContactAction = createServerFn({ method: "POST" })
 
     const { data: before } = await context.supabase.from("contacts")
       .select("lead_stage").eq("id", data.contact_id).eq("owner_id", context.userId).maybeSingle();
+    if (!before) throw new Error("Lead not found");
     const { error } = await context.supabase.from("contacts").update(patch as any).eq("id", data.contact_id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     if (patch.lead_stage) {
       const { onStageChanged } = await import("./accounting.server");
-      await onStageChanged(context.userId, data.contact_id, before?.lead_stage ?? null, patch.lead_stage);
+      await onStageChanged(context.userId, data.contact_id, before.lead_stage ?? null, patch.lead_stage);
     }
 
     await context.supabase.from("lead_activities").insert({

@@ -10,6 +10,7 @@ export const listPipeline = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("contacts")
       .select("id, name, phone, email, lead_stage, lead_score, deal_value, qualification, tags, next_followup_at, last_contacted_at, updated_at")
+      .eq("owner_id", context.userId)
       .order("updated_at", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
@@ -25,12 +26,13 @@ export const updateContactStage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: before } = await context.supabase.from("contacts")
       .select("lead_stage").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
+    if (!before) throw new Error("Lead not found");
     const { error } = await context.supabase.from("contacts")
       .update({ lead_stage: data.lead_stage })
       .eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     const { onStageChanged } = await import("./accounting.server");
-    await onStageChanged(context.userId, data.id, before?.lead_stage ?? null, data.lead_stage);
+    await onStageChanged(context.userId, data.id, before.lead_stage ?? null, data.lead_stage);
     return { ok: true };
   });
 
@@ -47,12 +49,13 @@ export const updateContactCrm = createServerFn({ method: "POST" })
     const { id, ...patch } = data;
     const { data: before } = await context.supabase.from("contacts")
       .select("lead_stage").eq("id", id).eq("owner_id", context.userId).maybeSingle();
+    if (!before) throw new Error("Lead not found");
     const { error } = await context.supabase.from("contacts")
       .update(patch).eq("id", id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     if (patch.lead_stage) {
       const { onStageChanged } = await import("./accounting.server");
-      await onStageChanged(context.userId, id, before?.lead_stage ?? null, patch.lead_stage);
+      await onStageChanged(context.userId, id, before.lead_stage ?? null, patch.lead_stage);
     }
     return { ok: true };
   });
@@ -64,6 +67,7 @@ export const listReminders = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("lead_reminders")
       .select("*")
+      .eq("owner_id", context.userId)
       .order("due_at", { ascending: true })
       .limit(200);
     if (error) throw new Error(error.message);

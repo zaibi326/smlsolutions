@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 import { getRequestHeader } from "@tanstack/react-start/server";
 
 async function getSupabaseAdmin() {
@@ -10,13 +11,21 @@ async function getSupabaseAdmin() {
 
 const ROLES = ["admin", "manager", "sales", "support", "member"] as const;
 
+// user_roles is platform-wide: an "admin" there can read every workspace. A team
+// role must therefore never become a platform admin, nor remove one.
+async function mirrorTeamRole(userId: string, role: Database["public"]["Enums"]["app_role"]) {
+  const supabaseAdmin = await getSupabaseAdmin();
+  await supabaseAdmin.from("user_roles").delete().eq("user_id", userId).neq("role", "admin");
+  if (role !== "admin") await supabaseAdmin.from("user_roles").insert({ user_id: userId, role });
+}
+
 function originFromRequest(): string {
   const origin = getRequestHeader("origin") || getRequestHeader("referer") || "";
   if (origin) {
     try { return new URL(origin).origin; } catch { /* ignore */ }
   }
   // fallback to published URL
-  return "https://whatspagent1.lovable.app";
+  return "https://smlsolutions.lovable.app";
 }
 
 export const listTeam = createServerFn({ method: "GET" })
@@ -133,12 +142,12 @@ export const removeMember = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ member_user_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getSupabaseAdmin();
-    const { error } = await supabaseAdmin.from("team_members").delete()
+    const { data: gone, error } = await supabaseAdmin.from("team_members").delete()
       .eq("workspace_owner_id", context.userId)
-      .eq("member_user_id", data.member_user_id);
+      .eq("member_user_id", data.member_user_id).select("id");
     if (error) throw new Error(error.message);
-    // Also drop their role
-    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.member_user_id);
+    if (!gone?.length) throw new Error("This person is not in your team");
+    await mirrorTeamRole(data.member_user_id, "member");
     return { ok: true };
   });
 
@@ -150,14 +159,13 @@ export const updateMemberRole = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getSupabaseAdmin();
-    const { error } = await supabaseAdmin.from("team_members")
+    const { data: changed, error } = await supabaseAdmin.from("team_members")
       .update({ role: data.role })
       .eq("workspace_owner_id", context.userId)
-      .eq("member_user_id", data.member_user_id);
+      .eq("member_user_id", data.member_user_id).select("id");
     if (error) throw new Error(error.message);
-    // Mirror in user_roles
-    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.member_user_id);
-    await supabaseAdmin.from("user_roles").insert({ user_id: data.member_user_id, role: data.role });
+    if (!changed?.length) throw new Error("This person is not in your team");
+    await mirrorTeamRole(data.member_user_id, data.role);
     return { ok: true };
   });
 
@@ -193,12 +201,7 @@ export const acceptInvite = createServerFn({ method: "POST" })
       role: invite.role,
     }, { onConflict: "workspace_owner_id,member_user_id" });
 
-    // Grant the role (skip duplicates)
-    const { data: existingRole } = await supabaseAdmin.from("user_roles")
-      .select("id").eq("user_id", userId).eq("role", invite.role).maybeSingle();
-    if (!existingRole) {
-      await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: invite.role });
-    }
+    await mirrorTeamRole(userId, invite.role);
 
     await supabaseAdmin.from("team_invites").update({
       status: "accepted",

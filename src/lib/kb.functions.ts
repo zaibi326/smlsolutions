@@ -67,6 +67,7 @@ export const listKbDocuments = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data } = await context.supabase
       .from("kb_documents").select("*")
+      .eq("owner_id", context.userId)
       .order("created_at", { ascending: false });
     return { documents: data ?? [] };
   });
