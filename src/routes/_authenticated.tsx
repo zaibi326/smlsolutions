@@ -147,12 +147,12 @@ function AuthenticatedLayout() {
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-24 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
           <Link
             to="/inbox"
             className="flex min-w-0 items-center font-display text-base font-semibold"
           >
-            <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto max-w-[14rem] object-contain" />
+            <img src={smlLogo} alt="SML Solutions" className="h-12 w-auto max-w-[14rem] object-contain" />
           </Link>
           <button className="lg:hidden" onClick={() => setOpen(false)}>
             <X className="h-5 w-5" />
@@ -206,12 +206,12 @@ function AuthenticatedLayout() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-24 items-center gap-3 border-b border-border bg-card px-4">
+        <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
           <Link to="/inbox" className="flex min-w-0 items-center lg:hidden">
-            <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto max-w-[13rem] object-contain" />
+            <img src={smlLogo} alt="SML Solutions" className="h-12 w-auto max-w-[14rem] object-contain" />
           </Link>
 
           <div className="ml-auto flex items-center gap-2">

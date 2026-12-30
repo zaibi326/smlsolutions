@@ -32,8 +32,6 @@ import {
   Layers,
   GitBranch,
   Webhook,
-  Star,
-  Building2,
   UserCog,
   LineChart,
   CheckCircle2,
@@ -83,13 +81,6 @@ const TRUST_BADGES = [
   "Project Tracking",
   "Team Collaboration",
   "Business Analytics",
-];
-
-const STATS = [
-  { val: "120K+", label: "Leads Managed" },
-  { val: "38K+", label: "Appointments Booked" },
-  { val: "4,200+", label: "Projects Delivered" },
-  { val: "2.1M+", label: "Messages Automated" },
 ];
 
 const FEATURES = [
@@ -146,12 +137,6 @@ const ROLES = [
   { i: Users, t: "Team Member", d: "Executes assigned tasks and project deliverables." },
 ];
 
-const TESTIMONIALS = [
-  { n: "Sara K.", r: "Managing Partner, Tax Advisory", q: "We replaced three tools with SML Solutions. Our Appointment Agent alone books 40+ qualified meetings a week." },
-  { n: "Daniel M.", r: "Founder, ERP Consulting", q: "Our Lead Agent qualifies WhatsApp inbound in seconds. Close rate up 32% this quarter." },
-  { n: "Aisha R.", r: "Operations Lead, Agency", q: "Project Agent keeps every client deliverable visible. Manager dashboard is a game-changer." },
-];
-
 const FAQS = [
   { q: "How does WhatsApp Automation work?", a: "Connect Meta Cloud API or Twilio WhatsApp. Sales and Support Agents handle conversations 24/7 with human handoff when needed." },
   { q: "Can I manage leads from multiple sources?", a: "Yes — WhatsApp, web forms, Meta Lead Ads, LinkedIn Lead Gen and the public API all flow into one pipeline." },
@@ -166,9 +151,9 @@ function Landing() {
     <div className="min-h-screen bg-background">
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-28 max-w-7xl items-center justify-between px-6">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
           <Link to="/" className="flex min-w-0 items-center font-display text-lg font-semibold">
-            <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto max-w-[15rem] object-contain" />
+            <img src={smlLogo} alt="SML Solutions" className="h-12 w-auto max-w-[14rem] object-contain" />
           </Link>
 
           <nav className="hidden items-center gap-8 text-sm text-muted-foreground lg:flex">
@@ -237,7 +222,7 @@ function Landing() {
                   <span className="h-2.5 w-2.5 rounded-full bg-success/60" />
                   <span className="ml-3 text-muted-foreground">SML Solutions / dashboard</span>
                 </div>
-                <Badge variant="outline" className="text-xs">Live</Badge>
+                <Badge variant="outline" className="text-xs">Example data</Badge>
               </div>
 
               {/* KPI row */}
@@ -286,32 +271,6 @@ function Landing() {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SOCIAL PROOF */}
-      <section className="border-y border-border/60 bg-secondary/30 py-14">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="grid gap-6 md:grid-cols-4">
-            {STATS.map((s) => (
-              <div key={s.label} className="text-center">
-                <div className="text-4xl font-bold text-gradient">{s.val}</div>
-                <div className="mt-1 text-sm text-muted-foreground">{s.label}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-12">
-            <div className="text-center text-xs uppercase tracking-wider text-muted-foreground">
-              Trusted by service firms, agencies and consultancies
-            </div>
-            <div className="mt-6 grid grid-cols-2 gap-6 opacity-60 md:grid-cols-6">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="flex h-10 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
-                  <Building2 className="mr-2 h-3 w-3" /> Client {i + 1}
-                </div>
-              ))}
             </div>
           </div>
         </div>
@@ -408,7 +367,7 @@ function Landing() {
           </div>
           <Card className="overflow-hidden p-0">
             <div className="border-b border-border/60 bg-secondary/50 p-4 text-sm font-semibold">
-              Active projects
+              Active projects (example)
             </div>
             <div className="divide-y divide-border/60">
               {[
@@ -494,7 +453,7 @@ function Landing() {
             <Badge variant="outline" className="mb-3">Analytics</Badge>
             <h2 className="text-4xl font-bold">Decisions backed by real data.</h2>
             <p className="mt-3 text-muted-foreground">
-              KPI cards and charts across every part of your operation.
+              KPI cards and charts across every part of your operation. Figures shown are examples.
             </p>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {[
@@ -551,32 +510,6 @@ function Landing() {
                 </div>
                 <h3 className="mt-4 text-lg font-semibold">{r.t}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{r.d}</p>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section className="border-y border-border/60 bg-secondary/30 py-24">
-        <div className="mx-auto max-w-7xl px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <Badge variant="outline" className="mb-3">Customer stories</Badge>
-            <h2 className="text-4xl font-bold">Loved by modern service businesses.</h2>
-          </div>
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
-            {TESTIMONIALS.map((t) => (
-              <Card key={t.n} className="p-6">
-                <div className="flex gap-1 text-warning">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-4 w-4 fill-current" />
-                  ))}
-                </div>
-                <p className="mt-4 text-sm leading-relaxed">"{t.q}"</p>
-                <div className="mt-6 border-t border-border/60 pt-4">
-                  <div className="text-sm font-semibold">{t.n}</div>
-                  <div className="text-xs text-muted-foreground">{t.r}</div>
-                </div>
               </Card>
             ))}
           </div>

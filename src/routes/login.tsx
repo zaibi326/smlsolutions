@@ -38,10 +38,10 @@ const TRUST_POINTS = [
 ];
 
 const STATS = [
-  { label: "Leads Managed", value: "128K+", icon: Users },
-  { label: "Appointments Booked", value: "42K+", icon: Calendar },
-  { label: "Projects Delivered", value: "9.6K+", icon: Briefcase },
-  { label: "Messages Sent", value: "3.1M+", icon: Send },
+  { label: "Leads Managed", value: "284", icon: Users },
+  { label: "Appointments Booked", value: "62", icon: Calendar },
+  { label: "Projects Delivered", value: "47", icon: Briefcase },
+  { label: "Messages Sent", value: "1,920", icon: Send },
 ];
 
 function Login() {
@@ -136,7 +136,7 @@ function Login() {
         <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:32px_32px]" />
 
         <div className="relative flex items-center font-display text-lg font-semibold">
-          <img src={smlLogo} alt="SML Solutions" className="h-32 w-auto max-w-[18rem] object-contain brightness-0 invert" />
+          <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto max-w-[18rem] object-contain brightness-0 invert" />
         </div>
 
 
@@ -178,7 +178,7 @@ function Login() {
               <span className="text-[10px] uppercase tracking-wider text-white/50">
                 SML Solutions · Dashboard
               </span>
-              <span className="text-[10px] text-emerald-300">● Live</span>
+              <span className="text-[10px] text-emerald-300">● Example data</span>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {STATS.map(({ label, value, icon: Icon }) => (
@@ -201,14 +201,14 @@ function Login() {
         </div>
 
         <div className="relative mt-auto pt-8 text-xs text-white/55">
-          Trusted by agencies, accountants and service teams worldwide.
+          Built for agencies, accountants and service teams.
         </div>
       </div>
 
       {/* Mobile compact stats strip */}
       <div className="lg:hidden bg-gradient-to-br from-[oklch(0.28_0.16_265)] to-[oklch(0.16_0.10_275)] px-6 py-8 text-white">
         <div className="flex items-center font-display text-lg font-semibold">
-          <img src={smlLogo} alt="SML Solutions" className="h-20 w-auto max-w-[14rem] object-contain brightness-0 invert" />
+          <img src={smlLogo} alt="SML Solutions" className="h-12 w-auto max-w-[14rem] object-contain brightness-0 invert" />
         </div>
 
         <h2 className="mt-4 font-display text-2xl font-bold">
@@ -315,7 +315,7 @@ function Login() {
           </form>
 
           <div className="mt-6 rounded-lg border bg-muted/40 p-3 text-center text-xs text-muted-foreground">
-            Trusted by agencies and service businesses
+            Built for agencies and service businesses
           </div>
 
           {pendingVerificationEmail && (
