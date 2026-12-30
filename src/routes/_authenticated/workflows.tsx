@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { STAGES } from "@/lib/stages";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -315,7 +316,7 @@ function TriggerConfig({ type, cfg, setCfg }: { type: string; cfg: any; setCfg: 
     <div className="mt-2"><Label className="text-xs">Becomes</Label>
       <Select value={cfg.stage ?? ""} onValueChange={(v) => setCfg({ ...cfg, stage: v })}>
         <SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger>
-        <SelectContent>{["new", "contacted", "qualified", "follow_up", "booked", "closed", "lost"].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+        <SelectContent>{STAGES.map(s => <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
       </Select>
     </div>
   );
@@ -339,7 +340,7 @@ function ActionConfig({ type, cfg, setCfg }: { type: string; cfg: any; setCfg: (
     <div className="mt-2"><Label className="text-xs">Stage</Label>
       <Select value={cfg.stage ?? ""} onValueChange={(v) => setCfg({ ...cfg, stage: v })}>
         <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-        <SelectContent>{["new", "contacted", "qualified", "follow_up", "booked", "closed", "lost"].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+        <SelectContent>{STAGES.map(s => <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
       </Select>
     </div>
   );
@@ -360,7 +361,7 @@ function ActionConfig({ type, cfg, setCfg }: { type: string; cfg: any; setCfg: (
     <div className="mt-2"><Label className="text-xs">Event name</Label>
       <Select value={cfg.event ?? "lead.created"} onValueChange={(v) => setCfg({ ...cfg, event: v })}>
         <SelectTrigger><SelectValue /></SelectTrigger>
-        <SelectContent>{["lead.created", "lead.qualified", "lead.stage_changed", "appointment.booked", "message.received"].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+        <SelectContent>{["lead.created", "lead.qualified", "lead.stage_changed", "lead.won", "invoice.sent", "invoice.paid"].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
       </Select>
     </div>
   );

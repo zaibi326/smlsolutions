@@ -52,7 +52,8 @@ import {
 import { toast } from "sonner";
 import { TeamScheduleCalendar } from "@/components/team-schedule-calendar";
 
-export const Route = createFileRoute("/_authenticated/dashboard")({ component: Dashboard });
+export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({ meta: [{ title: "Dashboard — SML Solutions" }] }), component: Dashboard });
 
 function Stat({ icon: Icon, label, value, sub, color = "text-primary" }: any) {
   return (

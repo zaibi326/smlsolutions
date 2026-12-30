@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LeadSourceBadge } from "@/components/lead-source-badge";
 import { ArrowLeft, Phone, Mail, Building2, Tag, Calendar, MessageSquare, Bell, BellOff, BellRing, Activity, User, Zap, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { ClientDetailsForm } from "@/components/client-details-form";
 import { initials, formatRelativeTime } from "@/lib/format";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -103,8 +104,9 @@ function LeadDetailPage() {
         <Card className="md:col-span-2">
           <CardContent className="p-3">
             <Tabs defaultValue="timeline">
-              <TabsList className="grid w-full grid-cols-5">
+              <TabsList className="flex h-auto w-full flex-wrap">
                 <TabsTrigger value="timeline">Timeline</TabsTrigger>
+                <TabsTrigger value="company">Company &amp; more</TabsTrigger>
                 <TabsTrigger value="nurture">Nurture</TabsTrigger>
                 <TabsTrigger value="convos">Chats ({conversations.length})</TabsTrigger>
                 <TabsTrigger value="reminders">Reminders ({reminders.length})</TabsTrigger>
@@ -126,6 +128,7 @@ function LeadDetailPage() {
                   </div>
                 ))}
               </TabsContent>
+              <TabsContent value="company"><ClientDetailsForm contact={contact} /></TabsContent>
               <TabsContent value="nurture" className="mt-3">
                 <NurtureTimeline contact={contact} activities={activities} />
               </TabsContent>

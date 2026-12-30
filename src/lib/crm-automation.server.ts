@@ -2,26 +2,13 @@
 // All functions are idempotent and only ever advance pipeline stages forward.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { generateProposalDraft } from "./proposals.server";
-import { runWorkflowsForEvent } from "./workflows.server";
+import { notifyInvoice, onStageChanged } from "./accounting.server";
 import { emitNotification } from "./notifications.server";
 
-export const STAGE_ORDER = [
-  "new",
-  "contacted",
-  "qualified",
-  "appointment_scheduled",
-  "proposal_sent",
-  "invoice_sent",
-  "deposit_paid",
-  "project_active",
-  "won",
-  "lost",
-] as const;
-export type Stage = (typeof STAGE_ORDER)[number];
+import { STAGES as STAGE_ORDER, normalizeStage, type Stage } from "./stages";
 
 function rank(stage: string | null | undefined): number {
-  const idx = STAGE_ORDER.indexOf((stage ?? "new") as Stage);
-  return idx < 0 ? 0 : idx;
+  return STAGE_ORDER.indexOf(normalizeStage(stage));
 }
 
 function randToken(len = 24) {
@@ -48,15 +35,7 @@ export async function advanceStage(contactId: string, newStage: Stage): Promise<
   await supabaseAdmin.from("contacts").update({ lead_stage: newStage }).eq("id", contactId);
   console.log(`[crm-automation] advanceStage contact=${contactId} ${c.lead_stage} → ${newStage}`);
   await logActivity(c.owner_id, contactId, "stage_changed", `Stage → ${newStage}`, { from: c.lead_stage, to: newStage });
-  try {
-    await runWorkflowsForEvent(c.owner_id, "lead_stage_changed", {
-      contactId,
-      contact: { ...c, lead_stage: newStage },
-      payload: { new_stage: newStage, previous_stage: c.lead_stage },
-    });
-  } catch (e) {
-    console.error("[crm-automation] workflow trigger failed", e);
-  }
+  await onStageChanged(c.owner_id, contactId, c.lead_stage, newStage);
   return true;
 }
 
@@ -176,9 +155,11 @@ export async function onProposalAccepted(proposalId: string) {
     currency: prop.currency || "USD",
     status: "sent",
     sent_at: new Date().toISOString(),
-    line_items: [{ description: `Deposit (30%) — ${prop.title}`, amount_cents: depositCents, quantity: 1 }],
+    number: `INV-${Date.now().toString(36).toUpperCase()}`,
+    line_items: [{ description: `Deposit (30%) — ${prop.title}`, qty: 1, unit_price_cents: depositCents, tax_rate: 0 }],
     notes: `Auto-generated deposit invoice for proposal:${proposalId}`,
   }).select("id").single();
+  if (inv) await notifyInvoice(prop.owner_id, inv.id, "invoice.sent");
 
   await advanceStage(prop.contact_id, "invoice_sent");
   console.log(`[crm-automation] Invoice Generated invoice=${inv?.id} proposal=${proposalId}`);
@@ -212,6 +193,7 @@ export async function onProposalRejected(proposalId: string, reason: string | nu
  */
 export async function onInvoicePaid(ownerId: string, invoiceId: string) {
   console.log(`[crm-automation] onInvoicePaid fired invoice=${invoiceId}`);
+  await notifyInvoice(ownerId, invoiceId, "invoice.paid");
   const { data: inv } = await supabaseAdmin.from("invoices")
     .select("id, contact_id, amount_cents, currency, notes").eq("id", invoiceId).maybeSingle();
   if (!inv || !inv.contact_id) {

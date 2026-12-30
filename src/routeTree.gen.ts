@@ -31,13 +31,13 @@ import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPromptsRouteImport } from './routes/_authenticated/prompts'
 import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
 import { Route as AuthenticatedRemindersRouteImport } from './routes/_authenticated/reminders'
-import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as AuthenticatedInvoiceIdRouteImport } from './routes/_authenticated/invoice.$id'
 import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads.$id'
 import { Route as PProposalsTokenRouteImport } from './routes/p.proposals.$token'
 import { Route as ApiPublicHooksDrainAiJobsRouteImport } from './routes/api/public/hooks/drain-ai-jobs'
@@ -54,6 +54,7 @@ import { Route as ApiPublicHooksTwilioStatusRouteImport } from './routes/api/pub
 import { Route as ApiPublicHooksTwilioVoiceRouteImport } from './routes/api/public/hooks/twilio-voice'
 import { Route as ApiPublicHooksWeeklyDigestRouteImport } from './routes/api/public/hooks/weekly-digest'
 import { Route as ApiPublicV1EventsRouteImport } from './routes/api/public/v1/events'
+import { Route as ApiPublicV1InvoicesRouteImport } from './routes/api/public/v1/invoices'
 import { Route as ApiPublicV1LeadsRouteImport } from './routes/api/public/v1/leads'
 import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
@@ -181,11 +182,6 @@ const AuthenticatedRemindersRoute = AuthenticatedRemindersRouteImport.update({
   path: '/reminders',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedSequencesRoute = AuthenticatedSequencesRouteImport.update({
-  id: '/sequences',
-  path: '/sequences',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -217,6 +213,11 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedInvoiceIdRoute = AuthenticatedInvoiceIdRouteImport.update({
+  id: '/invoice/$id',
+  path: '/invoice/$id',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedLeadsIdRoute = AuthenticatedLeadsIdRouteImport.update({
   id: '/leads/$id',
   path: '/leads/$id',
@@ -307,6 +308,11 @@ const ApiPublicHooksWeeklyDigestRoute =
 const ApiPublicV1EventsRoute = ApiPublicV1EventsRouteImport.update({
   id: '/api/public/v1/events',
   path: '/api/public/v1/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1InvoicesRoute = ApiPublicV1InvoicesRouteImport.update({
+  id: '/api/public/v1/invoices',
+  path: '/api/public/v1/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicV1LeadsRoute = ApiPublicV1LeadsRouteImport.update({
@@ -410,13 +416,13 @@ export interface FileRoutesByFullPath {
   '/prompts': typeof AuthenticatedPromptsRoute
   '/proposals': typeof AuthenticatedProposalsRoute
   '/reminders': typeof AuthenticatedRemindersRoute
-  '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/invoice/$id': typeof AuthenticatedInvoiceIdRoute
   '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
@@ -433,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/invoices': typeof ApiPublicV1InvoicesRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -470,13 +477,13 @@ export interface FileRoutesByTo {
   '/prompts': typeof AuthenticatedPromptsRoute
   '/proposals': typeof AuthenticatedProposalsRoute
   '/reminders': typeof AuthenticatedRemindersRoute
-  '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/invoice/$id': typeof AuthenticatedInvoiceIdRoute
   '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
@@ -493,6 +500,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/invoices': typeof ApiPublicV1InvoicesRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -532,13 +540,13 @@ export interface FileRoutesById {
   '/_authenticated/prompts': typeof AuthenticatedPromptsRoute
   '/_authenticated/proposals': typeof AuthenticatedProposalsRoute
   '/_authenticated/reminders': typeof AuthenticatedRemindersRoute
-  '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/_authenticated/invoice/$id': typeof AuthenticatedInvoiceIdRoute
   '/_authenticated/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/p/proposals/$token': typeof PProposalsTokenRoute
   '/api/public/hooks/drain-ai-jobs': typeof ApiPublicHooksDrainAiJobsRoute
@@ -555,6 +563,7 @@ export interface FileRoutesById {
   '/api/public/hooks/twilio-voice': typeof ApiPublicHooksTwilioVoiceRoute
   '/api/public/hooks/weekly-digest': typeof ApiPublicHooksWeeklyDigestRoute
   '/api/public/v1/events': typeof ApiPublicV1EventsRoute
+  '/api/public/v1/invoices': typeof ApiPublicV1InvoicesRoute
   '/api/public/v1/leads': typeof ApiPublicV1LeadsRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -594,13 +603,13 @@ export interface FileRouteTypes {
     | '/prompts'
     | '/proposals'
     | '/reminders'
-    | '/sequences'
     | '/settings'
     | '/team'
     | '/workflows'
     | '/portal/$token'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/invoice/$id'
     | '/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
@@ -617,6 +626,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
+    | '/api/public/v1/invoices'
     | '/api/public/v1/leads'
     | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
@@ -654,13 +664,13 @@ export interface FileRouteTypes {
     | '/prompts'
     | '/proposals'
     | '/reminders'
-    | '/sequences'
     | '/settings'
     | '/team'
     | '/workflows'
     | '/portal/$token'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/invoice/$id'
     | '/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
@@ -677,6 +687,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
+    | '/api/public/v1/invoices'
     | '/api/public/v1/leads'
     | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
@@ -715,13 +726,13 @@ export interface FileRouteTypes {
     | '/_authenticated/prompts'
     | '/_authenticated/proposals'
     | '/_authenticated/reminders'
-    | '/_authenticated/sequences'
     | '/_authenticated/settings'
     | '/_authenticated/team'
     | '/_authenticated/workflows'
     | '/portal/$token'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/_authenticated/invoice/$id'
     | '/_authenticated/leads/$id'
     | '/p/proposals/$token'
     | '/api/public/hooks/drain-ai-jobs'
@@ -738,6 +749,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/twilio-voice'
     | '/api/public/hooks/weekly-digest'
     | '/api/public/v1/events'
+    | '/api/public/v1/invoices'
     | '/api/public/v1/leads'
     | '/api/public/webhooks/calendly'
     | '/api/public/webhooks/meta'
@@ -781,6 +793,7 @@ export interface RootRouteChildren {
   ApiPublicHooksTwilioVoiceRoute: typeof ApiPublicHooksTwilioVoiceRoute
   ApiPublicHooksWeeklyDigestRoute: typeof ApiPublicHooksWeeklyDigestRoute
   ApiPublicV1EventsRoute: typeof ApiPublicV1EventsRoute
+  ApiPublicV1InvoicesRoute: typeof ApiPublicV1InvoicesRoute
   ApiPublicV1LeadsRoute: typeof ApiPublicV1LeadsRoute
   ApiPublicWebhooksCalendlyRoute: typeof ApiPublicWebhooksCalendlyRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
@@ -953,13 +966,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRemindersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/sequences': {
-      id: '/_authenticated/sequences'
-      path: '/sequences'
-      fullPath: '/sequences'
-      preLoaderRoute: typeof AuthenticatedSequencesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -1001,6 +1007,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/.mcp/invoke-tool/$tool'
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/invoice/$id': {
+      id: '/_authenticated/invoice/$id'
+      path: '/invoice/$id'
+      fullPath: '/invoice/$id'
+      preLoaderRoute: typeof AuthenticatedInvoiceIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/leads/$id': {
       id: '/_authenticated/leads/$id'
@@ -1112,6 +1125,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/events'
       fullPath: '/api/public/v1/events'
       preLoaderRoute: typeof ApiPublicV1EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/invoices': {
+      id: '/api/public/v1/invoices'
+      path: '/api/public/v1/invoices'
+      fullPath: '/api/public/v1/invoices'
+      preLoaderRoute: typeof ApiPublicV1InvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/leads': {
@@ -1230,10 +1250,10 @@ interface AuthenticatedRouteChildren {
   AuthenticatedPromptsRoute: typeof AuthenticatedPromptsRoute
   AuthenticatedProposalsRoute: typeof AuthenticatedProposalsRoute
   AuthenticatedRemindersRoute: typeof AuthenticatedRemindersRoute
-  AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
+  AuthenticatedInvoiceIdRoute: typeof AuthenticatedInvoiceIdRoute
   AuthenticatedLeadsIdRoute: typeof AuthenticatedLeadsIdRoute
 }
 
@@ -1252,10 +1272,10 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPromptsRoute: AuthenticatedPromptsRoute,
   AuthenticatedProposalsRoute: AuthenticatedProposalsRoute,
   AuthenticatedRemindersRoute: AuthenticatedRemindersRoute,
-  AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
+  AuthenticatedInvoiceIdRoute: AuthenticatedInvoiceIdRoute,
   AuthenticatedLeadsIdRoute: AuthenticatedLeadsIdRoute,
 }
 
@@ -1293,6 +1313,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksTwilioVoiceRoute: ApiPublicHooksTwilioVoiceRoute,
   ApiPublicHooksWeeklyDigestRoute: ApiPublicHooksWeeklyDigestRoute,
   ApiPublicV1EventsRoute: ApiPublicV1EventsRoute,
+  ApiPublicV1InvoicesRoute: ApiPublicV1InvoicesRoute,
   ApiPublicV1LeadsRoute: ApiPublicV1LeadsRoute,
   ApiPublicWebhooksCalendlyRoute: ApiPublicWebhooksCalendlyRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,

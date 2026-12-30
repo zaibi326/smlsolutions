@@ -92,7 +92,7 @@ export const listStaleLeads = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("contacts")
       .select("id, name, phone, lead_stage, lead_score, last_contacted_at, next_followup_at, qualification, tags")
-      .in("lead_stage", ["new", "contacted", "qualified", "proposal"])
+      .in("lead_stage", ["new", "contacted", "qualified", "proposal_sent"])
       .or(`last_contacted_at.is.null,last_contacted_at.lt.${cutoff}`)
       .order("lead_score", { ascending: false, nullsFirst: false })
       .limit(100);

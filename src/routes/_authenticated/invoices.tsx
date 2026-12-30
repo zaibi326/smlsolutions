@@ -1,14 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { listInvoices, createInvoice, updateInvoiceStatus, deleteInvoice } from "@/lib/invoices.functions";
 import { listContacts } from "@/lib/contacts.functions";
+import { getBusinessProfile } from "@/lib/business.functions";
+import { invoiceTotals } from "@/lib/client-details";
+import { selectClass } from "@/components/client-details-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Trash2, Send, ExternalLink, Copy } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/invoices")({
@@ -16,142 +20,73 @@ export const Route = createFileRoute("/_authenticated/invoices")({
   component: InvoicesPage,
 });
 
-type LineItem = { description: string; qty: number; unit_price_cents: number };
+const money = (cents: number, currency: string) =>
+  `${currency} ${(cents / 100).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const STATUS_COLORS: Record<string, string> = {
+  paid: "bg-emerald-500/15 text-emerald-600",
+  sent: "bg-blue-500/15 text-blue-600",
+};
 
 function InvoicesPage() {
   const qc = useQueryClient();
   const listFn = useServerFn(listInvoices);
-  const createFn = useServerFn(createInvoice);
   const updateFn = useServerFn(updateInvoiceStatus);
   const deleteFn = useServerFn(deleteInvoice);
-  const contactsFn = useServerFn(listContacts);
-
-  const { data, isLoading } = useQuery({ queryKey: ["invoices"], queryFn: () => listFn() });
-  const { data: contactsData } = useQuery({ queryKey: ["contacts-min"], queryFn: () => contactsFn() });
-  const contacts = (contactsData as { contacts?: Array<{ id: string; name?: string; email?: string }> })?.contacts ?? [];
-
+  const profileFn = useServerFn(getBusinessProfile);
+  const { data, isLoading, error } = useQuery({ queryKey: ["invoices"], queryFn: () => listFn() });
+  const profile = useQuery({ queryKey: ["business-profile"], queryFn: () => profileFn() });
   const [open, setOpen] = useState(false);
-  const [contactId, setContactId] = useState("");
-  const [currency, setCurrency] = useState("USD");
-  const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<LineItem[]>([{ description: "", qty: 1, unit_price_cents: 0 }]);
 
-  const create = useMutation({
-    mutationFn: () =>
-      createFn({ data: { contact_id: contactId || undefined, currency, notes, line_items: items } }),
-    onSuccess: () => {
-      toast.success("Invoice created");
-      qc.invalidateQueries({ queryKey: ["invoices"] });
-      setOpen(false);
-      setItems([{ description: "", qty: 1, unit_price_cents: 0 }]);
-      setNotes("");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const setStatus = useMutation({
-    mutationFn: (v: { id: string; status: "sent" | "paid" | "void" }) =>
-      updateFn({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
-  });
-
-  const remove = useMutation({
-    mutationFn: (id: string) => deleteFn({ data: { id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
-  });
-
-  const total = items.reduce((s, i) => s + Math.round(i.qty * i.unit_price_cents), 0);
-  const invoices = (data?.invoices ?? []) as Array<{
-    id: string; number: string; amount_cents: number; currency: string; status: string;
-    payment_url?: string | null; created_at: string;
-    contacts?: { name?: string; email?: string } | null;
-  }>;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["invoices"] });
+  const onError = (e: Error) => toast.error(e.message);
+  const setStatus = useMutation({ mutationFn: (v: { id: string; status: "sent" | "paid" }) => updateFn({ data: v }), onSuccess: refresh, onError });
+  const remove = useMutation({ mutationFn: (id: string) => deleteFn({ data: { id } }), onSuccess: refresh, onError });
+  const invoices = data?.invoices ?? [];
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-600">Coming soon</span>
-          <span className="text-muted-foreground">Online card payment and automatic receipts. For now, mark invoices as paid yourself.</span>
-        </div>
-      </div>
-      <div className="flex items-center justify-between">
+    <div className="h-full overflow-auto p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold">Invoices</h1>
-          <p className="text-sm text-muted-foreground">Send and track payment requests.</p>
+          <p className="text-sm text-muted-foreground">Create invoices with VAT, print them, and pass them to your accounting software.</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button><Plus className="mr-2 h-4 w-4" />New invoice</Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader><DialogTitle>Create invoice</DialogTitle></DialogHeader>
-            <div className="space-y-3">
-              <select className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" value={contactId} onChange={(e) => setContactId(e.target.value)}>
-                <option value="">— No contact —</option>
-                {contacts.map((c) => <option key={c.id} value={c.id}>{c.name || c.email || c.id.slice(0, 8)}</option>)}
-              </select>
-              <div className="grid grid-cols-3 gap-2">
-                <Input placeholder="Currency" value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
-              </div>
-              <div className="space-y-2">
-                {items.map((it, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-2">
-                    <Input className="col-span-6" placeholder="Description" value={it.description}
-                      onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, description: e.target.value } : x))} />
-                    <Input className="col-span-2" type="number" placeholder="Qty" value={it.qty}
-                      onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, qty: Number(e.target.value) } : x))} />
-                    <Input className="col-span-3" type="number" placeholder="Unit (cents)" value={it.unit_price_cents}
-                      onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, unit_price_cents: Number(e.target.value) } : x))} />
-                    <Button variant="ghost" size="icon" className="col-span-1" onClick={() => setItems(items.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-                <Button variant="outline" size="sm" onClick={() => setItems([...items, { description: "", qty: 1, unit_price_cents: 0 }])}>
-                  <Plus className="mr-2 h-3 w-3" />Add line
-                </Button>
-              </div>
-              <Textarea placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
-              <div className="text-right text-sm">Total: <span className="font-semibold">{currency} {(total / 100).toFixed(2)}</span></div>
-            </div>
-            <DialogFooter>
-              <Button onClick={() => create.mutate()} disabled={create.isPending || items.length === 0}>Create</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button className="shrink-0" disabled={profile.isLoading} onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />New invoice</Button>
       </div>
+      {open && (
+        <NewInvoice
+          currency={profile.data?.profile?.default_currency || "USD"}
+          taxRate={Number(profile.data?.profile?.default_tax_rate ?? 0)}
+          onClose={() => setOpen(false)}
+          onCreated={() => { setOpen(false); refresh(); }}
+        />
+      )}
 
-      <div className="mt-6 rounded-xl border border-border bg-card">
+      <div className="mt-6 overflow-x-auto rounded-xl border border-border bg-card">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>
+        ) : error ? (
+          <div className="p-8 text-center text-sm text-destructive">{error.message}</div>
         ) : invoices.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">No invoices yet.</div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="p-3">#</th><th className="p-3">Contact</th><th className="p-3">Amount</th>
-                <th className="p-3">Status</th><th className="p-3">Payment link</th><th className="p-3 text-right">Actions</th>
-              </tr>
+          <table className="w-full min-w-[620px] text-sm">
+            <thead className="border-b border-border text-left text-xs text-muted-foreground">
+              <tr><th className="p-3">Number</th><th className="p-3">Client</th><th className="p-3">Total</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr>
             </thead>
             <tbody>
               {invoices.map((inv) => (
                 <tr key={inv.id} className="border-b border-border last:border-0">
-                  <td className="p-3 font-mono text-xs">{inv.number}</td>
-                  <td className="p-3">{inv.contacts?.name || inv.contacts?.email || "—"}</td>
-                  <td className="p-3 font-mono">{inv.currency} {(inv.amount_cents / 100).toFixed(2)}</td>
-                  <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs ${inv.status === "paid" ? "bg-emerald-500/15 text-emerald-600" : inv.status === "sent" ? "bg-blue-500/15 text-blue-600" : "bg-muted text-muted-foreground"}`}>{inv.status}</span></td>
-                  <td className="p-3">
-                    {inv.payment_url ? (
-                      <div className="flex items-center gap-1">
-                        <a href={inv.payment_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3 w-3" />Open</a>
-                        <Button size="icon" variant="ghost" onClick={() => { navigator.clipboard.writeText(inv.payment_url!); toast.success("Copied"); }}><Copy className="h-3 w-3" /></Button>
-                      </div>
-                    ) : <span className="text-xs text-muted-foreground">—</span>}
-                  </td>
-                  <td className="p-3 text-right">
-                    {inv.status === "draft" && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: inv.id, status: "sent" })}><Send className="mr-1 h-3 w-3" />Send</Button>}
-                    {inv.status === "sent" && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: inv.id, status: "paid" })}>Mark paid</Button>}
-                    <Button size="icon" variant="ghost" onClick={() => remove.mutate(inv.id)}><Trash2 className="h-3 w-3" /></Button>
+                  <td className="p-3"><Link to="/invoice/$id" params={{ id: inv.id }} className="font-mono text-xs text-primary hover:underline">{inv.number || inv.id.slice(0, 8)}</Link></td>
+                  <td className="p-3">{inv.contacts?.company_name || inv.contacts?.name || inv.contacts?.email || "—"}</td>
+                  <td className="p-3 tabular-nums">{money(inv.amount_cents, inv.currency)}</td>
+                  <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_COLORS[inv.status] ?? "bg-muted text-muted-foreground"}`}>{inv.status}</span></td>
+                  <td className="whitespace-nowrap p-3 text-right">
+                    {inv.status === "draft" && <Button size="sm" variant="ghost" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: inv.id, status: "sent" })}>Mark sent</Button>}
+                    {inv.status === "sent" && <Button size="sm" variant="ghost" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: inv.id, status: "paid" })}>Mark paid</Button>}
+                    {inv.status === "draft" && (
+                      <Button size="icon" variant="ghost" aria-label="Delete draft" onClick={() => { if (confirm("Delete this draft invoice?")) remove.mutate(inv.id); }}><Trash2 className="h-4 w-4" /></Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -160,5 +95,73 @@ function InvoicesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+type Line = { description: string; qty: string; price: string; tax: string };
+const toLine = (l: Line) => ({
+  description: l.description.trim(),
+  qty: Number(l.qty) || 0,
+  unit_price_cents: Math.round((Number(l.price) || 0) * 100),
+  tax_rate: Number(l.tax) || 0,
+});
+
+function NewInvoice({ currency: startCurrency, taxRate, onClose, onCreated }: { currency: string; taxRate: number; onClose: () => void; onCreated: () => void }) {
+  const createFn = useServerFn(createInvoice);
+  const contactsFn = useServerFn(listContacts);
+  const { data: contactsData } = useQuery({ queryKey: ["contacts-min"], queryFn: () => contactsFn() });
+  const blank: Line = { description: "", qty: "1", price: "", tax: String(taxRate) };
+  const [contactId, setContactId] = useState("");
+  const [currency, setCurrency] = useState(startCurrency);
+  const [due, setDue] = useState("");
+  const [notes, setNotes] = useState("");
+  const [lines, setLines] = useState<Line[]>([blank]);
+  const items = lines.map(toLine);
+  const totals = invoiceTotals(items);
+  const ready = currency.length === 3 && items.length > 0 && items.every((l) => l.description && l.qty > 0);
+  const setLine = (i: number, patch: Partial<Line>) => setLines(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
+
+  const create = useMutation({
+    mutationFn: () => createFn({ data: { contact_id: contactId || undefined, currency, due_at: due || undefined, notes, line_items: items } }),
+    onSuccess: () => { toast.success("Invoice created"); onCreated(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>New invoice</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-client" className="text-xs">Client</Label>
+              <select id="inv-client" className={selectClass} value={contactId} onChange={(e) => setContactId(e.target.value)}>
+                <option value="">No client</option>
+                {(contactsData?.contacts ?? []).map((c) => <option key={c.id} value={c.id}>{c.company_name || c.name || c.email || c.phone}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="inv-currency" className="text-xs">Currency</Label><Input id="inv-currency" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></div>
+            <div className="space-y-1.5"><Label htmlFor="inv-due" className="text-xs">Due date</Label><Input id="inv-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>
+          </div>
+          {lines.map((l, i) => (
+            <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2 sm:grid-cols-[3fr_1fr_1.4fr_1fr_auto]">
+              <div className="col-span-4 space-y-1 sm:col-span-1"><Label htmlFor={`d${i}`} className="text-xs">Item</Label><Input id={`d${i}`} maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></div>
+              <div className="space-y-1"><Label htmlFor={`q${i}`} className="text-xs">Qty</Label><Input id={`q${i}`} type="number" min={0} step="any" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /></div>
+              <div className="space-y-1"><Label htmlFor={`p${i}`} className="text-xs">Unit price</Label><Input id={`p${i}`} type="number" min={0} step="0.01" value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} /></div>
+              <div className="space-y-1"><Label htmlFor={`t${i}`} className="text-xs">VAT %</Label><Input id={`t${i}`} type="number" min={0} max={100} step="0.1" value={l.tax} onChange={(e) => setLine(i, { tax: e.target.value })} /></div>
+              <Button variant="ghost" size="icon" aria-label="Remove item" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, n) => n !== i))}><Trash2 className="h-4 w-4" /></Button>
+            </div>
+          ))}
+          <Button variant="outline" size="sm" disabled={lines.length >= 50} onClick={() => setLines([...lines, blank])}><Plus className="mr-1 h-3.5 w-3.5" />Add item</Button>
+          <Textarea aria-label="Notes" placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <div className="space-y-1 text-right text-sm tabular-nums">
+            <div className="text-muted-foreground">Net {money(totals.net_cents, currency)}</div>
+            <div className="text-muted-foreground">VAT {money(totals.tax_cents, currency)}</div>
+            <div className="font-semibold">Total {money(totals.total_cents, currency)}</div>
+          </div>
+        </div>
+        <DialogFooter><Button onClick={() => create.mutate()} disabled={create.isPending || !ready}>{create.isPending ? "Creating…" : "Create invoice"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

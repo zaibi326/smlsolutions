@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { listPipeline, updateContactStage, updateContactCrm, STAGES } from "@/lib/crm.functions";
+import { listPipeline, updateContactStage, updateContactCrm } from "@/lib/crm.functions";
+import { STAGES, normalizeStage } from "@/lib/stages";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -101,7 +102,7 @@ function PipelinePage() {
   }), [data.contacts, q, hotOnly]);
 
   const grouped = useMemo(() => STAGES.reduce((acc, s) => {
-    acc[s] = filtered.filter((c: any) => (c.lead_stage ?? "new") === s);
+    acc[s] = filtered.filter((c: any) => normalizeStage(c.lead_stage) === s);
     return acc;
   }, {} as Record<string, any[]>), [filtered]);
 

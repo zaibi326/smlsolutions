@@ -1301,7 +1301,7 @@ function ApiKeysPanel() {
     <div className="rounded-xl border bg-card p-6 space-y-4">
       <div>
         <h2 className="font-display text-lg font-semibold flex items-center gap-2"><KeyRound className="h-5 w-5 text-primary" />API Keys</h2>
-        <p className="text-sm text-muted-foreground">Let external systems push leads into SML Solutions via the public API. Use the <code className="rounded bg-secondary px-1">X-API-Key</code> header on <code className="rounded bg-secondary px-1">POST /api/public/v1/leads</code> and <code className="rounded bg-secondary px-1">/api/public/v1/events</code>.</p>
+        <p className="text-sm text-muted-foreground">Connect a website, accounting software or another system. Send the key in the <code className="rounded bg-secondary px-1">X-API-Key</code> header. Add leads with <code className="rounded bg-secondary px-1">POST /api/public/v1/leads</code>. Accounting software reads invoices with <code className="rounded bg-secondary px-1">GET /api/public/v1/invoices</code> and reports its invoice number, issued, rejected or paid with <code className="rounded bg-secondary px-1">POST</code> on the same address.</p>
       </div>
 
       {newToken && (
@@ -1347,7 +1347,7 @@ function ApiKeysPanel() {
   );
 }
 
-const HOOK_EVENTS = ["lead.created", "lead.qualified", "lead.stage_changed", "appointment.booked", "message.received"];
+const HOOK_EVENTS = ["lead.created", "lead.qualified", "lead.stage_changed", "lead.won", "invoice.sent", "invoice.paid"];
 
 function WebhooksPanel() {
   const qc = useQueryClient();

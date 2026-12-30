@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import crypto from "crypto";
+import { apiJson as json, apiPreflight, authenticateApiKey } from "@/lib/api-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const schema = z.object({
@@ -11,34 +11,12 @@ const schema = z.object({
   metadata: z.record(z.string(), z.any()).optional(),
 }).refine((d) => d.contact_id || d.phone, { message: "contact_id or phone required" });
 
-async function authenticate(request: Request) {
-  const key = request.headers.get("x-api-key");
-  if (!key) return null;
-  const hash = crypto.createHash("sha256").update(key).digest("hex");
-  const { data } = await supabaseAdmin.from("api_keys").select("id, owner_id, is_active").eq("key_hash", hash).maybeSingle();
-  if (!data || !data.is_active) return null;
-  return data.owner_id as string;
-}
-
-function json(body: any, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-  });
-}
-
 export const Route = createFileRoute("/api/public/v1/events")({
   server: {
     handlers: {
-      OPTIONS: async () => new Response(null, {
-        status: 204,
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, X-API-Key",
-        },
-      }),
+      OPTIONS: async () => apiPreflight("POST"),
       POST: async ({ request }) => {
-        const ownerId = await authenticate(request);
+        const ownerId = await authenticateApiKey(request);
         if (!ownerId) return json({ error: "Invalid or missing API key" }, 401);
         let body: any;
         try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
@@ -51,6 +29,8 @@ export const Route = createFileRoute("/api/public/v1/events")({
           if (!data) return json({ error: "Contact not found" }, 404);
           contactId = data.id;
         }
+        const { data: own } = await supabaseAdmin.from("contacts").select("id").eq("id", contactId!).eq("owner_id", ownerId).maybeSingle();
+        if (!own) return json({ error: "Contact not found" }, 404);
         const { error } = await supabaseAdmin.from("lead_activities").insert({
           owner_id: ownerId,
           contact_id: contactId!,

@@ -1,5 +1,6 @@
 // Shared inbound pipeline for Twilio + Meta with per-conversation debounce, lock,
 // merged-message handling, and a drain loop so rapid messages never get dropped.
+import { publicLinks } from "./client-details";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   generateAIResponse, analyzeImage, qualifyLead,
@@ -48,7 +49,7 @@ function buildBusinessSystemPrompt(baseSys: string, biz: any | null): string {
   push("Phone", biz.phone);
   push("Website", biz.website);
   if (biz.social_links && typeof biz.social_links === "object") {
-    const social = Object.entries(biz.social_links).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(", ");
+    const social = publicLinks(biz.social_links).map(([k, v]) => `${k}: ${v}`).join(", ");
     if (social) lines.push(`- Social: ${social}`);
   }
 

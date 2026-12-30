@@ -21,7 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, CheckCircle2, Circle, Loader2, FolderKanban } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/projects")({ component: ProjectsPage });
+export const Route = createFileRoute("/_authenticated/projects")({
+  head: () => ({ meta: [{ title: "Projects — SML Solutions" }] }), component: ProjectsPage });
 
 const STATUS_COLORS: Record<string, string> = {
   planning: "bg-slate-500/15 text-slate-300",

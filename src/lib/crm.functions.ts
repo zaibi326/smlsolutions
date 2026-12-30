@@ -2,18 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export const STAGES = [
-  "new",
-  "contacted",
-  "qualified",
-  "appointment_scheduled",
-  "proposal_sent",
-  "invoice_sent",
-  "deposit_paid",
-  "project_active",
-  "won",
-  "lost",
-] as const;
+import { STAGES } from "./stages";
 
 export const listPipeline = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -34,10 +23,14 @@ export const updateContactStage = createServerFn({ method: "POST" })
     lead_stage: z.enum(STAGES),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const { data: before } = await context.supabase.from("contacts")
+      .select("lead_stage").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
     const { error } = await context.supabase.from("contacts")
       .update({ lead_stage: data.lead_stage })
       .eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
+    const { onStageChanged } = await import("./accounting.server");
+    await onStageChanged(context.userId, data.id, before?.lead_stage ?? null, data.lead_stage);
     return { ok: true };
   });
 
@@ -52,9 +45,15 @@ export const updateContactCrm = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
+    const { data: before } = await context.supabase.from("contacts")
+      .select("lead_stage").eq("id", id).eq("owner_id", context.userId).maybeSingle();
     const { error } = await context.supabase.from("contacts")
       .update(patch).eq("id", id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
+    if (patch.lead_stage) {
+      const { onStageChanged } = await import("./accounting.server");
+      await onStageChanged(context.userId, id, before?.lead_stage ?? null, patch.lead_stage);
+    }
     return { ok: true };
   });
 

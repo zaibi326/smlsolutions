@@ -18,6 +18,7 @@ import {
 } from "@/lib/calendar.functions";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
+  head: () => ({ meta: [{ title: "Appointments — SML Solutions" }] }),
   ssr: false,
   component: AppointmentsPage,
 });

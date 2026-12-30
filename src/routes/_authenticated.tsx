@@ -7,12 +7,9 @@ import {
   useLocation,
 } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import smlLogo from "@/assets/sml-logo.png";
-import { getMyRole, type AppRole } from "@/lib/me.functions";
 import {
   MessageSquare,
   Users,
@@ -22,7 +19,6 @@ import {
   LogOut,
   Menu,
   X,
-  Sparkles,
   Building2,
   BookOpen,
   Calendar,
@@ -32,10 +28,8 @@ import {
   Zap,
   LayoutDashboard,
   FolderKanban,
-  Repeat,
   Receipt,
   FileText,
-  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -95,27 +89,32 @@ export const Route = createFileRoute("/_authenticated")({
   ),
 });
 
-// Each nav item can opt-in to role gating. Empty `roles` = visible to everyone.
-const NAV: { to: string; icon: any; label: string; roles?: AppRole[] }[] = [
-  { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-  { to: "/inbox", icon: MessageSquare, label: "Inbox" },
-  { to: "/contacts", icon: Users, label: "Leads & Contacts" },
-  { to: "/pipeline", icon: Kanban, label: "Pipeline" },
-  { to: "/reminders", icon: Bell, label: "Reminders" },
-  { to: "/analytics", icon: BarChart3, label: "Analytics" },
-  { to: "/business", icon: Building2, label: "Business" },
-  { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
-  { to: "/appointments", icon: Calendar, label: "Appointments" },
-  { to: "/prompts", icon: Bot, label: "Agent Prompts" },
-  { to: "/projects", icon: FolderKanban, label: "Projects" },
-  { to: "/workflows", icon: Zap, label: "Workflows" },
-  { to: "/sequences", icon: Repeat, label: "Sequences" },
-  { to: "/invoices", icon: Receipt, label: "Invoices" },
-  { to: "/proposals", icon: FileText, label: "Proposals" },
-  { to: "/team", icon: Users2, label: "Team" },
-  // Admin Panel — hidden from sidebar; access via direct URL /admin (admin role only)
-  
-  { to: "/settings", icon: SettingsIcon, label: "Settings" },
+// Grouped by the job being done. /admin is reached by direct URL only.
+const NAV: { group: string; items: { to: string; icon: any; label: string }[] }[] = [
+  { group: "Sales", items: [
+    { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+    { to: "/inbox", icon: MessageSquare, label: "Inbox" },
+    { to: "/contacts", icon: Users, label: "Leads & Contacts" },
+    { to: "/pipeline", icon: Kanban, label: "Pipeline" },
+    { to: "/reminders", icon: Bell, label: "Reminders" },
+    { to: "/appointments", icon: Calendar, label: "Appointments" },
+  ] },
+  { group: "Work and money", items: [
+    { to: "/proposals", icon: FileText, label: "Proposals" },
+    { to: "/invoices", icon: Receipt, label: "Invoices" },
+    { to: "/projects", icon: FolderKanban, label: "Projects" },
+    { to: "/analytics", icon: BarChart3, label: "Analytics" },
+  ] },
+  { group: "Agent", items: [
+    { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
+    { to: "/prompts", icon: Bot, label: "Agent Prompts" },
+    { to: "/workflows", icon: Zap, label: "Workflows" },
+  ] },
+  { group: "Setup", items: [
+    { to: "/business", icon: Building2, label: "Business" },
+    { to: "/team", icon: Users2, label: "Team" },
+    { to: "/settings", icon: SettingsIcon, label: "Settings" },
+  ] },
 ];
 
 function AuthenticatedLayout() {
@@ -123,10 +122,6 @@ function AuthenticatedLayout() {
   const loc = useLocation();
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState(false);
-  const fetchRole = useServerFn(getMyRole);
-  const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => fetchRole() });
-  const myRole: AppRole = roleQ.data?.role ?? "admin";
-  const visibleNav = NAV.filter((n) => !n.roles || n.roles.includes(myRole));
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
@@ -139,11 +134,11 @@ function AuthenticatedLayout() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible text-foreground">
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform lg:relative lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 print:hidden flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform lg:relative lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -160,31 +155,32 @@ function AuthenticatedLayout() {
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-          {visibleNav.map((n) => {
-            const active = loc.pathname.startsWith(n.to);
-            return (
-              <Link
-                key={n.to}
-                to={n.to}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition",
-                  active
-                    ? "bg-sidebar-accent text-foreground"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground",
-                )}
-              >
-                <n.icon className="h-4 w-4" />
-                {n.label}
-              </Link>
-            );
-          })}
+          {NAV.map((g) => (
+            <div key={g.group} className="pb-3">
+              <div className="px-3 pb-1 text-xs text-muted-foreground">{g.group}</div>
+              {g.items.map((n) => {
+                const active = loc.pathname.startsWith(n.to) || (n.to === "/invoices" && loc.pathname.startsWith("/invoice/"));
+                return (
+                  <Link
+                    key={n.to}
+                    to={n.to}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition",
+                      active
+                        ? "bg-sidebar-accent text-foreground"
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    <n.icon className="h-4 w-4" />
+                    {n.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
         <div className="shrink-0 border-t border-sidebar-border p-3">
-          <Link to="/settings" className="mb-3 flex items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs font-medium hover:bg-sidebar-accent">
-            <Sparkles className="h-3 w-3 text-primary" />
-            Check agent connections
-          </Link>
           <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm">
             <div className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
               {email[0]?.toUpperCase() ?? "U"}
@@ -205,8 +201,8 @@ function AuthenticatedLayout() {
         <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />
       )}
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
+        <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 print:hidden">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
@@ -221,7 +217,7 @@ function AuthenticatedLayout() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-hidden print:overflow-visible">
           <Outlet />
         </div>
       </main>

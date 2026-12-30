@@ -8,6 +8,9 @@ export type WebhookEvent =
   | "lead.created"
   | "lead.qualified"
   | "lead.stage_changed"
+  | "lead.won"
+  | "invoice.sent"
+  | "invoice.paid"
   | "appointment.booked"
   | "message.received";
 

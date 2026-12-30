@@ -3,6 +3,8 @@ import { queryOptions, useSuspenseQuery, useQueryClient } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { getBusinessProfile, saveBusinessProfile } from "@/lib/business.functions";
+import { BILLING_FIELDS, LEAD_FORMS, LEAD_FORM_KEY, sellerKey } from "@/lib/client-details";
+import { FieldInput, selectClass } from "@/components/client-details-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -147,6 +149,23 @@ function BusinessPage() {
             onChange={(e) => set("description", e.target.value)}
             placeholder="Who you are, who you serve"
           />
+        </Field>
+      </Section>
+
+      <Section title="Tax and invoice details">
+        {BILLING_FIELDS.map((b) => (
+          <FieldInput key={b.key} idPrefix="seller" field={b} value={f.social_links?.[sellerKey(b.key)] ?? ""} onChange={(v) => setSocial(sellerKey(b.key), v)} />
+        ))}
+        <Field label="Lead type used for new leads">
+          <select aria-label="Lead type" className={selectClass} value={f.social_links?.[LEAD_FORM_KEY] ?? "general"} onChange={(e) => setSocial(LEAD_FORM_KEY, e.target.value)}>
+            {Object.entries(LEAD_FORMS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Default currency">
+          <Input value={f.default_currency ?? ""} maxLength={3} placeholder="AED" onChange={(e) => set("default_currency", e.target.value.toUpperCase())} />
+        </Field>
+        <Field label="Default VAT %">
+          <Input type="number" min={0} max={100} step="0.1" value={f.default_tax_rate ?? 0} onChange={(e) => set("default_tax_rate", Number(e.target.value))} />
         </Field>
       </Section>
 

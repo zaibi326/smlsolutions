@@ -407,7 +407,7 @@ function Landing() {
               { i: Mail, t: "Email Notifications", d: "Transactional and sequenced campaigns via SMTP." },
               { i: Phone, t: "SMS Fallback", d: "Twilio SMS as an optional backup channel." },
               { i: CalendarCheck, t: "Appointment Reminders", d: "Automated 24h and 1h reminders to reduce no-shows." },
-              { i: Send, t: "Follow-Up Sequences", d: "Drip campaigns triggered by lead stage and behavior." },
+              { i: Send, t: "Follow-Ups", d: "Quiet leads get a follow-up after 1 hour, 1 day, 3 days and 7 days." },
               { i: PhoneCall, t: "Customer Notifications", d: "Proactive updates across projects, invoices and bookings." },
             ].map((f) => (
               <Card key={f.t} className="p-6">

@@ -8,7 +8,7 @@ const BATCH = 50;
 const TRIGGER_MAP: Record<string, TriggerType | null> = {
   lead_created: "lead_created",
   lead_qualified: "lead_qualified",
-  lead_stage_changed: "lead_stage_changed",
+  lead_stage_changed: null, // run at once by onStageChanged; again here would double every action
   appointment_booked: "appointment_booked",
   proposal_sent: "proposal_sent",
   proposal_viewed: "proposal_viewed",

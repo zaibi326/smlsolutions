@@ -4,6 +4,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendOwnerEmail } from "./email-sender.server";
 import { emitEvent } from "./webhooks-out.server";
+import { normalizeStage } from "./stages";
 
 export type TriggerType =
   | "lead_created"
@@ -43,13 +44,20 @@ function matches(trigger: { trigger_type: string; trigger_config: any }, ctx: Ev
     case "lead_created":
       return true;
     case "lead_score_threshold": {
-      const min = Number(cfg.min_score ?? 80);
+      const min = Number(cfg.min_score ?? cfg.threshold ?? 80);
       return Number(ctx.contact?.lead_score ?? 0) >= min;
     }
     case "lead_qualification_changed":
-      return !cfg.qualification || ctx.payload?.new_qualification === cfg.qualification;
+    {
+      // Installed templates store the target as "to"; the editor uses "qualification".
+      const want = cfg.qualification ?? cfg.to;
+      return !want || ctx.payload?.new_qualification === want;
+    }
     case "lead_stage_changed":
-      return !cfg.stage || ctx.payload?.new_stage === cfg.stage;
+    {
+      const want = cfg.stage ?? cfg.to;
+      return !want || ctx.payload?.new_stage === normalizeStage(want);
+    }
     case "tag_added":
       return !cfg.tag || ctx.payload?.tag === cfg.tag;
     case "no_reply_for_hours":
@@ -81,7 +89,7 @@ async function runAction(
       break;
     case "set_stage":
       if (contactId && cfg.stage) {
-        await supabaseAdmin.from("contacts").update({ lead_stage: cfg.stage }).eq("id", contactId).eq("owner_id", ownerId);
+        await supabaseAdmin.from("contacts").update({ lead_stage: normalizeStage(cfg.stage) }).eq("id", contactId).eq("owner_id", ownerId);
       }
       break;
     case "send_email": {
@@ -129,7 +137,7 @@ async function runAction(
     }
     case "create_reminder":
       if (contactId) {
-        const hours = Number(cfg.in_hours ?? 24);
+        const hours = cfg.minutes_from_now != null ? Number(cfg.minutes_from_now) / 60 : Number(cfg.in_hours ?? 24);
         await supabaseAdmin.from("lead_reminders").insert({
           owner_id: ownerId,
           contact_id: contactId,

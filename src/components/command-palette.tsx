@@ -24,6 +24,8 @@ import {
   Zap,
   LayoutDashboard,
   FolderKanban,
+  Receipt,
+  FileText,
   Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +41,8 @@ const NAV = [
   { to: "/knowledge", icon: BookOpen, label: "Knowledge" },
   { to: "/appointments", icon: Calendar, label: "Appointments" },
   { to: "/prompts", icon: Bot, label: "Agent Prompts" },
+  { to: "/invoices", icon: Receipt, label: "Invoices" },
+  { to: "/proposals", icon: FileText, label: "Proposals" },
   { to: "/projects", icon: FolderKanban, label: "Projects" },
   { to: "/workflows", icon: Zap, label: "Workflows" },
   { to: "/team", icon: Users2, label: "Team" },

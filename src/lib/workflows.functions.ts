@@ -151,7 +151,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     trigger_type: "lead_qualification_changed",
     trigger_config: { to: "qualified" },
     actions: [
-      { action_type: "set_stage", action_config: { stage: "proposal" } },
+      { action_type: "set_stage", action_config: { stage: "proposal_sent" } },
       { action_type: "send_email", action_config: { subject: "Lead qualified", body: "A lead just moved to qualified — time to send a proposal." } },
     ],
   },

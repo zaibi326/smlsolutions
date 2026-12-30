@@ -1,6 +1,7 @@
 // Phase 8 — Data portability: CSV export & import for contacts/pipeline.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { normalizeStage } from "./stages";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 function csvEscape(v: any): string {
@@ -150,7 +151,7 @@ export const importContactsCsv = createServerFn({ method: "POST" })
         name: pick(r, "name", "full name", "contact name"),
         email: pick(r, "email", "email address"),
         channel: pick(r, "channel") ?? "whatsapp",
-        lead_stage: pick(r, "stage", "lead_stage") ?? "new",
+        lead_stage: normalizeStage(pick(r, "stage", "lead_stage")),
         qualification: pick(r, "qualification") ?? "new",
         lead_score: Number(pick(r, "score", "lead_score") ?? 0) || 0,
         lead_priority: pick(r, "priority", "lead_priority") ?? "normal",

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { STAGES } from "./stages";
+import { BILLING_FIELDS, LEAD_FORMS, detailsSchema, pickFields } from "./client-details";
 
 export const listContacts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -11,7 +13,6 @@ export const listContacts = createServerFn({ method: "GET" })
     return { contacts: data ?? [] };
   });
 
-const STAGES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
 const FOLLOWUPS = ["none", "scheduled", "in_progress", "completed", "stopped"] as const;
 
 export const updateContact = createServerFn({ method: "POST" })
@@ -35,13 +36,42 @@ export const updateContact = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
+    const { data: before } = await context.supabase.from("contacts")
+      .select("lead_stage").eq("id", id).eq("owner_id", context.userId).maybeSingle();
     const { error } = await context.supabase.from("contacts").update(patch).eq("id", id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
+    if (patch.lead_stage) {
+      const { onStageChanged } = await import("./accounting.server");
+      await onStageChanged(context.userId, id, before?.lead_stage ?? null, patch.lead_stage);
+    }
     // log activity
     await context.supabase.from("lead_activities").insert({
       owner_id: context.userId, contact_id: id, activity_type: "contact_updated",
       description: "Contact details updated", metadata: patch,
     });
+    return { ok: true };
+  });
+
+export const updateContactDetails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => detailsSchema.extend({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error: readError } = await context.supabase.from("contacts")
+      .select("lead_data").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!row) throw new Error("Lead not found");
+    const form = data.form && LEAD_FORMS[data.form] ? data.form : "general";
+    const { error } = await context.supabase.from("contacts").update({
+      company_name: data.company_name || null,
+      lead_data: {
+        ...((row.lead_data as Record<string, any>) ?? {}),
+        billing: pickFields(BILLING_FIELDS, data.billing),
+        form,
+        details: pickFields(LEAD_FORMS[form].fields, data.details),
+        custom: data.custom ?? [],
+      },
+    }).eq("id", data.id).eq("owner_id", context.userId);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
@@ -122,8 +152,14 @@ export const quickContactAction = createServerFn({ method: "POST" })
       });
     }
 
+    const { data: before } = await context.supabase.from("contacts")
+      .select("lead_stage").eq("id", data.contact_id).eq("owner_id", context.userId).maybeSingle();
     const { error } = await context.supabase.from("contacts").update(patch as any).eq("id", data.contact_id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
+    if (patch.lead_stage) {
+      const { onStageChanged } = await import("./accounting.server");
+      await onStageChanged(context.userId, data.contact_id, before?.lead_stage ?? null, patch.lead_stage);
+    }
 
     await context.supabase.from("lead_activities").insert({
       owner_id: context.userId, contact_id: data.contact_id, activity_type: data.action,

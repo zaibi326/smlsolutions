@@ -24,6 +24,8 @@ import { toast } from "sonner";
 import { Filter, X, CheckCircle2, Flame, CalendarClock, Phone, Mail, MessageSquare, Activity, Bell, Download, Upload, Loader2, History, Plus, Users as UsersIcon, Target, Calendar as CalendarIcon, TrendingUp, BellOff, BellRing, PauseCircle } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { STAGES, normalizeStage } from "@/lib/stages";
+import { ClientDetailsForm } from "@/components/client-details-form";
 import { exportContactsCsv, importContactsCsv } from "@/lib/exports.functions";
 import { downloadCsv } from "@/lib/csv-download";
 import { SavedViewsMenu } from "@/components/saved-views-menu";
@@ -47,7 +49,6 @@ const QUAL_COLORS: Record<string, string> = {
 };
 
 const QUALS = ["new", "qualified", "unqualified", "customer"] as const;
-const STAGES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
 const FOLLOWUPS = ["none", "scheduled", "in_progress", "completed", "stopped"] as const;
 type ScoreBucket = "all" | "hot" | "warm" | "cold";
 
@@ -419,7 +420,7 @@ function VirtualContactTable({ rows, hasHiddenRows, onClearFilters, onOpen, onTi
                     </div>
                     <div className="truncate font-mono text-[11px] text-muted-foreground">{c.phone}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge>
+                      <Badge variant="outline" className="text-[10px] capitalize">{normalizeStage(c.lead_stage).replace(/_/g, " ")}</Badge>
                       <LeadSourceBadge source={c.lead_source} />
                       {c.next_followup_at && (
                         <span className={cn("text-[10px]", overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
@@ -438,7 +439,7 @@ function VirtualContactTable({ rows, hasHiddenRows, onClearFilters, onOpen, onTi
                       <div className="truncate font-mono text-xs text-muted-foreground">{c.phone}</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5"><Badge variant="outline" className="text-[10px] capitalize">{(c.lead_stage ?? "new").replace("_", " ")}</Badge>{c.followups_enabled === false && <PauseCircle className="h-3 w-3 text-muted-foreground" aria-label="Follow-ups paused" />}</div>
+                  <div className="flex items-center gap-1.5"><Badge variant="outline" className="text-[10px] capitalize">{normalizeStage(c.lead_stage).replace(/_/g, " ")}</Badge>{c.followups_enabled === false && <PauseCircle className="h-3 w-3 text-muted-foreground" aria-label="Follow-ups paused" />}</div>
                   <div className={cn("tabular-nums", scoreColor)}>{score >= 70 && <Flame className="mr-1 inline h-3 w-3" />}{score}</div>
                   <div className="truncate text-xs"><LeadSourceBadge source={c.lead_source} /></div>
                   <div className="truncate text-xs">{c.service_interest ?? <span className="text-muted-foreground">—</span>}</div>
@@ -516,13 +517,15 @@ function ContactDetailBody({ contact, activities, conversations, reminders }: an
       <QuickActions contactId={contact.id} followupsEnabled={contact.followups_enabled !== false} />
 
       <Tabs defaultValue="details" className="mt-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="flex h-auto w-full flex-wrap">
           <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="company">Company &amp; more</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
           <TabsTrigger value="convos">Chats ({conversations.length})</TabsTrigger>
           <TabsTrigger value="reminders">Reminders ({reminders.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="details"><CapturedLeadFields contact={contact} /><EditContactForm contact={contact} /></TabsContent>
+        <TabsContent value="company"><ClientDetailsForm contact={contact} /></TabsContent>
         <TabsContent value="timeline"><Timeline activities={activities} /></TabsContent>
         <TabsContent value="convos"><Conversations convos={conversations} /></TabsContent>
         <TabsContent value="reminders"><Reminders reminders={reminders} /></TabsContent>
@@ -608,6 +611,8 @@ function BulkFollowupButton({ filteredIds, total, onDone }: { filteredIds: strin
 }
 
 function CapturedLeadFields({ contact }: { contact: any }) {
+  // Name, phone and email are in the form below; show this only when chat captured more.
+  if (!CAPTURED_LEAD_FIELDS.slice(3).some(([key]) => capturedLeadValue(contact, key))) return null;
   return (
     <div className="mt-4 rounded-lg border border-border bg-card p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -638,7 +643,7 @@ function EditContactForm({ contact }: { contact: any }) {
   const [name, setName] = useState(contact.name ?? "");
   const [email, setEmail] = useState(contact.email ?? "");
   const [qualification, setQ] = useState(contact.qualification ?? "new");
-  const [stage, setStage] = useState(contact.lead_stage ?? "new");
+  const [stage, setStage] = useState<string>(normalizeStage(contact.lead_stage));
   const [score, setScore] = useState(contact.lead_score ?? 0);
   const [source, setSource] = useState(contact.lead_source ?? "");
   const [campaign, setCampaign] = useState(contact.campaign_name ?? "");
@@ -680,7 +685,7 @@ function EditContactForm({ contact }: { contact: any }) {
         <div><Label>Pipeline stage</Label>
           <Select value={stage} onValueChange={setStage}>
             <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>{STAGES.map(o => <SelectItem key={o} value={o} className="capitalize">{o.replace("_", " ")}</SelectItem>)}</SelectContent>
+            <SelectContent>{STAGES.map(o => <SelectItem key={o} value={o} className="capitalize">{o.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div><Label>Qualification</Label>
@@ -715,7 +720,7 @@ function EditContactForm({ contact }: { contact: any }) {
       <div><Label>Follow-up stage</Label>
         <Select value={followupStage} onValueChange={setFollowupStage}>
           <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>{FOLLOWUPS.map(o => <SelectItem key={o} value={o} className="capitalize">{o.replace("_", " ")}</SelectItem>)}</SelectContent>
+          <SelectContent>{FOLLOWUPS.map(o => <SelectItem key={o} value={o} className="capitalize">{o.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <div><Label>Tags (comma separated)</Label><Input value={tags} onChange={(e) => setTags(e.target.value)} /></div>
@@ -865,7 +870,7 @@ function AddLeadDialog({ open, onOpenChange, agents, onCreated }: { open: boolea
             <Select value={form.lead_stage} onValueChange={(v) => update("lead_stage", v)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {["new","contacted","qualified","appointment_scheduled","proposal_sent","invoice_sent","deposit_paid","project_active","won","lost"].map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+                {STAGES.map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

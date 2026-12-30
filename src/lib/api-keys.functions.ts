@@ -56,7 +56,7 @@ export const listWebhooks = createServerFn({ method: "GET" })
     return { webhooks: hookRes.data ?? [], deliveries: delRes.data ?? [] };
   });
 
-const EVENTS = ["lead.created", "lead.qualified", "lead.stage_changed", "appointment.booked", "message.received"] as const;
+const EVENTS = ["lead.created", "lead.qualified", "lead.stage_changed", "lead.won", "invoice.sent", "invoice.paid"] as const;
 
 export const saveWebhook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
