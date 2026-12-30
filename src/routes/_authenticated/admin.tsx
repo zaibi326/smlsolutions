@@ -167,7 +167,7 @@ function AdminPanel() {
         <div>
           <h1 className="font-display text-2xl font-semibold">Admin Panel</h1>
           <p className="text-sm text-muted-foreground">
-            Signup users yahan show honge; admin yahan se users add, edit aur delete kar sakta hai.
+            Everyone who signs up appears here. Admins can add, edit and delete users.
           </p>
         </div>
         <Button onClick={() => { setForm(emptyForm); setOpen(true); }} className="gradient-brand border-0 text-white">
@@ -237,8 +237,8 @@ function AdminPanel() {
 
         {waStatus.status === "NOT_CONFIGURED" ? (
           <p className="text-sm text-muted-foreground">
-            Meta WhatsApp Cloud credentials abhi set nahi hain. Settings → Communication → Meta WhatsApp Cloud mein token,
-            Phone Number ID aur WABA ID daalein.
+            Meta WhatsApp Cloud is not set up yet. Add the token, Phone Number ID and WABA ID in
+            Settings → Communications → WhatsApp · Meta Cloud API.
           </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

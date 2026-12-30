@@ -47,6 +47,9 @@ function chunkText(text: string, size = CHUNK_SIZE, overlap = CHUNK_OVERLAP): st
       if (cut > size * 0.6) slice = slice.slice(0, cut + 1);
     }
     chunks.push(slice.trim());
+    // The rest of the text is in this chunk. Without this the loop crept forward
+    // one character at a time and stored ~180 near-identical chunks per file.
+    if (i + slice.length >= clean.length) break;
     i += Math.max(slice.length - overlap, 1);
   }
   return chunks.filter((c) => c.length > 20);

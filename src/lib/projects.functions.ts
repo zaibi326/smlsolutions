@@ -232,14 +232,21 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const owner = await workspaceOwner(context.userId);
     const supabaseAdmin = await getSupabaseAdmin();
-    const [contactsRes, convosRes, projectsRes, tasksRes, notifRes] = await Promise.all([
-      supabaseAdmin.from("contacts").select("lead_stage, deal_value, assigned_agent, created_at").eq("owner_id", owner),
+    const [contactsRes, convosRes, projectsRes, tasksRes, notifRes, paidRes] = await Promise.all([
+      supabaseAdmin.from("contacts").select("id, lead_stage, deal_value, assigned_agent, created_at").eq("owner_id", owner),
       supabaseAdmin.from("conversations").select("id, last_message_at, ai_priority, urgency").eq("owner_id", owner),
       supabaseAdmin.from("projects").select("status, priority, due_date, risk_level, risk_score, project_value_cents, satisfaction_rating, overdue_notified_at").eq("owner_id", owner),
       supabaseAdmin.from("project_tasks").select("status, due_date").eq("owner_id", owner),
       supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("owner_id", owner).is("read_at", null),
+      supabaseAdmin.from("invoices").select("contact_id, amount_cents").eq("owner_id", owner).eq("status", "paid"),
     ]);
-    const contacts = contactsRes.data ?? [];
+    // A won deal is worth its deal value, or what its invoices actually brought
+    // in when nobody filled the deal value in.
+    const paidByContact = new Map<string, number>();
+    for (const i of paidRes.data ?? []) {
+      if (i.contact_id) paidByContact.set(i.contact_id, (paidByContact.get(i.contact_id) ?? 0) + (Number(i.amount_cents) || 0) / 100);
+    }
+    const contacts = (contactsRes.data ?? []).map((c) => ({ ...c, deal_value: Number(c.deal_value) || paidByContact.get(c.id) || 0 }));
     const projects = projectsRes.data ?? [];
     const tasks = tasksRes.data ?? [];
     const convos = convosRes.data ?? [];
@@ -275,8 +282,13 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
         agentMap[a].value += Number(c.deal_value) || 0;
       }
     }
+    const agentIds = Object.keys(agentMap).filter((k) => k !== "Unassigned");
+    const { data: agentProfiles } = agentIds.length
+      ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", agentIds)
+      : { data: [] };
+    const agentNames = new Map((agentProfiles ?? []).map((p) => [p.id, p.display_name]));
     const leaderboard = Object.entries(agentMap)
-      .map(([agent, v]) => ({ agent, ...v, conversion: v.leads ? Math.round((v.won / v.leads) * 100) : 0 }))
+      .map(([agent, v]) => ({ agent: agent === "Unassigned" ? agent : agentNames.get(agent) || "Team member", ...v, conversion: v.leads ? Math.round((v.won / v.leads) * 100) : 0 }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
 

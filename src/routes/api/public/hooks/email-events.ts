@@ -1,6 +1,6 @@
 // Generic SMTP/ESP postback receiver. Accepts JSON of the shape
 // { owner_id, message_ref, event, url?, metadata? } and writes to email_events.
-// Optional HMAC verification via EMAIL_EVENTS_SECRET env var.
+// Requires an HMAC signature using the EMAIL_EVENTS_SECRET env var.
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -13,7 +13,8 @@ export const Route = createFileRoute("/api/public/hooks/email-events")({
       POST: async ({ request }) => {
         const body = await request.text();
         const secret = process.env.EMAIL_EVENTS_SECRET;
-        if (secret) {
+        if (!secret) return new Response("email-events not configured", { status: 503 });
+        {
           const sig = request.headers.get("x-signature") || "";
           const expected = createHmac("sha256", secret).update(body).digest("hex");
           if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {

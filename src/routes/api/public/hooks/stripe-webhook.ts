@@ -1,4 +1,5 @@
-// Stripe webhook receiver. Verifies signature when STRIPE_WEBHOOK_SECRET is set.
+// Stripe webhook receiver. Refuses every request until STRIPE_WEBHOOK_SECRET is
+// set, because an unsigned event could mark any invoice as paid.
 import { createFileRoute } from "@tanstack/react-router";
 import { markInvoicePaidFromWebhook } from "@/lib/payments.server";
 import { emitNotification } from "@/lib/notifications.server";
@@ -24,7 +25,8 @@ export const Route = createFileRoute("/api/public/hooks/stripe-webhook")({
         const body = await request.text();
         const secret = process.env.STRIPE_WEBHOOK_SECRET;
         const sig = request.headers.get("stripe-signature");
-        if (secret && !verifyStripeSig(body, sig, secret)) {
+        if (!secret) return new Response("stripe webhook not configured", { status: 503 });
+        if (!verifyStripeSig(body, sig, secret)) {
           return new Response("invalid signature", { status: 401 });
         }
         let event: { type: string; data: { object: Record<string, unknown> } };

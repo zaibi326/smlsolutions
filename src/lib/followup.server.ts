@@ -436,18 +436,17 @@ export async function runMissedFollowupScan(limit = 100) {
   const { emitNotification } = await import("@/lib/notifications.server");
   const { recomputeLeadScore } = await import("@/lib/lead-scoring.server");
   let created = 0;
-  const dayKey = new Date().toISOString().slice(0, 10);
 
   for (const c of overdue ?? []) {
     try {
-      // Idempotent: skip if a missed-followup reminder was already opened today
+      // One reminder per missed follow-up, open or done. This used to add a new one
+      // every day, which piled up hundreds of duplicates for the same few leads.
       const { data: existing } = await supabaseAdmin
         .from("lead_reminders")
         .select("id")
         .eq("contact_id", c.id)
         .eq("reminder_type", "missed_followup")
-        .eq("status", "pending")
-        .gte("created_at", `${dayKey}T00:00:00Z`)
+        .gte("created_at", c.next_followup_at as string)
         .limit(1)
         .maybeSingle();
 

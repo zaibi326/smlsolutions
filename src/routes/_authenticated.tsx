@@ -76,7 +76,7 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
   pendingComponent: () => (
     <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-      Loading dashboard…
+      Loading…
     </div>
   ),
   errorComponent: ({ error, reset }) => (
@@ -147,7 +147,7 @@ function AuthenticatedLayout() {
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-28 items-center justify-between border-b border-sidebar-border px-4">
+        <div className="flex h-24 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
           <Link
             to="/inbox"
             className="flex min-w-0 items-center font-display text-base font-semibold"
@@ -159,7 +159,7 @@ function AuthenticatedLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           {visibleNav.map((n) => {
             const active = loc.pathname.startsWith(n.to);
             return (
@@ -180,14 +180,11 @@ function AuthenticatedLayout() {
             );
           })}
         </nav>
-        <div className="border-t border-sidebar-border p-3">
-          <div className="mb-3 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-3">
-            <div className="flex items-center gap-2 text-xs font-medium">
-              <Sparkles className="h-3 w-3 text-primary" />
-              Agent status
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">Smart Engine connected</div>
-          </div>
+        <div className="shrink-0 border-t border-sidebar-border p-3">
+          <Link to="/settings" className="mb-3 flex items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs font-medium hover:bg-sidebar-accent">
+            <Sparkles className="h-3 w-3 text-primary" />
+            Check agent connections
+          </Link>
           <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm">
             <div className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
               {email[0]?.toUpperCase() ?? "U"}

@@ -26,7 +26,7 @@ export const getResponseMetrics = createServerFn({ method: "POST" })
     if (ce) throw new Error(ce.message);
 
     if (!convos || convos.length === 0) {
-      return { firstResponseAvgMin: 0, replyAvgMin: 0, breachedPct: 0, totalConvos: 0, waitingNow: 0, byChannel: {} };
+      return { firstResponseAvgMin: 0, replyAvgMin: 0, breachedPct: 0, totalConvos: 0, respondedConvos: 0, waitingNow: 0, byChannel: {} };
     }
 
     const ids = convos.map((c: any) => c.id);

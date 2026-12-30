@@ -634,13 +634,26 @@ function Field({ label, hint, children, className }: { label: string; hint?: str
   );
 }
 
+/** Providers return raw JSON errors; show the message and what to do about it. */
+function readableError(raw: string): string {
+  let msg = raw;
+  let code: number | undefined;
+  try {
+    const j = JSON.parse(raw);
+    msg = j?.error?.message ?? j?.message ?? raw;
+    code = j?.error?.code ?? j?.code;
+  } catch { /* already plain text */ }
+  if (code === 190) return "The Meta access token is wrong or has expired. Create a new token in Meta and save it here.";
+  return msg;
+}
+
 function ProviderHeader({ title, status, lastError, lastTestedAt }: { title: string; status?: string; lastError?: string | null; lastTestedAt?: string | null }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
       <div>
         <div className="flex items-center gap-2"><h3 className="font-display text-base font-semibold">{title}</h3><StatusBadge status={status} /></div>
         {lastTestedAt && <p className="mt-1 text-xs text-muted-foreground">Last tested {new Date(lastTestedAt).toLocaleString()}</p>}
-        {lastError && <p className="mt-1 text-xs text-destructive">{lastError}</p>}
+        {lastError && <p className="mt-1 text-xs text-destructive">{readableError(lastError)}</p>}
       </div>
     </div>
   );
@@ -826,7 +839,7 @@ function StatusMonitor({ s }: { s: any }) {
                 </div>
               ))}
             </dl>
-            {t.err && <p className="mt-2 text-[11px] text-destructive break-all whitespace-pre-wrap overflow-hidden">{t.err}</p>}
+            {t.err && <p className="mt-2 text-[11px] text-destructive break-all whitespace-pre-wrap overflow-hidden">{readableError(t.err)}</p>}
           </div>
         ))}
       </div>

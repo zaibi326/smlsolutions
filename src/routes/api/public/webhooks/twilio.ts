@@ -2,6 +2,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueInbound, log } from "@/lib/whatsapp-pipeline.server";
+import { formToRecord, verifyTwilioSignature } from "@/lib/webhook-verify.server";
 
 async function findSettingsForTwilioNumber(toNumber: string) {
   const cleaned = toNumber.replace("whatsapp:", "");
@@ -10,8 +11,10 @@ async function findSettingsForTwilioNumber(toNumber: string) {
     if ((row.twilio_wa_phone_number ?? "").replace("whatsapp:", "") === cleaned) return row;
     if ((row.twilio_phone_number ?? "").replace("whatsapp:", "") === cleaned) return row;
   }
-  const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(1).maybeSingle();
-  return first;
+  // Unknown number: only safe to guess when there is a single workspace,
+  // otherwise the message would land in another company's inbox.
+  const { data: all } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(2);
+  return all?.length === 1 ? all[0] : null;
 }
 
 export const Route = createFileRoute("/api/public/webhooks/twilio")({
@@ -31,6 +34,13 @@ export const Route = createFileRoute("/api/public/webhooks/twilio")({
           if (!from) return new Response("Missing From", { status: 400 });
           const settings = await findSettingsForTwilioNumber(to);
           if (!settings) return new Response("<Response/>", { headers: { "Content-Type": "text/xml" } });
+
+          const tokens = [settings.twilio_wa_auth_token, settings.twilio_auth_token].filter(Boolean) as string[];
+          const fields = formToRecord(formData);
+          if (tokens.length && !tokens.some((t) => verifyTwilioSignature(request, fields, t))) {
+            await log(settings.owner_id, "error", "twilio", "Rejected an inbound message: the Twilio signature did not match. Check the Auth Token in Settings.");
+            return new Response("Forbidden", { status: 403 });
+          }
 
           await supabaseAdmin.from("whatsapp_settings")
             .update({ twilio_last_inbound_at: new Date().toISOString() })

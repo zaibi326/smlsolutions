@@ -320,7 +320,7 @@ function Login() {
 
           {pendingVerificationEmail && (
             <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-center text-xs">
-              <p className="text-muted-foreground">Verification email nahi mili?</p>
+              <p className="text-muted-foreground">Didn't get the verification email?</p>
               <button
                 type="button"
                 onClick={resendVerification}

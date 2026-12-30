@@ -84,6 +84,14 @@ function TemplatesGallery() {
   );
 }
 
+// Seeded workflows whose steps run in the backend, so they have no editable actions.
+const BUILT_IN = new Set([
+  "New Lead Follow-up",
+  "Proposal Accepted → Invoice",
+  "Invoice Paid → Project Active",
+  "Project Active → Welcome Sequence",
+]);
+
 export const Route = createFileRoute("/_authenticated/workflows")({
   head: () => ({ meta: [{ title: "Workflows — SML Solutions" }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(opts),
@@ -163,7 +171,7 @@ function WorkflowsPage() {
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                         <Badge variant="secondary" className="gap-1"><Zap className="h-3 w-3" />{TRIGGERS.find(t => t.value === wf.trigger_type)?.label ?? wf.trigger_type}</Badge>
                         <ChevronRight className="h-3 w-3 text-muted-foreground" />
-                        {acts.length === 0 ? <span className="text-muted-foreground">No actions</span> : acts.map((a, i) => (
+                        {acts.length === 0 ? <span className="text-muted-foreground">{BUILT_IN.has(wf.name) ? "Built-in steps" : "No actions yet"}</span> : acts.map((a, i) => (
                           <Badge key={i} variant="outline" className="text-xs">{ACTIONS.find(x => x.value === a.action_type)?.label ?? a.action_type}</Badge>
                         ))}
                       </div>

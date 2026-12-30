@@ -3,6 +3,7 @@
 // POST = inbound message → contact + conversation + message (channel routed),
 // then optional AI auto-reply via FB Graph API.
 import { createFileRoute } from "@tanstack/react-router";
+import { verifyMetaSignature } from "@/lib/webhook-verify.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { generateAIResponse, DEFAULT_ERP_TAX_PROMPT } from "@/lib/ai.server";
 
@@ -172,7 +173,12 @@ export const Route = createFileRoute("/api/public/integrations/meta/webhook")({
 
       POST: async ({ request }) => {
         try {
-          const body = await request.json();
+          const rawBody = await request.text();
+          const secret = process.env.META_APP_SECRET;
+          if (secret && !verifyMetaSignature(rawBody, request.headers.get("x-hub-signature-256"), secret)) {
+            return new Response("Forbidden", { status: 403 });
+          }
+          const body = JSON.parse(rawBody);
           const entries = body?.entry ?? [];
           for (const entry of entries) {
             // Messenger format

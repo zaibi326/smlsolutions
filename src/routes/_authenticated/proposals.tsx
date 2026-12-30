@@ -66,7 +66,7 @@ function ProposalsPage() {
     <div className="h-full overflow-auto p-6">
       <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-600">Coming soon</span>
-        <span className="text-muted-foreground">Stripe-powered paid signatures — abhi click-to-sign use karein, payment-on-sign next release mein.</span>
+        <span className="text-muted-foreground">Payment when signing. Click-to-sign already works.</span>
       </div>
       <div className="flex items-center justify-between">
         <div>

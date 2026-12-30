@@ -154,7 +154,7 @@ function Dashboard() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon={DollarSign} label="Total revenue" value={money(stats.revenueTotal)} sub={`${stats.wonDeals} won deals`} color="text-emerald-500" />
+        <Stat icon={DollarSign} label="Total revenue" value={money(stats.revenueTotal)} sub={`${stats.wonDeals} won deal${stats.wonDeals === 1 ? "" : "s"}`} color="text-emerald-500" />
         <Stat icon={Users} label="Contacts" value={fmt(stats.contacts)} color="text-primary" />
         <Stat icon={MessageSquare} label="Conversations" value={fmt(stats.conversations)} color="text-blue-500" />
         <Stat icon={Bell} label="Unread alerts" value={fmt(stats.unreadNotifications)} color="text-amber-500" />
@@ -169,7 +169,7 @@ function Dashboard() {
           <Card className="p-4">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Avg first response</div>
             <div className="mt-1 font-display text-2xl font-semibold">{sla.data.firstResponseAvgMin}m</div>
-            <div className="text-[10px] text-muted-foreground">{sla.data.respondedConvos}/{sla.data.totalConvos} replied</div>
+            <div className="text-[10px] text-muted-foreground">{sla.data.totalConvos ? `${sla.data.respondedConvos}/${sla.data.totalConvos} replied` : "No new chats in this period"}</div>
           </Card>
           <Card className="p-4">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Avg reply time</div>

@@ -2,14 +2,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueInbound, log } from "@/lib/whatsapp-pipeline.server";
+import { verifyMetaSignature } from "@/lib/webhook-verify.server";
 
 async function findSettingsForMeta(phoneNumberId: string) {
   const { data } = await supabaseAdmin.from("whatsapp_settings").select("*").eq("provider", "meta");
   for (const row of data ?? []) {
     if (row.meta_phone_number_id === phoneNumberId) return row;
   }
-  const { data: first } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(1).maybeSingle();
-  return first;
+  // Unknown number: only safe to guess when there is a single workspace,
+  // otherwise the message would land in another company's inbox.
+  const { data: all } = await supabaseAdmin.from("whatsapp_settings").select("*").limit(2);
+  return all?.length === 1 ? all[0] : null;
 }
 
 async function fetchMetaMediaUrl(mediaId: string, token: string): Promise<string | null> {
@@ -71,7 +74,9 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
 
       POST: async ({ request }) => {
         try {
-          const body = await request.json();
+          const rawBody = await request.text();
+          const signature = request.headers.get("x-hub-signature-256");
+          const body = JSON.parse(rawBody);
           const entries = body?.entry ?? [];
           for (const entry of entries) {
             for (const change of entry.changes ?? []) {
@@ -80,6 +85,11 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
               if (!phoneNumberId) continue;
               const settings = await findSettingsForMeta(phoneNumberId);
               if (!settings) continue;
+              const secret = settings.meta_app_secret || process.env.META_APP_SECRET;
+              if (secret && !verifyMetaSignature(rawBody, signature, secret)) {
+                await log(settings.owner_id, "error", "meta", "Rejected an inbound message: the Meta signature did not match. Check the App Secret in Settings.");
+                return new Response("Forbidden", { status: 403 });
+              }
               await supabaseAdmin.from("whatsapp_settings")
                 .update({ meta_last_inbound_at: new Date().toISOString() })
                 .eq("owner_id", settings.owner_id);

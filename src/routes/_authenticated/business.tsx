@@ -110,7 +110,7 @@ function BusinessPage() {
           </div>
           <h1 className="font-display text-2xl font-semibold">Business Profile & Agent Personality</h1>
           <p className="text-sm text-muted-foreground">
-            Agent ko ye sab info pata hogi jab WhatsApp pe reply karega.
+            The agent uses this information when it replies on WhatsApp.
           </p>
         </div>
         <Button onClick={onSave} disabled={saving}>
